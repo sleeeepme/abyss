@@ -18,6 +18,12 @@ try{
     const expected=[[0,0],[1,1],[2,2],[9,2],[10,2],[40,2]];   // 上限 +2
     S.bossClear=9;S.deathPressure={5:12};check('no pressure before first great boss',deathPressureLevel(5)===0&&enemyLevelAt(5)===5);S.bossClear=10;
     for(const [n,lv] of expected){S.deathPressure={5:n};check('curve '+n,deathPressureLevel(5)===lv);}
+    // 2026-11-28：主を倒していない帯（最深の撃破より先）には掛けない／アビスの口に呼ばれた死は数えない
+    S.bossClear=15;S.deathPressure={15:5,16:5};check('pressure on cleared band',deathPressureLevel(15)===2);
+    check('no pressure past deepest clear',deathPressureLevel(16)===0&&enemyLevelAt(16)===16+2+1);
+    S.deathPressure={};S.run={depth:51,called:true};recordDeathPressure(51);check('abyss call death not recorded',Object.keys(S.deathPressure).length===0);
+    S.run={depth:12};recordDeathPressure(12);check('ordinary death recorded',S.deathPressure[12]===1&&S.deathPressure[5]===1);
+    S.run=null;S.deathPressure={};S.deathStreak=null;S.bossClear=10;
     S.deathPressure={};startRun(6);S.hero.boons=[];S.hero.party=[];
     function rewardSample(n){
       S.deathPressure=n?{6:n}:{};RNG=mulberry32(37);

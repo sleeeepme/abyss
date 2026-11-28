@@ -6893,7 +6893,11 @@ const UNIQUE_BOSSES={
   /* hpMul（2026-11-21 ユーザー指定「デバッグで入ったレベルで余裕で勝ててしまった」・目標は2〜3回目で勝てる）：
      デバッグの支給（Lv=階×1.1）で、無敵の自動操縦が倒すまでの時間を 10F のヴェラ（約120秒、2〜3回で勝てるよう調整済み）に揃えた。
      20F 70〜92秒 → 1.5 倍で 126秒、30F 50秒 → 2.5 倍（proto/_boss.mjs --god で測る） */
-  20: {nm:'打ち直しのブレヒト', reg:'登録：鎚・三十一番', fam:'armor', dt:'blunt', brecht:true, hpMul:1.5,
+  /* ブレヒトは 1.5 → 2.0、仲間1人につき +20%（2026-11-28 ユーザー指定「ブレヒト弱すぎ。2〜3回挑んで倒せるくらいに」）。
+     通しプレイ（_campaign.mjs）で勝てた回は、強化を積んだ攻め派（攻撃167）か、仲間2人を連れた収集派（攻撃83）で、
+     どちらも 23〜33秒で倒していた。仲間は主の一撃を3割に抑えられる（ALLY_BOSS_HIT_CAP）うえ、狙いを引き受けるので、
+     連れているだけで2体の挟み撃ちが成立しなくなる。人数ぶんの硬さで、仲間の有無による落差を埋める。 */
+  20: {nm:'打ち直しのブレヒト', reg:'登録：鎚・三十一番', fam:'armor', dt:'blunt', brecht:true, hpMul:2.0, allyHp:0.20,
        moves:['slam','cleave','tentacle','ink','grab','pinch','bubble','roll'], rage:[],
        line:'戦いながら自分を打ち直している。直すたび、元の形から遠くなる。'},
 
@@ -8719,7 +8723,10 @@ const ELITE_CHANCE    = 0.16;
    第50階層の 0.30 まで線形に上がる。 */
 const ENEMY_COUNT_MAX = 65;
 const ELITE_CHANCE_DEEP = 0.30, ELITE_RAMP_FROM = 16, ELITE_RAMP_TO = 50;
+/* 出はじめの帯（15〜19F）は 0.06 から 1階ごとに +0.02 で慣らし、20F で元の 0.16 に戻る。（2026-11-28） */
+const ELITE_INTRO_TO = 20, ELITE_INTRO_CHANCE = 0.06, ELITE_INTRO_STEP = 0.02;
 function eliteChanceAt(depth){
+  if(depth<ELITE_INTRO_TO) return Math.min(ELITE_CHANCE, ELITE_INTRO_CHANCE+ELITE_INTRO_STEP*Math.max(0, depth-ELITE_HARD_FROM));
   if(depth<=ELITE_RAMP_FROM) return ELITE_CHANCE;
   const t=Math.min(1,(depth-ELITE_RAMP_FROM)/(ELITE_RAMP_TO-ELITE_RAMP_FROM));
   return ELITE_CHANCE+(ELITE_CHANCE_DEEP-ELITE_CHANCE)*t;
@@ -8729,7 +8736,12 @@ function eliteChanceAt(depth){
    手応えの差が付かず、金の輪が「少し硬いだけ」の印でしかなかった。
    倒す価値の側も一緒に上げる（下の経験値と拾い物）——
    重くするだけだと、避けて通るのが最適解になる。 */
-function eliteMul(){ return {hp:5.6, atk:2.1, def:1.6}; }
+/* 出はじめの帯（15〜19F）は一段軽い 4.0/1.5/1.4。（2026-11-28）
+   Lv18 の主人公に対して 5.6/2.1 の金の輪は、弾1発が最大HPの3割を削っていた。 */
+function eliteMul(depth){
+  if(depth!=null && depth<ELITE_INTRO_TO) return {hp:4.0, atk:1.5, def:1.4};
+  return {hp:5.6, atk:2.1, def:1.6};
+}
 /* 規格外（紫）は第3階層から出る。浅いところでは一段軽い物を出す。 */
 function uniqMul(depth){
   return depth>=ELITE_HARD_FROM ? {hp:7.5, atk:2.0} : {hp:4.2, atk:1.5};
@@ -8739,13 +8751,20 @@ function uniqMul(depth){
    手前は今までどおりにしておく——序盤まで一緒に重くすると、
    手札が揃う前に潰されるだけで、難しさが学習にならない。
 
-     第10階層 lv 11（据え置き）／第15階層 lv 19／第20階層 lv 28
+     第10階層 lv 11（据え置き）／第15階層 lv 17／第20階層 lv 28
      第30階層 lv 45／第40階層 lv 63／第50階層 lv 80
    5階ごとに一段（+3）乗るので、節目で「重くなった」が体感でき、
-   あいだの4階は同じ相手として学べる。 */
+   あいだの4階は同じ相手として学べる。
+
+   **最初の一段（15〜19F）だけ +1 にする。**（2026-11-28 ユーザー指定「15-16Fのバランス調整」）
+   +3 のときは 14F lv15 → 15F lv19 → 16F lv21 と跳ね、15Fの中継地点から出た
+   主人公（Lv18）が3段下から始まっていた。通しプレイ（_campaign.mjs）では
+   どの遊び方でも死亡の大半が16〜19Fに固まり、何十回死んでも縮まらなかった。
+   20F から先（+6, +9…）は変えない。 */
 const ENEMY_STEP = 5;            // この階数ごとに一段乗る
 const ENEMY_HARD_FROM = 15;      // ここから曲線を吊り上げる
 const ENEMY_STEP_LV = 3;         // 一段ぶんのレベル
+const ENEMY_FIRST_STEP_LV = 1;   // 最初の一段（15〜19F）だけはこれ
 // 10回ごとに1死亡ぶんの進行を 1, 1/2, 1/3…へ鈍化。端数は次の段へ持ち越す。
 const DEATH_PRESSURE_FROM = 5;
 const DEATH_PRESSURE_STEP = 10;
@@ -8760,6 +8779,10 @@ const DEATH_PRESSURE_STREAK = 3;
 function deathPressureLevel(depth){
   if(depth<DEATH_PRESSURE_FROM) return 0;
   if((S.bossClear||0)<DEATH_PRESSURE_MIN_CLEAR) return 0;
+  /* まだ主を倒していない帯（最深の撃破より先）にも掛けない。（2026-11-28）
+     初めて抜ける帯で死ぬたびに重くなると、15Fの中継地点から出た人が
+     16〜19Fで +2 を背負ったまま何十回も同じ所で倒れていた。 */
+  if(depth>(S.bossClear||0)) return 0;
   let lv=Math.min(DEATH_PRESSURE_CAP, deathPressureLevelFromCount((S.deathPressure||{})[depth]||0));
   const st=S.deathStreak;
   if(st && st.n>=DEATH_PRESSURE_STREAK && depth<=st.d) lv=Math.max(0, lv-1);
@@ -8773,6 +8796,8 @@ function deathPressureLevelFromCount(n){
   return Math.floor(progress+1e-9);
 }
 function recordDeathPressure(depth){
+  // アビスの口に呼ばれて倒れたぶんは数えない（選んで潜った死ではない。数えると5〜50Fすべてに乗っていた）
+  if(S.run && S.run.called) return;
   S.deathPressure=S.deathPressure||{};
   for(let d=DEATH_PRESSURE_FROM;d<=depth;d++) S.deathPressure[d]=(S.deathPressure[d]||0)+1;
   const st=S.deathStreak;
@@ -8781,7 +8806,8 @@ function recordDeathPressure(depth){
 function enemyLevelAt(depth){
   const base = depth + Math.floor(depth/8) + deathPressureLevel(depth);
   if(depth < ENEMY_HARD_FROM) return base;
-  return base + (Math.floor((depth-ENEMY_HARD_FROM)/ENEMY_STEP)+1)*ENEMY_STEP_LV;
+  const k = Math.floor((depth-ENEMY_HARD_FROM)/ENEMY_STEP);
+  return base + (k===0 ? ENEMY_FIRST_STEP_LV : (k+1)*ENEMY_STEP_LV);
 }
 // 現在の階もその場で解除。被ダメージ割合・各種倍率・第二形態の控えを保つ。
 function hasDeathPressure(){
@@ -8889,7 +8915,7 @@ function spawnEnemies(fl, depth){
 
        新しい敵は作らない。既存の「回り」「飛ばし」（＝撃つ型）に
        印を1つ足すだけ。系統の属性に合った状態異常を配る。 */
-    const EM = eliteMul();
+    const EM = eliteMul(depth);
     const ail = (depth>=DEBUFF_FROM && (a.id==='range'||a.id==='turret')
                  && rnd()<DEBUFF_CHANCE) ? ailForFamily(fam) : null;
     const e={
@@ -8930,7 +8956,9 @@ function spawnEnemies(fl, depth){
     if(depth===TWIN_BOSS_DEPTH){
       const b2 = makeBoss(fl, depth, boss);
       [b1,b2].forEach((b,i)=>{
-        b.maxHp = Math.round(b.maxHp*0.65); b.hp = b.maxHp;
+        const UB = uniqueBossAt(depth);
+        const pm = UB && UB.allyHp ? 1 + UB.allyHp*Math.min(4, party().filter(a=>a && !a.dead).length) : 1;   // 仲間の人数ぶん硬く
+        b.maxHp = Math.round(b.maxHp*0.65*pm); b.hp = b.maxHp;
         b.atkV *= 0.8;
         b.x = fl.stair.x + (i? 3.2 : -3.2);
         b.y = fl.stair.y;
@@ -26202,6 +26230,7 @@ bindTap(el('d-ok'), ()=>{
   if(S.abyssCall){
     S.abyssCall = false;
     startRun(FINAL_DEPTH);
+    S.run.called = true;           // 呼ばれた代の死は死の圧に数えない（recordDeathPressure）
     enterFloor(FINAL_DEPTH);
     setScreen('game');
     log('アビスの口が呼んだ — 第'+FINAL_DEPTH+'階層');
