@@ -69,4 +69,15 @@ R.threeHits = await pg.evaluate(()=>{
   }
   out.ok=ok; return out;
 });
+/* 2026-11-28：大ボスは仲間1人につき +20%（2人まで）。中ボスは据え置き */
+R.bossAllyHp = await pg.evaluate(()=>{
+  S.debug={}; S.hero=newHero(); S.hero.party=[];
+  const m0=bossAllyHpMul('great');
+  S.hero.party=[TH.ally(10,'warrior',9)]; const m1=bossAllyHpMul('great');
+  S.hero.party=[TH.ally(10,'warrior',9),TH.ally(10,'knight',9),TH.ally(10,'priest',9),TH.ally(10,'mage',9)];
+  const m4=bossAllyHpMul('great'), mid=bossAllyHpMul('mid');
+  S.hero.party[0].dead=true; S.hero.party[1].dead=true; S.hero.party[2].dead=true; const mDead=bossAllyHpMul('great');
+  S.hero.party=[];
+  return {m0, m1, m4, mid, mDead, none:m0===1, one:Math.abs(m1-1.2)<1e-9, capTwo:Math.abs(m4-1.4)<1e-9, midUntouched:mid===1, deadNotCounted:Math.abs(mDead-1.2)<1e-9};
+});
 await done(b, errs, R);

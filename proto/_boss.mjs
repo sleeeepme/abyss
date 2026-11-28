@@ -32,6 +32,10 @@ for (let s = 0; s < SEEDS; s++) {
     RNG = mulberry32(seed);
     startRun(depth); S.hero.party = []; setScreen('game');
     for (let i = 0; i < ally; i++) { const a = makeAlly(depth, S.hero); a.hpNow = allyStats(a).maxHp; S.hero.party.push(a); a.x = W.fl.start.cx+.5; a.y = W.fl.start.cy+1; }
+    // 本編は生成時の仲間の人数でボスを硬くする（bossAllyHpMul）。ここでは生成の後に仲間を足すので、同じ倍率を後から掛ける
+    if (ally && typeof bossAllyHpMul === 'function') for (const e of W.enemies) if (e.boss && e.tier === 'great') {
+      const m = bossAllyHpMul('great'); e.maxHp = Math.round(e.maxHp * m); e.hp = e.maxHp;
+      if (e.form2) { e.form2.maxHp = Math.round(e.form2.maxHp * m); if (e.form2.hp != null) e.form2.hp = e.form2.maxHp; } }
     S.hero.hpNow = stats(S.hero).maxHp;
     P.x = W.fl.start.cx + .5; P.y = W.fl.start.cy + .5;
     W.enemies = W.enemies.filter(e => e.boss || e.escort);
