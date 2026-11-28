@@ -6858,7 +6858,7 @@ const UNIQUE_BOSSES={
        /* 仲間1人連れ（_vera --ally 1 --bot dodge SP200 Lv10）で勝率35〜45%に合わせた調整。
           仲間の有無で勝率が2〜3倍違い（なし46%／あり79%）、5Fで無料の仲間が1人付く（grantStarterAlly）ので
           「仲間を連れる」前提に寄せ、その分ボス側を硬く・重くしてある。 */
-       hpMul:2.85, atkMul:1.2,   // 1.3 → 2.85（2026-11-28 大ボスは仲間2人でも2〜3分。下の BOSS_FIGHT_SEC）
+       hpMul:2.85, atkMul:0.45,  // hp 1.3 → 2.85・atk 1.2 → 0.45（2026-11-28 大ボスは仲間2人でも2〜3分。BOSS_FIGHT_SEC・BOSS_HIT_SHARE）
        /* ---------- 第一形態（人型・遠距離だけ） ----------
           倒し切ると、ここに書いてある姿から上の姿（第二形態）へ変わる。
           まだ人の形をしていたころのヴェラ——弓を引く者なので、
@@ -6897,7 +6897,7 @@ const UNIQUE_BOSSES={
      通しプレイ（_campaign.mjs）で勝てた回は、強化を積んだ攻め派（攻撃167）か、仲間2人を連れた収集派（攻撃83）で、
      どちらも 23〜33秒で倒していた。仲間は主の一撃を3割に抑えられる（ALLY_BOSS_HIT_CAP）うえ、狙いを引き受けるので、
      連れているだけで2体の挟み撃ちが成立しなくなる。仲間の人数ぶんの硬さは大ボス共通（bossAllyHpMul）。 */
-  20: {nm:'打ち直しのブレヒト', reg:'登録：鎚・三十一番', fam:'armor', dt:'blunt', brecht:true, hpMul:2.9,
+  20: {nm:'打ち直しのブレヒト', reg:'登録：鎚・三十一番', fam:'armor', dt:'blunt', brecht:true, hpMul:2.9, atkMul:0.6,
        moves:['slam','cleave','tentacle','ink','grab','pinch','bubble','roll'], rage:[],
        line:'戦いながら自分を打ち直している。直すたび、元の形から遠くなる。'},
 
@@ -6905,7 +6905,7 @@ const UNIQUE_BOSSES={
        moves:['pillars','slam','cleave'],   rage:['wave'],
        line:'脚が七本ある。離さないのではない。離す機能が最初から無い。'},
 
-  30: {nm:'施しのマレット', reg:'登録：薬・九番',     fam:'undead', dt:'arcane', hpMul:5.9,
+  30: {nm:'施しのマレット', reg:'登録：薬・九番',     fam:'undead', dt:'arcane', hpMul:5.9, atkMul:0.5,
        // 配る。受け取るのは誰でもいい（2026-11-16）。目が開いた技だけが削る。激昂で混乱・一斉・砂時計
        moves:['offer','hands','reach','lightfall'],   rage:['confuse','giveall','hourglass'],
        line:'いまも配っている。悪意はない。区別する機能がもう無いだけ。'},
@@ -6914,7 +6914,7 @@ const UNIQUE_BOSSES={
        moves:['charge','cleave','beam'],    rage:['wave'],
        line:'炉の熱はすべてこの口から出ている。胴の先を見た記録はない。'},
 
-  40: {nm:'凍てついた盾、オルト', reg:'登録：盾・一番',   fam:'armor',  dt:'blunt', hpMul:6.0,
+  40: {nm:'凍てついた盾、オルト', reg:'登録：盾・一番',   fam:'armor',  dt:'blunt', hpMul:6.0, atkMul:0.5,
        moves:['burst','pillars','beam','wave'], rage:['charge'],
        line:'二百年、この階から動いていない。降りる者を止め、上がる者は通す。'},
 
@@ -6923,7 +6923,7 @@ const UNIQUE_BOSSES={
        line:'開いたという報告が三件。三件とも、報告者は五十階から戻っていない。'},
 
   50: {nm:'初めの供物',    reg:'登録：初号／職種欄・番号欄ともに空白',
-       fam:'arcane', dt:'arcane', hpMul:9.0,
+       fam:'arcane', dt:'arcane', hpMul:9.0, atkMul:0.45,
        moves:['slam','cleave','burst','wave','beam','pillars','charge','summon'],
        rage:['charge'],
        line:'「降りた。」——街に残る最も古い一文であり、最も古い嘘。'},
@@ -8219,6 +8219,14 @@ const BOSS_MID_HP_LATE = 20, BOSS_GREAT_HP_LATE = 28;
    各階の倍率は UNIQUE_BOSSES の hpMul。仲間は狙いと一撃を引き受ける（ALLY_BOSS_HIT_CAP）うえ削りも足すので、
    1人につき BOSS_ALLY_HP だけ硬くする（BOSS_ALLY_HP_MAX 人まで）。 */
 const BOSS_FIGHT_SEC = 240;      // 目安（測定の基準。コードからは参照しない）
+/* 痛さ（atkMul）は硬さと一緒に下げた。戦いが倍以上に延びたのに一撃が同じだと、1回あたりの勝ちやすさだけが落ちる。
+   ・10F ヴェラ：_vera.mjs（SP200・Lv10・仲間1人・避ける操縦）の勝率が変更前と同じ 38% になる 0.45（1.2 → 0.7 では 0%）。
+     勝てた回の戦闘は 43秒 → 140秒。
+   ・20〜50F：自動操縦は淵への落下・毒沼・状態異常で先に倒れ、ボスの痛さでは勝ち負けが測れない。
+     そこで「支給の主人公の最大HPに対する、ボスの攻撃力の割合」を BOSS_HIT_SHARE 前後に揃えた
+     （ヴェラ 0.14。変更前はどの階も 0.29〜0.37 で、一撃が最大HPの3割強だった）。
+     20F・30F は「戦闘1回で受ける量を変えない」で計算した値（0.65・0.43）ともほぼ合う。 */
+const BOSS_HIT_SHARE = 0.17;     // 目安（測定の基準。コードからは参照しない）
 const BOSS_ALLY_HP = 0.20, BOSS_ALLY_HP_MAX = 2;
 function bossAllyHpMul(tier){
   if(tier!=='great') return 1;

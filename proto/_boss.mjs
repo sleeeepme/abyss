@@ -41,6 +41,9 @@ for (let s = 0; s < SEEDS; s++) {
     W.enemies = W.enemies.filter(e => e.boss || e.escort);
     const st0 = stats(S.hero);
     const bossesAt0 = W.enemies.filter(e=>e.boss).map(e=>({n:e.name, hp:e.maxHp, atk:Math.round(e.atkV)}));
+    if (!window._bkW) { window._bkW = true; const hp0 = hitPlayer; hitPlayer = function (src) { const h0 = S.hero ? S.hero.hpNow : 0; const r = hp0.apply(this, arguments); if (S.hero && S.hero.hpNow < h0) window._bkLast = src ? (src.boss ? 'boss:' + (src.cast && src.cast.id || 'melee') : src.escort ? 'escort' : 'mob') : 'bolt/null'; return r; };
+      for (const fn of ['tickPits','tickHazards','tickMiasma','tickLeech','tickStatus']) if (typeof window[fn] === 'function') { const o = window[fn]; window[fn] = function () { const h0 = S.hero ? S.hero.hpNow : 0; const r = o.apply(this, arguments); if (S.hero && S.hero.hpNow < h0) window._bkLast = fn; return r; }; } }
+    window._bkLast = null;
     let t = 0, win = false, minHp = 1, dmgTaken = 0, lastHp = S.hero.hpNow;
     while (t < cap) {
       if (!S.hero || !S.run || S.hero.hpNow <= 0 || S.deaths > 0) break;
@@ -78,7 +81,7 @@ for (let s = 0; s < SEEDS; s++) {
     const left_ = W.enemies.filter(e=>e.boss && !e.dead).reduce((a,e)=>a+e.hp,0);
     return { seed, win, t: Math.round(t), lv: st0 && S.hero ? S.hero.lv : 0, atk: Math.round(st0.atk), dps: Math.round(st0.atk*st0.aspd),
       maxHp: Math.round(st0.maxHp), weapon: S.hero && S.hero.equip.weapon ? S.hero.equip.weapon.base : '-', minHp: +minHp.toFixed(2),
-      dmgTakenPerMin: Math.round(dmgTaken / Math.max(1,t) * 60), bossesAt0, bossHpLeft: Math.round(left_) };
+      dmgTakenPerMin: Math.round(dmgTaken / Math.max(1,t) * 60), bossesAt0, killer: window._bkLast, bossHpLeft: Math.round(left_) };
   }, { seed: 5000 + s * 17, sp: SP, bot: BOT, cap: CAP, dt: DT, see: SEE, ally: ALLY, depth: DEPTH, god: GOD });
   res.push(r); process.stdout.write(r.win ? 'W' : 'L');
 }
