@@ -14605,6 +14605,41 @@ function bossBreak(e){
   e.brkMax = duelBrkMax(e);
   if(typeof feelKick==='function') feelKick(3.4, 0.28);
   W.fx.push({t:'shock', x:e.x, y:e.y, r:e.r+0.9, life:0.35, max:0.35, col:'#ffd06a'});
+  // BREAK! の文字と、寄る＋スロー（game-feel.js の feelBossBreak）。2026-11-29 ユーザー指定
+  if(typeof feelBossBreak==='function') feelBossBreak(e);
+  BREAK_TEXT.t0 = performance.now()/1000;
+}
+/* ---------- BREAK! の文字 ----------
+   画面の上寄りの真ん中に、1字ずつ大きく叩きつけるように入る。盤面の寄り（ズーム）には乗せない（HUD と同じ層）。
+   時間は実時間で数える——スロー中でも文字は普通の速さで入る。 */
+const BREAK_TEXT = {t0:-1, text:'BREAK!', col:'#ffd06a', edge:'#7a2a12', gap:0.045, slam:0.09, hold:0.75, fade:0.25};
+function drawBreakText(){
+  const B=BREAK_TEXT; if(B.t0<0) return;
+  const chars=[...B.text], age=performance.now()/1000-B.t0;
+  const end=chars.length*B.gap+B.slam+B.hold;
+  if(age>end+B.fade){ B.t0=-1; return; }
+  const size=Math.round(Math.max(28, Math.min(52, innerWidth*0.12)));
+  ctx.save();
+  ctx.font=size+'px '+FX_FONT; ctx.textBaseline='middle'; ctx.textAlign='left'; ctx.lineJoin='round';
+  const ws=chars.map(c=>ctx.measureText(c).width), W0=ws.reduce((a,b)=>a+b,0);
+  let x=Math.round(innerWidth/2-W0/2);
+  const y=Math.round(innerHeight*0.30);
+  ctx.globalAlpha = age<end ? 1 : Math.max(0, 1-(age-end)/B.fade);
+  chars.forEach((c,i)=>{
+    const lt=age-i*B.gap;
+    if(lt>=0){
+      // 2.2倍から叩きつけて、少し潰れてから戻る
+      const k=Math.min(1, lt/B.slam);
+      const s = k<1 ? 2.2-1.35*k : (lt<B.slam+0.06 ? 0.85+0.15*((lt-B.slam)/0.06) : 1);
+      ctx.save(); ctx.translate(Math.round(x+ws[i]/2), y); ctx.scale(s,s);
+      ctx.strokeStyle='#091017'; ctx.lineWidth=Math.max(5, size*0.16); ctx.strokeText(c,-ws[i]/2,0);
+      ctx.strokeStyle=B.edge; ctx.lineWidth=Math.max(2, size*0.06); ctx.strokeText(c,-ws[i]/2,0);
+      ctx.fillStyle = lt<B.slam ? '#fff6d8' : B.col; ctx.fillText(c,-ws[i]/2,0);
+      ctx.restore();
+    }
+    x+=ws[i];
+  });
+  ctx.restore();
 }
 /* 毎フレーム。true を返したらボスはこのフレーム何もしない */
 function duelTick(e, dt){
@@ -20088,6 +20123,7 @@ function draw(){
   drawFeelVignette();
   drawInkVision();                    // ブレヒトの墨を踏んだ：視界が狭まる（予兆・名前はこのあとに描くので見える）
   drawLinkScreen();                   // 一斉攻撃の名前の帯と、弾けた瞬間の白
+  drawBreakText();                    // ボスの崩れ：BREAK!
   // 控えておいた名前・HP帯・予兆は、ビネットのあとに描く（描いた時のカメラの揺れ込みの位置で）
   if(_uiQ){
     const uq=_uiQ; _uiQ=null;
@@ -26499,7 +26535,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261126-weakflash"></script>
+<script src="game-feel.js?v=20261129-break"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>

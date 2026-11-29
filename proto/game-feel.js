@@ -139,6 +139,25 @@ function feelSkillZoomK(){
   if(t<Z.inS+Z.hold+Z.outS) return 1-sm((t-Z.inS-Z.hold)/Z.outS);
   FEEL.skillZoom=null; return 0;
 }
+/* ボスの崩れ（BREAK!）：崩した相手へぐっと寄って（.10秒）留まり（.45秒）戻る（.45秒）。同時に時間を遅くする
+   （2026-11-29 ユーザー指定「ブレイクが発生した時は英字でBREAK！って表示した上で画面をズーム&スローのエフェクト」）。
+   スローは実時間で減るので、遅くなっている間に演出が間延びしない。寄る・戻るも実時間（performance.now）で数える。
+   文字は index.html の drawBreakText。動きを減らす設定では寄らない（スローと文字は出る）。 */
+const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25};
+function feelBossBreak(e){
+  syncFeel();
+  FEEL.breakZoom={t0:performance.now()/1000, x:e?e.x:P.x, y:e?e.y:P.y};
+  feelSlow(BREAK_FX.slowS, BREAK_FX.slowScale);
+}
+function feelBreakZoomK(){
+  const z=FEEL.breakZoom; if(!z) return 0;
+  const t=performance.now()/1000-z.t0, Z=BREAK_FX, sm=x=>x*x*(3-2*x);
+  if(t<0) return 0;
+  if(t<Z.inS) return sm(t/Z.inS);
+  if(t<Z.inS+Z.hold) return 1;
+  if(t<Z.inS+Z.hold+Z.outS) return 1-sm((t-Z.inS-Z.hold)/Z.outS);
+  FEEL.breakZoom=null; return 0;
+}
 function feelUltimate(ent,col='#f7d898'){
   feelKick(FEEL_TUNING.ultimateShake,.3);feelSpray(ent.x,ent.y,col,48,4);
   W.fx.push({t:'feelring',x:ent.x,y:ent.y,col,life:.6,max:.6,r:3});
@@ -783,7 +802,7 @@ function drawFeelMagic(f,camX,camY,col){
 }
 function resetFeel(){
   FEEL.floor=W.fl; FEEL.particles=[]; FEEL.kick=0; FEEL.step=0; FEEL.dashCd=0;
-  FEEL.motion=new WeakMap();FEEL.motes=[];FEEL.ripples=[];FEEL.hits=[];FEEL.weaponArts=[];FEEL.slow=0;FEEL.just=0;FEEL.boss=null;FEEL.skillZoom=null;
+  FEEL.motion=new WeakMap();FEEL.motes=[];FEEL.ripples=[];FEEL.hits=[];FEEL.weaponArts=[];FEEL.slow=0;FEEL.just=0;FEEL.boss=null;FEEL.skillZoom=null;FEEL.breakZoom=null;
   if(typeof feelReleaseHold==='function') feelReleaseHold();
   FEEL.lightX=P.dirx||1; FEEL.lightY=P.diry||0; P.dash=null;
 }
@@ -831,6 +850,12 @@ function beginFeelWorld(){
     const y=innerHeight/2+clamp((b.y-P.y)*TS,-innerHeight*.28,innerHeight*.28);
     ctx.translate(x,y);ctx.scale(zoom,zoom);ctx.translate(-x,-y);
   }
+  { const bk=feelBreakZoomK();
+    if(bk>0){ const z=FEEL.breakZoom, zoom=1+BREAK_FX.zoom*bk;
+      // 寄る中心は崩れたボス。主人公から遠いときは画面の内側に寄せる（FEEL.boss と同じ考え方）
+      const x=innerWidth/2+clamp((z.x-P.x)*TS,-innerWidth*.28,innerWidth*.28);
+      const y=innerHeight/2+clamp((z.y-P.y)*TS,-innerHeight*.28,innerHeight*.28);
+      ctx.translate(x,y); ctx.scale(zoom,zoom); ctx.translate(-x,-y); } }
   { const zk=feelSkillZoomK();
     if(zk>0){ const zoom=1+FEEL.skillZoom.amt*zk, x=innerWidth/2, y=innerHeight/2;
       ctx.translate(x,y); ctx.scale(zoom,zoom); ctx.translate(-x,-y); } }
