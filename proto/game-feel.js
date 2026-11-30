@@ -143,7 +143,7 @@ function feelSkillZoomK(){
    （2026-11-29 ユーザー指定「ブレイクが発生した時は英字でBREAK！って表示した上で画面をズーム&スローのエフェクト」）。
    スローは実時間で減るので、遅くなっている間に演出が間延びしない。寄る・戻るも実時間（performance.now）で数える。
    文字は index.html の drawBreakText。動きを減らす設定では寄らない（スローと文字は出る）。 */
-const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:24, sparkSpeed:4.2};
+const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:5.5, sparkLift:.35, sparkSize:.085};
 function feelBossBreak(e){
   syncFeel();
   FEEL.breakZoom={t0:performance.now()/1000, x:e?e.x:P.x, y:e?e.y:P.y};
@@ -151,7 +151,11 @@ function feelBossBreak(e){
   /* 飛沫は攻撃の当たり（feelImpact）の会心の火花を遠くまで（2026-11-30 ユーザー指定）。
      当たりの絵（中央の十字）は出さない（同日「中央の十字は消して」）。big は drawFeelHits に残してある */
   if(e){
+    /* 輪の波紋と重ならないよう、火花は輪の中心から出して内側に収める（2026-11-30 ユーザー指定）：
+       速さを抑え（減速 SPARK_DRAG と合わせて届くのは約0.6マス）、上への跳ね（vz）も弱める */
+    const n0=FEEL.motes.length;
     feelSpray(e.x,e.y,'#fff1ad',BREAK_FX.sparks,BREAK_FX.sparkSpeed,'spark',e);
+    for(let i=n0;i<FEEL.motes.length;i++){ const m=FEEL.motes[i]; m.vz*=BREAK_FX.sparkLift; m.z=0; m.life=m.max=.7; m.size=BREAK_FX.sparkSize; }
   }
 }
 function feelBreakZoomK(){
