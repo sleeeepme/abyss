@@ -143,7 +143,7 @@ function feelSkillZoomK(){
    （2026-11-29 ユーザー指定「ブレイクが発生した時は英字でBREAK！って表示した上で画面をズーム&スローのエフェクト」）。
    スローは実時間で減るので、遅くなっている間に演出が間延びしない。寄る・戻るも実時間（performance.now）で数える。
    文字は index.html の drawBreakText。動きを減らす設定では寄らない（スローと文字は出る）。 */
-const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:5.5, sparkLift:.35, sparkSize:.085};
+const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:5.5, sparkLift:.35, sparkSize:.17}   // 2026-11-30 倍に（小さい方はその約半分）;
 function feelBossBreak(e){
   syncFeel();
   FEEL.breakZoom={t0:performance.now()/1000, x:e?e.x:P.x, y:e?e.y:P.y};
@@ -156,7 +156,7 @@ function feelBossBreak(e){
     const n0=FEEL.motes.length;
     feelSpray(e.x,e.y,'#fff1ad',BREAK_FX.sparks,BREAK_FX.sparkSpeed,'spark',e);
     // 大きい粒と、普通の当たりの大きさの粒を交互に混ぜる（2026-11-30）
-    for(let i=n0;i<FEEL.motes.length;i++){ const m=FEEL.motes[i]; m.vz*=BREAK_FX.sparkLift; m.z=0; m.life=m.max=.7; m.size=(i-n0)%2?BREAK_FX.sparkSize:.045; m.solid=true; }   // solid：最後まで濃く、終わりだけ薄れる
+    for(let i=n0;i<FEEL.motes.length;i++){ const m=FEEL.motes[i]; m.vz*=BREAK_FX.sparkLift; m.z=0; m.life=m.max=.7; m.size=(i-n0)%2?BREAK_FX.sparkSize:BREAK_FX.sparkSize*.53; m.solid=true; }   // solid：最後まで濃く、終わりだけ薄れる
   }
 }
 function feelBreakZoomK(){
