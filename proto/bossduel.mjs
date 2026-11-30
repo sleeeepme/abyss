@@ -195,9 +195,13 @@ const allyDodge = (moveId, noDodge) => run(5, `
   boss.cast.t=boss.cast.max=0.9;
   const inAtStart=bossMoveHits(boss, boss.cast, a.x, a.y, a.r);
   const hp0=a.hpNow; let outBefore=false, reentered=false, wasOut=false;
+  const ax0=a.x, ay0=a.y;
   for(let i=0;i<70 && boss.cast;i++){
     const c=boss.cast;
     stepSim(1/60);
+    /* 対照（避けない）は、その場に居続けたら当たることだけを見る。間取りによっては
+       主人公を追って歩き出し、避けたのと同じになってしまう（2026-11-30）ので留め置く */
+    ${noDodge ? 'a.x=ax0; a.y=ay0;' : ''}
     if(boss.cast===c){ const inside=bossMoveHits(boss, c, a.x, a.y, a.r); if(!inside) wasOut=true; else if(wasOut) reentered=true; outBefore=!inside; }
   }
   ${noDodge ? 'allyDodgeSpot=window.__ads;' : ''}

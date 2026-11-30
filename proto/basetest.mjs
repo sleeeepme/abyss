@@ -159,7 +159,7 @@ R.duel = await pg.evaluate(async ()=>{
     a.x=P.x+0.5; a.y=P.y; a.hpNow=allyStats(a).maxHp;
     S.hero.party.push(a);
     const as=allyStats(a);
-    const e=W.enemies.find(x=>!x.boss);
+    const e=W.enemies.find(x=>!x.boss && x.arch && x.arch.id==='rush' && !x.elite) || W.enemies.find(x=>!x.boss);   // 1対1の殴り合いを測る（引き撃ちの相手だと間合いと地形で測れない）
     W.enemies=[e]; e.x=P.x+2; e.y=P.y;
     S.hero.equip.weapon=null;                 // 主人公は手出ししない
     stepSim(8, {after:()=>{ if(_fallen) letFallenGo(); }});
