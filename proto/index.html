@@ -14609,6 +14609,29 @@ function bossBreak(e){
   if(typeof feelBossBreak==='function') feelBossBreak(e);
   BREAK_TEXT.t0 = performance.now()/1000;
 }
+/* ---------- 崩れ・ダウンの星 ----------
+   頭の上の楕円を、5px の十字の星が3つ回る。手前（下半分）の星は大きく明るく、奥は小さく暗い。
+   回る速さは実時間（スローでも同じ速さで回る）。 */
+const DIZZY = {n:3, spin:2.6, rx:0.6, ry:6, px:3, cols:['#ffe27a','#fff6d8','#ffd06a']};
+function drawDizzyStars(cx, cy, R){
+  const D=DIZZY, t=performance.now()/1000*D.spin, rx=Math.max(14, R*D.rx), k=D.px;
+  const stars=[];
+  for(let i=0;i<D.n;i++){ const a=t+i*Math.PI*2/D.n; stars.push({x:cx+Math.cos(a)*rx, y:cy+Math.sin(a)*D.ry, front:Math.sin(a)>0, c:D.cols[i%D.cols.length]}); }
+  stars.sort((a,b)=>a.y-b.y);                                // 奥から描く
+  // 星の絵（1マス＝k px）。'#' 縁取り、'o' 本体、'w' 光
+  const BIG=['..#..','.#o#.','#owo#','.#o#.','..#..'], SMALL=['.#.','#o#','.#.'];
+  ctx.save();
+  for(const s of stars){
+    const g=s.front?BIG:SMALL, n=g.length, x0=Math.round(s.x-n*k/2), y0=Math.round(s.y-n*k/2);
+    ctx.globalAlpha = s.front ? 1 : 0.75;
+    for(let yy=0;yy<n;yy++) for(let xx=0;xx<n;xx++){
+      const ch=g[yy][xx]; if(ch==='.') continue;
+      ctx.fillStyle = ch==='#' ? '#091017' : ch==='w' ? '#ffffff' : (s.front ? s.c : '#c9a24a');
+      ctx.fillRect(x0+xx*k, y0+yy*k, k, k);
+    }
+  }
+  ctx.restore();
+}
 /* ---------- ドットの輪（BREAK!） ----------
    2026-11-30 ユーザー指定「円形エフェクトはドットにして、減衰して消えるように」。
    線の円ではなく、画面の DOT_RING.px 四方の升目に乗った粒で輪を描く。
@@ -19326,6 +19349,9 @@ function draw(){
           ctx.fillStyle='#e05a52'; ctx.fillRect(sx-R,sy+visTop-9,R*2*hpf,3.5);
         });
       }
+      /* 崩れ（BREAK!）・ダウン中の印：頭の上を星が3つ回る（2026-11-30 ユーザー指定「ブレイク・ダウンしている敵が分かるように」）。
+         2体いるブレヒトでも、どちらが崩れているかが絵の上で分かる。HP帯の上に出す */
+      if((e.broken>0 || e.down>0) && !disg) uiLater(()=>drawDizzyStars(sx, sy+Math.min(visTop, (e._vis&&e._vis.top)||visTop)-12, R));   // 描いた絵の上端（e._vis）の上
       /* 部位（脚）ごとのHP。削れた脚の上にだけ、橙の細い帯を出す（2026-10-20 部位ごとの当たり判定） */
       if(e.parts && !disg){
         uiLater(()=>{
