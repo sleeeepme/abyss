@@ -14615,7 +14615,7 @@ function bossBreak(e){
    消えていくときは、粒が小さくなり（3段）、白から金へ褪せ、粒が間引かれて（網目）なくなる。 */
 const DOT_RING = {px:1, line:1.1, lineIn:0.12};
 /* 2026-11-30 追記：輪は太さ1px（1px の点を円周に並べる）。中央に、効果の範囲（輪が最後に届く直径）を
-   端から端まで横切る 1px の横棒（キラメキ）を1本。出だし .12 で伸びきり、そのあと両端から縮みながら薄れる。 */
+   端から端まで横切る 1px の横棒（キラメキ）を1本。出だし .12 で伸びきり、長さはそのまま薄れて消える。 */
 function drawDotRing(bx, by, rad, a, col, f){
   const n=Math.max(24, Math.round(2*Math.PI*rad));
   ctx.save();
@@ -14630,7 +14630,7 @@ function drawDotRing(bx, by, rad, a, col, f){
   if(f){
     const p=1-a, L=DOT_RING;
     const full=f.r*TS*1.1*L.line;                             // 輪が最後に届く半径
-    const half = p<L.lineIn ? full*(p/L.lineIn) : full*(1-(p-L.lineIn)/(1-L.lineIn));
+    const half = p<L.lineIn ? full*(p/L.lineIn) : full;      // 伸びきったら長さはそのまま（2026-11-30 短くならずに消える）
     if(half>=1){
       ctx.globalAlpha = p<0.6 ? 1 : Math.max(0,(1-p)/0.4);
       ctx.fillStyle='#ffffff';
@@ -26566,7 +26566,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261130-break8"></script>
+<script src="game-feel.js?v=20261130-break9"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>

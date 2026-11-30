@@ -143,7 +143,7 @@ function feelSkillZoomK(){
    （2026-11-29 ユーザー指定「ブレイクが発生した時は英字でBREAK！って表示した上で画面をズーム&スローのエフェクト」）。
    スローは実時間で減るので、遅くなっている間に演出が間延びしない。寄る・戻るも実時間（performance.now）で数える。
    文字は index.html の drawBreakText。動きを減らす設定では寄らない（スローと文字は出る）。 */
-const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:5.5, sparkLift:.35, sparkSize:.17}   // 2026-11-30 倍に（小さい方はその約半分）;
+const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:7.7, sparkLift:.35, sparkSize:.17}   // 2026-11-30 倍に（小さい方はその約半分）;
 function feelBossBreak(e){
   syncFeel();
   FEEL.breakZoom={t0:performance.now()/1000, x:e?e.x:P.x, y:e?e.y:P.y};
