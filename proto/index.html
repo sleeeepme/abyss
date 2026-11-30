@@ -14612,12 +14612,12 @@ function bossBreak(e){
 /* ---------- ドットの輪（BREAK!） ----------
    2026-11-30 ユーザー指定「円形エフェクトはドットにして、減衰して消えるように」。
    線の円ではなく、画面の DOT_RING.px 四方の升目に乗った粒で輪を描く。
-   消えていくときは、粒が小さくなり（3段）、輪の太さが減り、粒が間引かれて（網目）なくなる。 */
+   消えていくときは、粒が小さくなり（3段）、白から金へ褪せ、粒が間引かれて（網目）なくなる。 */
 const DOT_RING = {px:3};
 function drawDotRing(bx, by, rad, a, col){
   const g=DOT_RING.px, n=Math.max(12, Math.round(2*Math.PI*rad/g));
   const size = a>0.66 ? g : a>0.33 ? g-1 : g-2;          // 粒の大きさは段で縮む
-  const rows = a>0.5 ? 2 : 1;                             // 輪の太さ（粒の段数）
+  const rows = 1;                                         // 輪の太さ（粒1段。2026-11-30 半分に）
   ctx.save();
   for(let r=0;r<rows;r++){
     const rr=rad-r*g;
@@ -14626,7 +14626,7 @@ function drawDotRing(bx, by, rad, a, col){
       if(((i*7+r*3)%10)/10 > a*1.15) continue;
       const t=i/n*Math.PI*2, x=Math.round((bx+Math.cos(t)*rr)/g)*g, y=Math.round((by+Math.sin(t)*rr*0.86)/g)*g;
       ctx.globalAlpha=Math.min(1, 0.35+a);
-      ctx.fillStyle = r===0 ? '#ffffff' : col;
+      ctx.fillStyle = a>0.5 ? '#ffffff' : col;                // 白から金へ褪せていく
       ctx.fillRect(x, y, Math.max(1,size), Math.max(1,size));
     }
   }
@@ -26559,7 +26559,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261130-break3"></script>
+<script src="game-feel.js?v=20261130-break4"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>
