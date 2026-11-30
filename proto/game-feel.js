@@ -485,6 +485,7 @@ update=function(dt){
     }
   }
 };
+const SPARK_DRAG=4.0;   // 当たりの火花の減速（1秒あたり e^-4）。2026-11-30
 function feelSpray(x,y,col,n,speed=1,kind='spark',ent=null){
   for(let i=0;i<n;i++){
     const a=i*2.399+FEEL.time*3,v=speed*(.35+((i*17)%23)/30);
@@ -501,8 +502,9 @@ function feelFootstep(e){
 }
 function drawFeelMotes(camX,camY){
   ctx.save();
-  for(const p of FEEL.motes){if(!tileSeen(p.x,p.y))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1)*.85;ctx.fillStyle=p.col;
-    const z=FEEL_REDUCED.matches?0:Math.max(0,p.z),q=Math.max(1,Math.round(TS*p.size));
+  for(const p of FEEL.motes){if(!tileSeen(p.x,p.y))continue;const k=clamp(p.life/p.max,0,1);ctx.globalAlpha=k*.85;ctx.fillStyle=p.col;
+    /* 当たりの火花（spark）は寿命に合わせて小さくなる（2026-11-30 ユーザー指定「粒も減衰して小さくなるように」） */
+    const z=FEEL_REDUCED.matches?0:Math.max(0,p.z),q=Math.max(1,Math.round(TS*p.size*(p.kind==='spark'?.3+.7*k:1)));
     ctx.fillRect(Math.round(p.x*TS-camX),Math.round((p.y-z)*TS-camY),q,q);
   }
   ctx.restore();
@@ -840,7 +842,9 @@ function updateFeel(dt){
   });
   FEEL.motes=FEEL.motes.filter(p=>{
     if(p.ent&&!p.ent.dead&&Number.isFinite(p.ent.x)&&Number.isFinite(p.ent.y)){p.x+=p.ent.x-p.ex;p.y+=p.ent.y-p.ey;p.ex=p.ent.x;p.ey=p.ent.y;}
-    p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=dt*3;return p.life>0;});
+    p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=dt*3;
+    if(p.kind==='spark'){const d=Math.exp(-SPARK_DRAG*dt);p.vx*=d;p.vy*=d;}   // 火花は飛びながら減速する
+    return p.life>0;});
   tickGraceTrail(dt);
   FEEL.ripples=FEEL.ripples.filter(r=>{r.age+=dt;return r.age<.85;});
   FEEL.hits=FEEL.hits.filter(f=>{f.age+=dt;return f.age<.48;});

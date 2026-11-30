@@ -14604,10 +14604,33 @@ function bossBreak(e){
   e.cast=null; e.combo=null; e.tele=0; e.vx=0; e.vy=0; e.recover=0; e.roar=0; e.hit=0.4;
   e.brkMax = duelBrkMax(e);
   if(typeof feelKick==='function') feelKick(3.4, 0.28);
-  W.fx.push({t:'shock', x:e.x, y:e.y, r:e.r+0.9, life:0.35, max:0.35, col:'#ffd06a'});
+  W.fx.push({t:'shock', x:e.x, y:e.y, r:e.r+0.9, life:0.45, max:0.45, col:'#ffd06a', dot:true});
   // BREAK! の文字と、寄る＋スロー（game-feel.js の feelBossBreak）。2026-11-29 ユーザー指定
   if(typeof feelBossBreak==='function') feelBossBreak(e);
   BREAK_TEXT.t0 = performance.now()/1000;
+}
+/* ---------- ドットの輪（BREAK!） ----------
+   2026-11-30 ユーザー指定「円形エフェクトはドットにして、減衰して消えるように」。
+   線の円ではなく、画面の DOT_RING.px 四方の升目に乗った粒で輪を描く。
+   消えていくときは、粒が小さくなり（3段）、輪の太さが減り、粒が間引かれて（網目）なくなる。 */
+const DOT_RING = {px:3};
+function drawDotRing(bx, by, rad, a, col){
+  const g=DOT_RING.px, n=Math.max(12, Math.round(2*Math.PI*rad/g));
+  const size = a>0.66 ? g : a>0.33 ? g-1 : g-2;          // 粒の大きさは段で縮む
+  const rows = a>0.5 ? 2 : 1;                             // 輪の太さ（粒の段数）
+  ctx.save();
+  for(let r=0;r<rows;r++){
+    const rr=rad-r*g;
+    for(let i=0;i<n;i++){
+      // 間引き：薄くなるほど抜ける。抜け方は位置で決まる（毎フレームちらつかない）
+      if(((i*7+r*3)%10)/10 > a*1.15) continue;
+      const t=i/n*Math.PI*2, x=Math.round((bx+Math.cos(t)*rr)/g)*g, y=Math.round((by+Math.sin(t)*rr*0.86)/g)*g;
+      ctx.globalAlpha=Math.min(1, 0.35+a);
+      ctx.fillStyle = r===0 ? '#ffffff' : col;
+      ctx.fillRect(x, y, Math.max(1,size), Math.max(1,size));
+    }
+  }
+  ctx.restore();
 }
 /* ---------- BREAK! の文字 ----------
    画面の上寄りの真ん中に、1字ずつ大きく叩きつけるように入る。盤面の寄り（ズーム）には乗せない（HUD と同じ層）。
@@ -19935,6 +19958,7 @@ function draw(){
          広がりは出だしが速く終わりがゆっくり（1-(1-p)²）。面の塗りは輪の内側だけ、輪の線は細くなっていく。 */
       const p=1-f.life/f.max, bx=f.x*TS-camX, by=f.y*TS-camY;
       const grow=1-(1-p)*(1-p), rad=f.r*TS*(0.18+0.92*grow), a=1-p;
+      if(f.dot){ drawDotRing(bx, by, rad, a, f.col); return; }   // BREAK! の輪はドットで
       ctx.fillStyle=rgba(f.col, a*a*0.32);
       ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.fill();
       ctx.strokeStyle=rgba('#ffffff', a*0.9); ctx.lineWidth=1.5+a*5;
@@ -26535,7 +26559,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261130-break2"></script>
+<script src="game-feel.js?v=20261130-break3"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>
