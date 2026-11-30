@@ -1461,6 +1461,12 @@
   <button class="ghost" id="an-close">やめる</button>
 </div></div>
 
+<div class="modal" id="m-tut"><div class="box">
+  <h1 id="tut-title"></h1>
+  <p class="sub" id="tut-body" style="white-space:pre-line;text-align:left"></p>
+  <button class="primary" id="tut-ok">わかった</button>
+</div></div>
+
 <div class="modal" id="m-help"><div class="box" style="text-align:left;max-height:88vh;overflow-y:auto">
   <h1 style="text-align:center">操作と記号</h1>
 
@@ -2822,6 +2828,23 @@ function buildItem(base, rar, ilvl){
   const tr = rollTrait(it, rar.id);
   if(tr) it.aff.push(tr);
   return it;
+}
+/* ---------- 序盤の未鑑定品（2026-11-30 作者指示） ----------
+   未鑑定で落ちるのは Rare 以上だけで、Rare が開くのは 8F 以降（RARITY_LADDER）。
+   なので 1〜7F は未鑑定品が一つも手に入らず、4F までに出会う「賭博の壺」は
+   投げ入れる物が無い、という空振りになっていた。
+   2〜4F の宝箱だけ、EARLY_UNID_CHANCE の確率で「未鑑定のアンコモン」を入れる。
+   強さは普通のアンコモンと同じ（鑑定すれば分かる）。壺で当たれば Rare になる。
+   乱数は 2〜4F の宝箱でしか引かない（ほかの階の並びは変わらない）。 */
+const EARLY_UNID_DEPTHS = [2,4], EARLY_UNID_CHANCE = 0.8;
+function earlyUnidChest(depth, i){
+  const st = stats(S.hero);
+  const it = genItem(depth+2, st.mf, depth);
+  if(depth<EARLY_UNID_DEPTHS[0] || depth>EARLY_UNID_DEPTHS[1] || it.rar>1) return it;
+  if(rnd() >= EARLY_UNID_CHANCE) return it;
+  const u = buildItem(pickBase(depth+2), RARITY[1], Math.max(1,depth+2));
+  u.ident = false;
+  return u;
 }
 function genItem(ilvl, mf=0, depth){
   const base = pickBase(ilvl);
@@ -5627,6 +5650,7 @@ function tryFlashArt(baseId){
      やめる／決定のどちらでも閉じて戦いに戻る。あとから
      ステータス画面の技欄の ✎ で変えることもできる。 */
   queueArtRename(def.id);
+  queueTut('art');                 // 初めて閃いたときだけ、名前の窓のあとに短い案内
   return def;
 }
 function tryFlashArtAlly(a, baseId){
@@ -6724,6 +6748,11 @@ const BOSS_STATS={
    「見た目・被弾は大きい / 壁との判定は小さい」で分けるのが、
    2D で大きい敵を動かすときの定石。 */
 const BOSS_COLLIDE_MAX = 0.45;
+/* 中ボス（5・15・25…階）は壁との当たりだけ 0.7 まで使う。
+   0.45 のままだと体の幅が 2〜3マスあるのに壁まで 0.45 しか空けず、横の壁へ半身がめり込んで描かれた
+   （2026-11-30 報告「中ボスが壁にめり込む」。15F ヒルは壁の中へ約0.9マス）。
+   0.85 まで上げると通路（2マス幅）で引っ掛かって届かなくなる階が増えたので 0.7（_bossreach.mjs：40シードで届いた数は 0.45→0.7 で 5F 13→13・15F 17→15・25F 9→9）。大ボス（1.25〜）は大広間の戦いなので据え置き。 */
+const BOSS_MID_COLLIDE_MAX = 0.7;
 
 /* ---------- ボスの範囲攻撃 ----------
    単体攻撃だけだと「大きいだけの雑魚」になる。ボスの仕事は
@@ -6850,6 +6879,8 @@ const UNIQUE_BOSSES={
      cleave（正面75度の扇）を通常技に上げ、逃げ先を潰す pillars は激昂へ。 */
   5:  {nm:'灰の大蛙',      reg:'現象体・一号／乾',   fam:'beast',  dt:'blunt',
        moves:['slam','cleave'],             rage:['pillars'],
+       /* 2026-11-30 作者指示「5Fの大蛙が弱い」：HP を2倍（_wall --depth 5 の比で前後を記録）。 */
+       hpMul:2.0,
        line:'石の層が最初に濃くなる場所。ここまでが信仰で、ここから先が商売だ。'},
 
   10: {nm:'空引きのヴェラ', reg:'登録：弓・百四番',   fam:'undead', dt:'pierce',
@@ -8257,7 +8288,7 @@ function makeBoss(fl, depth, tier){
     st:{}, bu:{},
     state:'idle', t:0, cd:1.2, vx:0, vy:0, hit:0, tele:0, dead:false,
     // ボスは必ず動く。据え置き型でも最低限の圧はかけたい。
-    r:cfg.r, cr:Math.min(cfg.r, BOSS_COLLIDE_MAX),
+    r:cfg.r, cr:Math.min(cfg.r, tier==='mid' ? BOSS_MID_COLLIDE_MAX : BOSS_COLLIDE_MAX),
     ms:Math.max(a.ms,1.25)*0.85, teleMul:1, rage:false,
     // 範囲攻撃
     moves:[...(U ? U.moves : BOSS_MOVESET[tier])], cast:null, moveCd:rf(2.0,3.5),
@@ -8879,6 +8910,35 @@ function removeEnemyDeathPressure(bonus){
    硬くすると1階が長くなるだけで、緊張は生まれない。 */
 const BITE_UNTIL = 6;      // ここで倍率が 1.0 に戻る
 const BITE_AT_F1 = 2.0;   // 第1階層の倍率
+/* ---------- 雑魚のHP（2026-11-30 作者指示） ----------
+   ・序盤の雑魚が弱い（3F あたりから仲間も入る）→ 1〜4F を段階的に硬く・痛く（1F は据え置き）。
+   ・5F 以降は直行しても弱過ぎる → 主人公の通常攻撃で「あと2発ぶん」増える HP に。
+   ・深い階でも同じ硬さの感覚を保つ（2026-11-30 夜）。以前は 19F で 3.9 倍に頭打ちだったが、
+     主人公の火力の伸び（Lv・装備・SP）に雑魚の素のHP（26+lv*11）が追いつかず、
+     深いほど「1〜2発で倒れる」側へ傾いていた。折れ線で 50F まで増やし続ける。
+   測り方：_hits.mjs（直行した想定の主人公・雑魚だけ・磯虫の群れと精鋭は除く）の中央値の発数を
+     5F 約4 → 50F 5〜6、P25 は全階で 2 以上、下がる区間なし、に置いた。
+   折れ線（階→倍率）。
+     5F 2.0   作者指示の起点。
+     6〜9F    2.55 → 2.8。6〜9F は火力の伸びが急で P25 が 1.6〜2.0 発に落ちていた谷を埋める。
+     9→19F    2.8 → 3.9（19F は以前の頭打ちの値と同じ。ここから先は据え置きをやめる）。
+     19→50F   3.9 → 4.8。主人公の火力は 19F→49F で約 4 倍、雑魚の素のHPは約 3 倍にしか伸びないので、
+              その差（約 1.3 倍）を倍率で足す。
+   中ボス階（5・15・25…）の雑魚の数は MIDBOSS_FLOOR_MOB_RATE（普通の階の raw に対する割合）。 */
+const MOB_HP_EARLY = {1:1.0, 2:1.1, 3:1.3, 4:1.5};
+const MOB_ATK_EARLY = {1:1.0, 2:1.0, 3:1.1, 4:1.15};
+const MOB_HP_CURVE = [[5,2.0],[6,2.55],[7,2.7],[9,2.8],[19,3.9],[50,4.8]];   // [階, 倍率]。間は直線、50F より先は据え置き
+const MIDBOSS_FLOOR_MOB_RATE = 0.8;
+function mobHpMulAt(depth){
+  if(depth < 5) return MOB_HP_EARLY[Math.max(1,depth)] || 1;
+  const c = MOB_HP_CURVE;
+  if(depth >= c[c.length-1][0]) return c[c.length-1][1];
+  for(let i=1;i<c.length;i++){
+    if(depth <= c[i][0]) return c[i-1][1] + (c[i][1]-c[i-1][1])*(depth-c[i-1][0])/(c[i][0]-c[i-1][0]);
+  }
+  return c[c.length-1][1];
+}
+function earlyAtkMul(depth){ return depth<5 ? (MOB_ATK_EARLY[Math.max(1,depth)]||1) : 1; }
 function earlyBite(depth){
   if(depth >= BITE_UNTIL) return 1;
   return 1 + (BITE_AT_F1 - 1) * (BITE_UNTIL - depth) / (BITE_UNTIL - 1);
@@ -8910,7 +8970,7 @@ function spawnEnemies(fl, depth){
      雑魚とボスの攻撃が混ざると、どの予兆を避けているのか読めなくなる。
      50階の主だけは自前で眷属を連れてくる（bossEscort）。 */
   const count = fl.arena ? 0
-              : boss ? clamp(Math.round(raw*0.28), 4, 26)
+              : boss ? clamp(Math.round(raw*MIDBOSS_FLOOR_MOB_RATE), 4, ENEMY_COUNT_MAX)
                      : clamp(Math.round(raw), 8, ENEMY_COUNT_MAX);
   /* ---------- 深さの効き ----------
      以前は `depth + depth/8`。第20階層で lv 22、第40階層で lv 45——
@@ -8922,10 +8982,14 @@ function spawnEnemies(fl, depth){
        第10階層 lv 13 → 17／第20階層 lv 22 → 32／第40階層 lv 45 → 68 */
   const lv = enemyLevelAt(depth) + (hasCurse('call') ? 4 : 0);
   const curseMs = hasCurse('torrent') ? 1.30 : 1;   // 呪い「奔流」
-  const bite = earlyBite(depth);                     // 序盤の牙（下の定義を参照）
+  const bite = earlyBite(depth) * earlyAtkMul(depth);   // 序盤の牙（下の定義を参照）
+  const hpMulD = mobHpMulAt(depth);                  // 雑魚のHP倍率（下の定義を参照）
+  /* 中ボス階：ボスの広間（階段のある部屋）には雑魚を置かない。道中だけに湧かせる */
+  const bossRoom = boss ? fl.rooms.find(rm=>fl.stair.x>=rm.x-1 && fl.stair.x<=rm.x+rm.w+1 && fl.stair.y>=rm.y-1 && fl.stair.y<=rm.y+rm.h+1) : null;
+  const mobRooms = fl.rooms.filter(rm=>rm!==fl.start && rm!==bossRoom);
   const fams = floorFamilies(depth);      // 階層ごとに系統を絞る（序盤は1種類）
   for(let i=0;i<count;i++){
-    const r = pick(fl.rooms.filter(r=>r!==fl.start)) || fl.rooms[0];
+    const r = pick(boss ? (mobRooms.length?mobRooms:fl.rooms.filter(r=>r!==fl.start)) : fl.rooms.filter(r=>r!==fl.start)) || fl.rooms[0];
     const a = pick(ARCH);
     const fam = pick(fams.length?fams:[FAMILY[0]]);
     const elite = depth>=ELITE_HARD_FROM && rnd()<eliteChanceAt(depth);
@@ -8945,7 +9009,7 @@ function spawnEnemies(fl, depth){
       arch:a, fam, lv, elite, ail, aff: elite?[pick(ELITE_AFF)]:[],
       /* 精鋭（金の輪）。2.4倍では**深層だと雑魚2体ぶんでしかなかった。**
          倒すのに手間が要る＝立ち止まる相手、として成立する重さにする。 */
-      maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)),
+      maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)*hpMulD),
       atkV:  (5+lv*2.6)*a.atk*(elite?EM.atk:1)*bite,
       def:   lv*1.6*(elite?EM.def:1),
       res:   fam.res, dt: fam.atk,      // 系統が耐性と攻撃属性を決める
@@ -9705,17 +9769,38 @@ const MERCHANT_LIGHT_R = 3.8, MERCHANT_LIGHT_I = 1.0;
    歩いて一番遠い部屋に1個、確定で置く。**乱数は引かない**（部屋の並びと距離だけで決める）
    ので、階の生成や以降の抽選列は動かない。暗い層（石の層・水の層）の階だけ。 */
 const GUARANTEED_STONE_DEPTH = 3;
+/* 床置きの蛍石が、降りる穴・帰還ポータルとその周り1マスに重ならないようにする。
+   （3階の確定蛍石は「入口から一番遠い部屋の真ん中」＝穴のある部屋の真ん中に置いていて、重なっていた）
+   **乱数は引かない**：部屋を1つ飛ばす／近くの床へずらすだけ。 */
+const STONE_EXIT_CLEAR = 2.6;   // 穴・ポータルの中心から、蛍石まで空けるマス数（穴1マス＋周り1マス＋蛍石の半マス＋余裕）
+function stoneNearExit(fl, x, y){
+  if(fl.stair && Math.hypot(x-fl.stair.x, y-fl.stair.y) < STONE_EXIT_CLEAR) return true;
+  return !!(W.portal && Math.hypot(x-W.portal.x, y-W.portal.y) < STONE_EXIT_CLEAR);
+}
+function stoneAwayFromExit(fl, p){
+  if(!stoneNearExit(fl, p.x, p.y)) return p;
+  let best=null, bd=1e9;
+  for(let y=1;y<fl.H-1;y++) for(let x=1;x<fl.W-1;x++){
+    const q={x:x+0.5, y:y+0.5};
+    if(!tileWalk(fl,x,y) || !standable(q.x,q.y) || stoneNearExit(fl,q.x,q.y)) continue;
+    const d=Math.hypot(q.x-p.x, q.y-p.y);
+    if(d<bd){ bd=d; best=q; }
+  }
+  return best||p;
+}
 function placeGuaranteedStone(fl){
   if(!lightZone(GUARANTEED_STONE_DEPTH)) return;
   let best=null, bd=-1;
   for(const r of fl.rooms){
     if(r===fl.start) continue;
+    if(stoneNearExit(fl, r.cx+0.5, r.cy+0.5)) continue;   // 穴の部屋は飛ばす（次に遠い部屋へ）
     const d=Math.hypot(r.cx-fl.start.cx, r.cy-fl.start.cy);
     if(d>bd){ bd=d; best=r; }
   }
   if(!best) return;
   let p={x:best.cx+0.5, y:best.cy+0.5};
   if(!standable(p.x,p.y)) p=snapToFloor(fl, p.x, p.y);
+  p=stoneAwayFromExit(fl, p);
   W.drops.push({x:p.x, y:p.y, stone:true});
 }
 function placeFirstStone(fl){
@@ -9759,6 +9844,7 @@ function placeFirstStone(fl){
   }
   if(!p) p={x:fl.start.cx+3.5, y:fl.start.cy+0.5};
   if(!standable(p.x,p.y)) p=snapToFloor(fl, p.x, p.y);
+  p=stoneAwayFromExit(fl, p);
   W.drops.push({x:p.x, y:p.y, stone:true, first:true, _fix:1});
   const R=Math.ceil(STONE_LIGHT_R)+1;
   for(let y=Math.floor(p.y)-R;y<=Math.floor(p.y)+R;y++) for(let x=Math.floor(p.x)-R;x<=Math.floor(p.x)+R;x++)
@@ -9999,7 +10085,7 @@ function enterFloor(depth, opt){
        一番投げられやすい場所を運に預けることになる。 */
     const it = (i===0 && earlyArming())
       ? genBaseItem(pick(BASES.filter(b=>b.slot===SLOT.W && b.ilvl<=1)).id, 1, 0)
-      : genItem(depth+2, st.mf, depth);
+      : earlyUnidChest(depth, i);
     W.drops.push({x:r.cx+rf(-1,1),y:r.cy+rf(-1,1),it, chest:true});
   }
   W.seen = Array.from({length:fl.H},()=>new Uint8Array(fl.W));
@@ -10975,6 +11061,7 @@ function onGreatBossDown(e){
     if(!S.ult) S.ult = gotUlt.id;          // 最初の1つは自動でセットする
     log('⟡ 大技「'+gotUlt.nm+'」を覚えた');
     showBanner('大技 '+gotUlt.nm, gotUlt.desc(1), gotUlt.col, 3.2);
+    queueTut('ult');                       // 初めての大技だけ、帯のあとに短い案内
   }
   if(gotJob) log('◇ '+gotJob.nm+'が現れるようになった');
 }
@@ -16421,7 +16508,14 @@ function resolveBossMove(e){
   brechtFriendlyFire(e);
   brechtArt(e, m);
   const cd=m.cd;
-  e.moveCd = rf(cd[0],cd[1]) * (e.rage?0.65:1);
+  e.moveCd = rf(cd[0],cd[1]) * (e.rage?0.65:1) * veraEarlyCdMul(e);
+}
+/* ヴェラ第二形態の序盤（変身してから激昂するまで）は技の間隔を 1/1.2 に詰める
+   （作者指示：序盤の攻撃頻度を2割増し）。激昂後は 0.65 倍が既にあるので掛けない。
+   乱数の消費回数は変えない（倍率だけ）。 */
+const VERA2_EARLY_FREQ = 1.2;
+function veraEarlyCdMul(e){
+  return (e.boss && e.uniqueBoss===10 && !e.form2 && !e.rage) ? 1/VERA2_EARLY_FREQ : 1;
 }
 function hitPlayer(e, boltDmg, dmgType, boltLv){
   if(!S.hero || !S.run) return true;   // 死亡した同フレームの後続ヒットを無視する
@@ -18057,6 +18151,7 @@ function update(dt){
   if(tickLink(dt)) return;            // 一斉攻撃の演出のあいだも盤面を止める（＝全員無敵）
   updateFeel(dt);
   tickArtRename(dt);      // 閃きの演出が出切ったら名前の窓を開く
+  tickTut(dt);            // 初めての閃き・大技の短い案内
   tickFallWatchdog(dt);
   /* 弔いの残り時間。stats() を取る前に減らす——同じフレーム内で
      「もう切れているのに効いている」状態を作らないため。 */
@@ -22088,7 +22183,7 @@ function sortedItemStacks(items, view){
       scores.set(it,off*tank);
     }
   }
-  return itemStacks(items,(a,b)=>{
+  const stacks=itemStacks(items,(a,b)=>{
     if(field==='performance'){
       if(scores.has(a)!==scores.has(b)) return scores.has(a)?-1:1;
       return ((scores.get(a)??0)-(scores.get(b)??0))*sign;
@@ -22105,6 +22200,10 @@ function sortedItemStacks(items, view){
     }
     return byRarity(a,b)*-sign;
   });
+  /* 消耗品は並べ方に関わらず先頭（薬草を探してスクロールしなくていいように）。
+     どちらの塊の中も、選んだ並びの順を保つ。 */
+  if(view!=='bag') return stacks;                // 倉庫は従来どおり（持ち物だけ）
+  return [...stacks.filter(({it})=>isConsum(it)), ...stacks.filter(({it})=>!isConsum(it))];
 }
 function syncItemSortControls(view){
   const {field,direction}=itemSortSettings(view);
@@ -24433,6 +24532,55 @@ function commitArtRename(reset){
      ✎ から開いたときだけ、下の一覧を新しい名前で描き直す。 */
   if(from!=='game' && S.screen==='char') renderKeepScroll('scr-char', renderChar);
 }
+/* ---------- 初めてだけ出す短い案内（閃き・大技） ----------
+   初めて閃いたとき／初めて大技を覚えたときに1回だけ、窓で2〜3行。戦っている最中に出るので、
+   開いているあいだは盤面を止め、閉じたら続きから戻す（名前の窓と同じ作法）。
+   出す時機は「他の窓・帯・知らせが片付いてから」——閃きなら名前の窓のあと、
+   大技なら習得の帯のあと。出したらすぐ S の旗を立てる（セーブに残る＝二度目は出ない）。 */
+const TUTS={
+  art:{flag:'tutArt', title:'技を閃いた',
+    lines:()=>['戦ううちに技を閃いた。',
+      '右の技ボタンの一番上（武器技）で撃てる。',
+      '撃ったあとは外周が満ちるまで待つ（'+ART_CD[0]+'〜'+ART_CD[ART_CD.length-1]+'秒）。']},
+  ult:{flag:'tutUlt', title:'大技を覚えた',
+    lines:()=>{ const u=ultEquipped()||unlockedUlts()[0];
+      return [(u?'大技「'+u.nm+'」':'大技')+'を覚えた。',
+        '右の技ボタンの一番下（大技）で撃てる。狙いは不要。',
+        '撃つと約'+(u?Math.round(ultCooldown(u)):26)+'秒は撃てない。外周が満ちたら再び撃てる。']; }},
+};
+let _tutPend=null, _tutWait=0, _tutOpen=null;
+function queueTut(id){
+  const t=TUTS[id];
+  if(!t || S[t.flag] || _tutPend===id) return;
+  _tutPend=id; _tutWait=0.6;
+}
+function tickTut(dt){
+  if(!_tutPend) return;
+  if(!S.run || !S.hero){ _tutPend=null; return; }
+  /* 他の窓・演出・帯が出ているあいだは待つ（重ねて出さない） */
+  if(_artNamePend || _feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
+  _tutWait-=dt;
+  if(_tutWait>0) return;
+  const id=_tutPend; _tutPend=null; openTut(id);
+}
+function openTut(id){
+  const t=TUTS[id]; if(!t || S[t.flag]) return;
+  S[t.flag]=true;
+  if(window.ABYSS_SAVE) window.ABYSS_SAVE.request();
+  _tutOpen=id;
+  el('tut-title').textContent=t.title;
+  el('tut-body').textContent=t.lines().join('\n');
+  el('m-tut').classList.add('on');
+  pauseGame(true);
+}
+function closeTut(){
+  if(!_tutOpen) return;
+  _tutOpen=null;
+  el('m-tut').classList.remove('on');
+  pauseGame(false);
+  last=performance.now();
+}
+bindTap(el('tut-ok'), closeTut);
 bindTap(el('an-ok'),    ()=>commitArtRename(false));
 bindTap(el('an-reset'), ()=>commitArtRename(true));
 bindTap(el('an-close'), closeArtRename);
@@ -25539,13 +25687,16 @@ document.addEventListener('touchend', savedAction(boonTap), {passive:false});
 /* ---------- 回復アイテムの使い先 ----------
    恩寵の付与先とまったく同じ形にしてある。画面が同じなら、
    「誰に」を選ぶ操作を2度覚えなくて済む。 */
-let _utItem=null, _utTargets=[], _utPrev='game';
+let _utItem=null, _utTargets=[], _utPrev='game', _utScroll=0;
 function openUseTarget(it){
   const c=consumDef(it.consum);
   _utItem=it; _utTargets=[S.hero, ...livingParty()];
   _utPrev=S.screen;                       // 持ち物から来たら持ち物へ戻す
+  /* 持ち物（ステータス）の窓は畳むと scrollTop が 0 に戻る。戻ったとき同じ位置から
+     続けて使えるよう、畳む前の位置を控える。 */
+  _utScroll = (_utPrev==='bag'||_utPrev==='stat') ? (el(_utPrev==='bag'?'m-bag':'m-stat').querySelector('.box')||{}).scrollTop||0 : 0;
   S.screen='btarget';
-  el('m-bag').classList.remove('on');
+  el('m-bag').classList.remove('on'); el('m-stat').classList.remove('on');
   el('hud').classList.remove('on');
   el('m-btarget').querySelector('h1').textContent='誰に使うか';
   el('bt-sub').textContent = c.nm+'（'+c.desc+'）';
@@ -25579,7 +25730,12 @@ function utTap(e){
   el('m-btarget').querySelector('h1').textContent='誰に与えるか';
   useConsum(it, h); clampHp();
   // 来た場所へ戻す。持ち物から使ったなら持ち物が開いたまま続けられる
-  if(_utPrev==='bag'){ S.screen='bag'; el('m-bag').classList.add('on'); renderBag(); }
+  if(_utPrev==='bag' || _utPrev==='stat'){
+    // 来た窓（持ち物／ステータス）へ同じ位置で戻す。薬草が残っていれば続けて押せる
+    const id=_utPrev==='bag'?'m-bag':'m-stat';
+    S.screen=_utPrev; el(id).classList.add('on'); renderBag();
+    const box=el(id).querySelector('.box'); if(box) box.scrollTop=_utScroll;
+  }
   else { S.screen='game'; el('hud').classList.add('on'); }
 }
 document.addEventListener('click', savedAction(utTap), false);
@@ -26271,7 +26427,7 @@ bindTap(el('dbg-reset'), ()=>{
   S.stash=[];S.legendStash=[];S.gold=0;S.deepest=1;S.bossClear=0;S.deaths=0;S.deathPressure={};S.deathStreak=null;S.starterAllyGiven=false;S.upg={};S.shop=[];S.startDepth=1;S.grave=null;
   S.lastDepth=1; S.deepestBack=0; S.cleared=0; S.bld={stash:1}; S.legacyBoons=[]; S.shards=0; S.shardsRun=0; S.ore={};
   S.fallen=[]; S.deathAdBonus=0; S.beacons=[];
-  S.greatKills=0; S.ult=null; S.ultLv={}; S.curses=[]; S.curseWeek=-1;
+  S.greatKills=0; S.ult=null; S.ultLv={}; S.tutArt=false; S.tutUlt=false; S.curses=[]; S.curseWeek=-1;
   S.carry=[];S.gachaDay='';refreshGacha();
   /* 名前も消してタイトルへ戻す。「全消去」と言っておいて名前だけ残るのは、
      消えたのかどうかが分からない一番よくない形。 */

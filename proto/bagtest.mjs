@@ -151,7 +151,7 @@ const herb = await pg.evaluate(()=>{
   const max=entMaxHp(ally);
   ally.hpNow=max/2;
   openBag();
-  return {uid:first.uid, nextUid:second.uid, order:[rare.uid,salve.uid,common.uid,first.uid], max, heroHp:S.hero.hpNow};
+  return {uid:first.uid, nextUid:second.uid, order:[salve.uid,first.uid,rare.uid,common.uid]   /* 消耗品が先頭（その中は薬草より上のレア度の軟膏が先）、装備はレア度順 */, max, heroHp:S.hero.hpNow};
 });
 assert.deepEqual(await pg.locator('#bag-loot [data-uid]').evaluateAll(rows=>rows.map(row=>+row.dataset.uid)),herb.order);
 assert.match(await pg.locator(`#bag-loot [data-uid="${herb.uid}"] .nm`).textContent(),/薬草 ×2/);
