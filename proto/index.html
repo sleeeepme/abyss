@@ -1461,6 +1461,12 @@
   <button class="ghost" id="an-close">やめる</button>
 </div></div>
 
+<div class="modal" id="m-tut"><div class="box">
+  <h1 id="tut-title"></h1>
+  <p class="sub" id="tut-body" style="white-space:pre-line;text-align:left"></p>
+  <button class="primary" id="tut-ok">わかった</button>
+</div></div>
+
 <div class="modal" id="m-help"><div class="box" style="text-align:left;max-height:88vh;overflow-y:auto">
   <h1 style="text-align:center">操作と記号</h1>
 
@@ -5627,6 +5633,7 @@ function tryFlashArt(baseId){
      やめる／決定のどちらでも閉じて戦いに戻る。あとから
      ステータス画面の技欄の ✎ で変えることもできる。 */
   queueArtRename(def.id);
+  queueTut('art');                 // 初めて閃いたときだけ、名前の窓のあとに短い案内
   return def;
 }
 function tryFlashArtAlly(a, baseId){
@@ -10927,6 +10934,7 @@ function onGreatBossDown(e){
     if(!S.ult) S.ult = gotUlt.id;          // 最初の1つは自動でセットする
     log('⟡ 大技「'+gotUlt.nm+'」を覚えた');
     showBanner('大技 '+gotUlt.nm, gotUlt.desc(1), gotUlt.col, 3.2);
+    queueTut('ult');                       // 初めての大技だけ、帯のあとに短い案内
   }
   if(gotJob) log('◇ '+gotJob.nm+'が現れるようになった');
 }
@@ -17912,6 +17920,7 @@ function update(dt){
   if(tickLink(dt)) return;            // 一斉攻撃の演出のあいだも盤面を止める（＝全員無敵）
   updateFeel(dt);
   tickArtRename(dt);      // 閃きの演出が出切ったら名前の窓を開く
+  tickTut(dt);            // 初めての閃き・大技の短い案内
   tickFallWatchdog(dt);
   /* 弔いの残り時間。stats() を取る前に減らす——同じフレーム内で
      「もう切れているのに効いている」状態を作らないため。 */
@@ -21938,7 +21947,7 @@ function sortedItemStacks(items, view){
       scores.set(it,off*tank);
     }
   }
-  return itemStacks(items,(a,b)=>{
+  const stacks=itemStacks(items,(a,b)=>{
     if(field==='performance'){
       if(scores.has(a)!==scores.has(b)) return scores.has(a)?-1:1;
       return ((scores.get(a)??0)-(scores.get(b)??0))*sign;
@@ -21955,6 +21964,10 @@ function sortedItemStacks(items, view){
     }
     return byRarity(a,b)*-sign;
   });
+  /* 消耗品は並べ方に関わらず先頭（薬草を探してスクロールしなくていいように）。
+     どちらの塊の中も、選んだ並びの順を保つ。 */
+  if(view!=='bag') return stacks;                // 倉庫は従来どおり（持ち物だけ）
+  return [...stacks.filter(({it})=>isConsum(it)), ...stacks.filter(({it})=>!isConsum(it))];
 }
 function syncItemSortControls(view){
   const {field,direction}=itemSortSettings(view);
@@ -24283,6 +24296,55 @@ function commitArtRename(reset){
      ✎ から開いたときだけ、下の一覧を新しい名前で描き直す。 */
   if(from!=='game' && S.screen==='char') renderKeepScroll('scr-char', renderChar);
 }
+/* ---------- 初めてだけ出す短い案内（閃き・大技） ----------
+   初めて閃いたとき／初めて大技を覚えたときに1回だけ、窓で2〜3行。戦っている最中に出るので、
+   開いているあいだは盤面を止め、閉じたら続きから戻す（名前の窓と同じ作法）。
+   出す時機は「他の窓・帯・知らせが片付いてから」——閃きなら名前の窓のあと、
+   大技なら習得の帯のあと。出したらすぐ S の旗を立てる（セーブに残る＝二度目は出ない）。 */
+const TUTS={
+  art:{flag:'tutArt', title:'技を閃いた',
+    lines:()=>['戦ううちに技を閃いた。',
+      '右の技ボタンの一番上（武器技）で撃てる。',
+      '撃ったあとは外周が満ちるまで待つ（'+ART_CD[0]+'〜'+ART_CD[ART_CD.length-1]+'秒）。']},
+  ult:{flag:'tutUlt', title:'大技を覚えた',
+    lines:()=>{ const u=ultEquipped()||unlockedUlts()[0];
+      return [(u?'大技「'+u.nm+'」':'大技')+'を覚えた。',
+        '右の技ボタンの一番下（大技）で撃てる。狙いは不要。',
+        '撃つと約'+(u?Math.round(ultCooldown(u)):26)+'秒は撃てない。外周が満ちたら再び撃てる。']; }},
+};
+let _tutPend=null, _tutWait=0, _tutOpen=null;
+function queueTut(id){
+  const t=TUTS[id];
+  if(!t || S[t.flag] || _tutPend===id) return;
+  _tutPend=id; _tutWait=0.6;
+}
+function tickTut(dt){
+  if(!_tutPend) return;
+  if(!S.run || !S.hero){ _tutPend=null; return; }
+  /* 他の窓・演出・帯が出ているあいだは待つ（重ねて出さない） */
+  if(_artNamePend || _feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
+  _tutWait-=dt;
+  if(_tutWait>0) return;
+  const id=_tutPend; _tutPend=null; openTut(id);
+}
+function openTut(id){
+  const t=TUTS[id]; if(!t || S[t.flag]) return;
+  S[t.flag]=true;
+  if(window.ABYSS_SAVE) window.ABYSS_SAVE.request();
+  _tutOpen=id;
+  el('tut-title').textContent=t.title;
+  el('tut-body').textContent=t.lines().join('\n');
+  el('m-tut').classList.add('on');
+  pauseGame(true);
+}
+function closeTut(){
+  if(!_tutOpen) return;
+  _tutOpen=null;
+  el('m-tut').classList.remove('on');
+  pauseGame(false);
+  last=performance.now();
+}
+bindTap(el('tut-ok'), closeTut);
 bindTap(el('an-ok'),    ()=>commitArtRename(false));
 bindTap(el('an-reset'), ()=>commitArtRename(true));
 bindTap(el('an-close'), closeArtRename);
@@ -25389,13 +25451,16 @@ document.addEventListener('touchend', savedAction(boonTap), {passive:false});
 /* ---------- 回復アイテムの使い先 ----------
    恩寵の付与先とまったく同じ形にしてある。画面が同じなら、
    「誰に」を選ぶ操作を2度覚えなくて済む。 */
-let _utItem=null, _utTargets=[], _utPrev='game';
+let _utItem=null, _utTargets=[], _utPrev='game', _utScroll=0;
 function openUseTarget(it){
   const c=consumDef(it.consum);
   _utItem=it; _utTargets=[S.hero, ...livingParty()];
   _utPrev=S.screen;                       // 持ち物から来たら持ち物へ戻す
+  /* 持ち物（ステータス）の窓は畳むと scrollTop が 0 に戻る。戻ったとき同じ位置から
+     続けて使えるよう、畳む前の位置を控える。 */
+  _utScroll = (_utPrev==='bag'||_utPrev==='stat') ? (el(_utPrev==='bag'?'m-bag':'m-stat').querySelector('.box')||{}).scrollTop||0 : 0;
   S.screen='btarget';
-  el('m-bag').classList.remove('on');
+  el('m-bag').classList.remove('on'); el('m-stat').classList.remove('on');
   el('hud').classList.remove('on');
   el('m-btarget').querySelector('h1').textContent='誰に使うか';
   el('bt-sub').textContent = c.nm+'（'+c.desc+'）';
@@ -25429,7 +25494,12 @@ function utTap(e){
   el('m-btarget').querySelector('h1').textContent='誰に与えるか';
   useConsum(it, h); clampHp();
   // 来た場所へ戻す。持ち物から使ったなら持ち物が開いたまま続けられる
-  if(_utPrev==='bag'){ S.screen='bag'; el('m-bag').classList.add('on'); renderBag(); }
+  if(_utPrev==='bag' || _utPrev==='stat'){
+    // 来た窓（持ち物／ステータス）へ同じ位置で戻す。薬草が残っていれば続けて押せる
+    const id=_utPrev==='bag'?'m-bag':'m-stat';
+    S.screen=_utPrev; el(id).classList.add('on'); renderBag();
+    const box=el(id).querySelector('.box'); if(box) box.scrollTop=_utScroll;
+  }
   else { S.screen='game'; el('hud').classList.add('on'); }
 }
 document.addEventListener('click', savedAction(utTap), false);
@@ -26121,7 +26191,7 @@ bindTap(el('dbg-reset'), ()=>{
   S.stash=[];S.legendStash=[];S.gold=0;S.deepest=1;S.bossClear=0;S.deaths=0;S.deathPressure={};S.deathStreak=null;S.starterAllyGiven=false;S.upg={};S.shop=[];S.startDepth=1;S.grave=null;
   S.lastDepth=1; S.deepestBack=0; S.cleared=0; S.bld={stash:1}; S.legacyBoons=[]; S.shards=0; S.shardsRun=0; S.ore={};
   S.fallen=[]; S.deathAdBonus=0; S.beacons=[];
-  S.greatKills=0; S.ult=null; S.ultLv={}; S.curses=[]; S.curseWeek=-1;
+  S.greatKills=0; S.ult=null; S.ultLv={}; S.tutArt=false; S.tutUlt=false; S.curses=[]; S.curseWeek=-1;
   S.carry=[];S.gachaDay='';refreshGacha();
   /* 名前も消してタイトルへ戻す。「全消去」と言っておいて名前だけ残るのは、
      消えたのかどうかが分からない一番よくない形。 */
