@@ -40,12 +40,12 @@ R.frogHp = await pg.evaluate(()=>{
   const U=UNIQUE_BOSSES[5];
   return {ok: U.hpMul===2.0};
 });
-/* ヴェラ：変身後の激昂前だけ間隔が 1/1.2 */
+/* ヴェラ：変身後の激昂前だけ間隔が 1/1.2（2026-11-30：第二形態は全期間さらに 1/VERA2_FREQ。激昂後はこちらだけ） */
 R.veraEarly = await pg.evaluate(()=>{
   const e={boss:true, uniqueBoss:10, form2:null, rage:false};
-  const a=veraEarlyCdMul(e);
+  const a=veraEarlyCdMul(e), F=VERA2_FREQ;
   const rage=veraEarlyCdMul({...e, rage:true}), f1=veraEarlyCdMul({...e, form2:{}}), other=veraEarlyCdMul({boss:true, uniqueBoss:5, form2:null, rage:false});
-  return {early: Math.abs(a-1/1.2)<1e-9, rageUntouched: rage===1, firstFormUntouched: f1===1, otherBossUntouched: other===1,
-          ok: Math.abs(a-1/1.2)<1e-9 && rage===1 && f1===1 && other===1};
+  return {early: Math.abs(a-1/1.2/F)<1e-9, rageUntouched: Math.abs(rage-1/F)<1e-9, firstFormUntouched: f1===1, otherBossUntouched: other===1,
+          ok: Math.abs(a-1/1.2/F)<1e-9 && Math.abs(rage-1/F)<1e-9 && f1===1 && other===1};
 });
 await done(b, errs, R);

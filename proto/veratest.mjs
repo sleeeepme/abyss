@@ -104,7 +104,7 @@ R.legParts = await pg.evaluate(()=>{
   for(const id of ['SW','NE','NW']){ const p=e.parts.find(q=>q.id===id); p.hp=1; P.x=e.x+p.ox+Math.sign(p.ox)*0.6; P.y=e.y+p.oy+0.5; hitEnemy(e, st, 1); }
   const all=e.parts.every(p=>p.broken), defDrop=e.def/def0;
   return {none1, n, routed, bodyUntouched, bodyHit, broke, breakDmg, down0, still, recovered, all, defDrop:+defDrop.toFixed(2),
-    ok: none1 && n===4 && routed && bodyUntouched && bodyHit && broke && breakDmg>=0.19 && breakDmg<=0.21 && down0>2 && still && recovered && all && defDrop<0.5};
+    ok: none1 && n===4 && routed && bodyUntouched && bodyHit && broke && breakDmg>=0.19 && breakDmg<=0.21 && down0===BOSS_PARTS.legs.down && down0>=1.5 &&   /* 2026-11-30 ダウン 3.0→2.0 秒（脚を壊している間に攻撃が来なさすぎた） */ still && recovered && all && defDrop<0.5};
 });
 
 /* 脚を2本以上壊したら歩けない（技は撃てる）。1本だけ壊した時はまだ歩く（2026-10-19、2本に変えたのは 2026-10-20） */

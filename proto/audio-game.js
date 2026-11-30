@@ -24,7 +24,8 @@
   const BOSS_SFX={slam:'foeHeavy',burst:'foeHeavy',wave:'foeHeavy',pillars:'foeHeavy',cleave:'foeCleave',charge:'foeLunge',beam:'foeBeam',tentacle:'foeCleave',grab:'foeLunge',ink:'foeShot',pinch:'foeSwing',bubble:'foeShot',roll:'foeLunge',
     /* 遺構のヒル（2026-11-16） */ gravel:'foeThud',venom:'foeSpray',gulp:'foeBite',spawn:'foeSpit',boulder:'foeRumble',
     /* ブレヒトの掛け合いと合体 */ anvil:'foeClang',throw:'foeHeavy',splitslam:'foeHeavy',inout:'foeCleave',inkbubble:'foeShot',spinroll:'foeLunge',
-    /* 施しのマレット（2026-11-16。音は今ある物の流用） */ offer:'foeSpit',hands:'foeRumble',reach:'foeThud',lightfall:'foeBeam',confuse:'foeHeavy',giveall:'foeHeavy',hourglass:'foeClang'};
+    /* 施しのマレット（2026-11-16。音は今ある物の流用） */ offer:'foeSpit',hands:'foeRumble',reach:'foeThud',lightfall:'foeBeam',confuse:'foeHeavy',giveall:'foeHeavy',hourglass:'foeClang',
+    /* 礫の狩人（ヴェラ第二形態・2026-11-30。音は今ある物の流用） */ scuttle:'foeLunge',cage:'foeHeavy',stomp:'foeHeavy'};
   wrap('resolveBossMove',([e],r,o)=>{const s=o&&!o.follow&&BOSS_SFX[o.id];if(s)emit(s,where(e));},e=>e&&e.cast&&{id:e.cast.id,follow:!!e.cast.follow});   // 相方の構え（follow）は鳴らさない
   /* 溜め始め：ヒルは喉が鳴る（吸い込みは吸う音が溜めの間ずっと続く） */
   const CAST_SFX={gravel:'foeGurgle',venom:'foeGurgle',spawn:'foeGurgle',boulder:'foeGurgle',gulp:'foeInhale'};
@@ -33,6 +34,7 @@
   const ART_SFX={bl_shatter:'foeHeavy',bl_hatch:'foeHatch',bl_choke:'foeChoke',bb_ff:'foeClang',bb_death:'foeFoam'};
   wrap('feelPixelArt',([id,x,y])=>{const s=ART_SFX[id];if(s)emit(s,where({x,y}));});
   wrap('brechtPurge',([e],r,was)=>{if(!was&&e&&e.brecht&&e.brecht.purged)emit('foeShatter',where(e));},e=>!!(e&&e.brecht&&e.brecht.purged));   // 鎧が砕ける
+  wrap('stompImpact',([e,st])=>emit('foeHeavy',where(st)));   // 地団駄の1回ごと（最後の回は resolveBossMove の stomp も重なって大きく鳴る）
   wrap('zakoBurst',([e])=>emit('foeHeavy',where(e)));
   wrap('tapDash',(_,success)=>{if(success)emit('dash');});
   wrap('feelWeaponArtStart',([ent])=>emit('skill',where(ent,ent!==P)));

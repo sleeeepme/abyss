@@ -29,7 +29,7 @@ import { chromium, devices } from 'playwright';
 import path from 'path';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 const SEEDS = +arg('seeds', 12), SP = +arg('sp', 300), LV = +arg('lv', 14), BOT = arg('bot', 'dodge'), ROLLS = +arg('rolls', 10), CAP = +arg('cap', 360);
-const TIER = +arg('tier', 5), DT = +arg('dt', 1/30), SEE = +arg('see', 0.6), DP = +arg('dp', 0), ALLY = +arg('ally', 0), ATK2 = arg('atk2', null), HP1 = arg('hp1', null), LEGHP = arg('leghp', null), HPM = arg('hpmul', null), ATKM = arg('atkmul', null);
+const TIER = +arg('tier', 5), DT = +arg('dt', 1/30), SEE = +arg('see', 0.6), DP = +arg('dp', 0), ALLY = +arg('ally', 0), ATK2 = arg('atk2', null), HP1 = arg('hp1', null), LEGHP = arg('leghp', null), REACT = +arg('react', 0), HP2 = arg('hp2', null), FREQ = arg('freq', null), HPM = arg('hpmul', null), ATKM = arg('atkmul', null);
 const b = await chromium.launch();
 const ctx = await b.newContext({ ...devices['iPhone 13'], hasTouch: true, isMobile: true });
 const pg = await ctx.newPage();
@@ -37,12 +37,12 @@ const errs = [];
 pg.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
 await pg.goto('file://' + path.resolve(arg('file','proto/index.html')));
 await pg.waitForTimeout(400);
-await pg.evaluate(([a2, h1, lh, hm, am]) => { if (hm != null) UNIQUE_BOSSES[10].hpMul = +hm; if (am != null) UNIQUE_BOSSES[10].atkMul = +am; const f1 = UNIQUE_BOSSES[10].form1; if (a2 != null) f1.secondAtkMul = +a2; if (lh != null) BOSS_PARTS.legs.hp = +lh; if (h1 != null) f1.hpMul = +h1; }, [ATK2, HP1, LEGHP, HPM, ATKM]);
+await pg.evaluate(([a2, h1, lh, hm, am, hp2, fq]) => { if (hp2 != null) UNIQUE_BOSSES[10].form1.secondHpMul = +hp2; if (fq != null) VERA2_FREQ = +fq; if (hm != null) UNIQUE_BOSSES[10].hpMul = +hm; if (am != null) UNIQUE_BOSSES[10].atkMul = +am; const f1 = UNIQUE_BOSSES[10].form1; if (a2 != null) f1.secondAtkMul = +a2; if (lh != null) BOSS_PARTS.legs.hp = +lh; if (h1 != null) f1.hpMul = +h1; }, [ATK2, HP1, LEGHP, HPM, ATKM, HP2, FREQ]);
 await pg.evaluate(() => { if (!S.hero) { S.name = '測定'; startAdventure(); } window.DROP_IN=false; S.tutStone=true; if(window.CAVE) CAVE.halfRate=false; });
 
 const res = [];
 for (let s = 0; s < SEEDS; s++) {
-  const r = await pg.evaluate(({ seed, sp, lv, bot, rolls, cap, tier, dt, see, dp, ally }) => {
+  const r = await pg.evaluate(({ seed, sp, lv, bot, rolls, cap, tier, dt, see, dp, ally, react }) => {
     const fl0x = () => W.fl.start.cx + .5, fl0y = () => W.fl.start.cy + 1;
     const BOLT_SEE = see, seeRnd = mulberry32(seed * 7 + 1);   // 弾に気付くかの乱数は種から（Math.random だと毎回ぶれる）
     const order = ['hp', 'def', 'dr', 'atk', 'wave', 'regen', 'revive', 'aspd', 'ms', 'crit', 'range', 'mf'];
@@ -74,20 +74,28 @@ for (let s = 0; s < SEEDS; s++) {
     if (!window._hpOrig) window._hpOrig = hitPlayer;
     hitPlayer = function () { const h0 = S.hero ? S.hero.hpNow : 0; const r = window._hpOrig.apply(this, arguments);
       const lost = h0 - (S.hero ? S.hero.hpNow : 0);
+      if (lost > 0 && window._nearS && boss.form2 == null && !boss.dead) { const nn = eNear(boss, P.x, P.y); window._nearS.hits++; window._nearS.lost += lost; if (nn.d < 1.2) { window._nearS.nearHits++; window._nearS.nearLost += lost; } }
       if (lost > 0) { const stk = (new Error().stack || '').split('\n').slice(2, 4).map(l => (l.match(/at (\S+)/) || [])[1] || '?').join('<');
         const src = arguments[0], k = (src && src.boss ? (src.form2 ? 'F1:' : 'F2:') : 'add:') + (src && src.cast ? src.cast.id : '') + '@' + stk;
         dmgLog[k] = (dmgLog[k] || 0) + Math.round(lost); }
       return r; };
+    window._nearS = { hits: 0, nearHits: 0, nearT: 0, f2T: 0, lost: 0, nearLost: 0, st: {}, mv: {} };
     let t = 0, form2At = null, legs = 0, win = false, minHp = 1;
     while (t < cap) {
       if (!S.hero || !S.run || S.hero.hpNow <= 0 || S.deaths > 0) break;
       if (boss.dead || !S.run.bossAlive) { win = true; break; }
       if (!boss.form2 && form2At == null) form2At = t;
+      if (boss.cast && boss.cast !== window._lastCast) { window._lastCast = boss.cast; if (boss.form2 == null) window._nearS.mv[boss.cast.id] = (window._nearS.mv[boss.cast.id] || 0) + 1; }
       // 予兆の範囲にいるか
       let danger = false, ex = 0, ey = 0;
-      if (bot !== 'none' && boss.cast && typeof bossMoveHits === 'function') {
+      if (bot !== 'none' && boss.cast && typeof bossMoveHits === 'function' && boss.cast.max - boss.cast.t >= react) {   // react＝予兆が出てから気付くまでの秒（人の反応。既定0＝即座）
         const c = boss.cast, m = BOSS_MOVES[c.id];
-        if (c.spots) { for (const sp_ of c.spots) if (pillarHits(sp_, m, P.x, P.y, .4)) { danger = true; ex += P.x - sp_.x; ey += P.y - sp_.y; } }
+        if (c.id === 'cage') { if (bossMoveHits(boss, c, P.x, P.y, .4)) { danger = true;     // 檻：輪の空き（c.gap の向き）から出る
+            const ux = Math.cos(c.gap), uy = Math.sin(c.gap), G = { x: c.cx + ux * 2.2, y: c.cy + uy * 2.2 }, E = { x: c.cx + ux * 4.2, y: c.cy + uy * 4.2 };
+            const inside = Math.hypot(P.x - c.cx, P.y - c.cy) < 1.9, T = inside ? G : E; ex = T.x - P.x; ey = T.y - P.y; } }
+        else if (c.id === 'scuttle') { if (bossMoveHits(boss, c, P.x, P.y, .4)) { danger = true; ex = 0; ey = P.y >= c.lane ? 1 : -1; } }   // 横走り：帯から上下へ外れる
+        else if (c.id === 'stomp') { for (const st of stompVisible(boss, c)) if (c.max - c.t - (st.T - st.lead) >= react && Math.hypot(P.x - st.x, P.y - st.y) - .4 < st.r) { danger = true; ex += P.x - st.x; ey += P.y - st.y; } }   // 地団駄：予兆の出ている円から離れる
+        else if (c.spots) { for (const sp_ of c.spots) if (pillarHits(sp_, m, P.x, P.y, .4)) { danger = true; ex += P.x - sp_.x; ey += P.y - sp_.y; } }
         else if (bossMoveHits(boss, c, P.x, P.y, .4)) { danger = true;
           if (c.id === 'beam') { const nx = -Math.sin(c.dir), ny = Math.cos(c.dir); const side = (P.x - boss.x) * nx + (P.y - boss.y) * ny >= 0 ? 1 : -1; ex = nx * side; ey = ny * side; }
           else { ex = P.x - boss.x; ey = P.y - boss.y; } }
@@ -111,6 +119,7 @@ for (let s = 0; s < SEEDS; s++) {
       stickDx = mx; stickDy = my;
       if (typeof ultReady === 'function' && ultReady()) fireUlt();
       if (typeof waveReady === 'function' && waveReady()) fireWave();
+      if (boss.form2 == null && !boss.dead) { window._nearS.f2T += dt; if (n.d < 1.2) { window._nearS.nearT += dt; const k = boss.down > 0 ? 'dn' : (boss.cast || boss.scut || boss.roll || boss.tele > 0) ? 'act' : (boss.recover > 0 || boss.broken > 0) ? 'rec' : 'idle'; window._nearS.st[k] = (window._nearS.st[k] || 0) + dt; } }
       stepSim(dt); t += dt;
       if (S.hero) minHp = Math.min(minHp, S.hero.hpNow / stats(S.hero).maxHp);
     }
@@ -119,18 +128,24 @@ for (let s = 0; s < SEEDS; s++) {
     return { seed, win, t: +t.toFixed(0), form2At: form2At == null ? null : +form2At.toFixed(0), legs,
       bossHp: boss.dead ? 0 : Math.round(boss.hp / boss.maxHp * 100), inForm2: !boss.form2,
       lv: S.hero ? S.hero.lv : lv, atk: +st0.atk.toFixed(0), maxHp: Math.round(st0.maxHp), def: Math.round(st0.def || 0),
-      weapon: S.hero && S.hero.equip.weapon ? S.hero.equip.weapon.nm : '-', minHp: +minHp.toFixed(2), dmg: dmgLog };
-  }, { seed: 3000 + s * 17, sp: SP, lv: LV, bot: BOT, rolls: ROLLS, cap: CAP, tier: TIER, dt: DT, see: SEE, dp: DP, ally: ALLY });
+      weapon: S.hero && S.hero.equip.weapon ? S.hero.equip.weapon.nm : '-', minHp: +minHp.toFixed(2), dmg: dmgLog, ns: window._nearS };
+  }, { seed: 3000 + s * 17, sp: SP, lv: LV, bot: BOT, rolls: ROLLS, cap: CAP, tier: TIER, dt: DT, see: SEE, dp: DP, ally: ALLY, react: REACT });
   res.push(r);
   process.stdout.write(r.win ? 'W' : 'L');
 }
 const wins = res.filter(r => r.win).length;
-console.log(`\n=== ヴェラ ${SEEDS}本 / SP${SP} Lv${LV} bot=${BOT} see=${SEE} dp=${DP} ally=${ALLY} atk2=${ATK2} leghp=${LEGHP} rolls=${ROLLS} ===  勝ち ${wins}/${SEEDS} (${Math.round(wins / SEEDS * 100)}%)`);
+console.log(`\n=== ヴェラ ${SEEDS}本 / SP${SP} Lv${LV} bot=${BOT} see=${SEE} dp=${DP} ally=${ALLY} react=${REACT} atk2=${ATK2} hp2=${HP2} freq=${FREQ} leghp=${LEGHP} rolls=${ROLLS} ===  勝ち ${wins}/${SEEDS} (${Math.round(wins / SEEDS * 100)}%)`);
 const med = a => { const v = [...a].sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
 console.log(' 勝ち時間中央値', med(res.filter(r => r.win).map(r => r.t)), '秒 / 第二形態到達中央値', med(res.filter(r => r.form2At != null).map(r => r.form2At)), '秒',
   '/ 負けの時のボス残HP中央値', med(res.filter(r => !r.win).map(r => r.inForm2 ? r.bossHp : 100 + r.bossHp)), '(100超=第一形態)',
   '/ 脚破壊中央値', med(res.map(r => r.legs)));
 console.log(' 攻撃', med(res.map(r => r.atk)), '最大HP', med(res.map(r => r.maxHp)), '防御', med(res.map(r => r.def)));
+{ const a = k => res.reduce((x, r) => x + (r.ns ? r.ns[k] : 0), 0), f2 = a('f2T'), nt = a('nearT');
+  console.log(` 第二形態 計${f2.toFixed(0)}秒中 脚元(距離1.2以内) ${nt.toFixed(0)}秒(${Math.round(nt / Math.max(1, f2) * 100)}%) / 被弾 全体 ${(a('hits') / Math.max(1, f2) * 60).toFixed(1)}回/分、脚元 ${(a('nearHits') / Math.max(1, nt) * 60).toFixed(1)}回/分（脚元にいた時間あたり） / 被ダメ 全体 ${(a('lost') / 320 / Math.max(1, f2) * 6000).toFixed(0)}%最大HP/分、脚元 ${(a('nearLost') / 320 / Math.max(1, nt) * 6000).toFixed(0)}%/分（最大HP320換算）`);
+  const stT = {}; res.forEach(r => r.ns && Object.entries(r.ns.st).forEach(([k, v]) => stT[k] = (stT[k] || 0) + v)); { const sum = Object.values(stT).reduce((x, y) => x + y, 0) || 1; console.log(' 脚元にいる間のヴェラの状態 ' + Object.entries(stT).map(([k, v]) => `${{act:'技を出している',dn:'脚ダウン',rec:'隙・崩れ',idle:'待ち(歩き・殴り)'}[k]}${Math.round(v / sum * 100)}%`).join(' / ')); }
+  const mvT = {}; res.forEach(r => r.ns && Object.entries(r.ns.mv).forEach(([k, v]) => mvT[k] = (mvT[k] || 0) + v)); console.log(' 第二形態の技の回数', JSON.stringify(mvT));
+  const tot = {}; res.forEach(r => Object.entries(r.dmg).forEach(([k, v]) => { const kk = k.split('@')[0]; tot[kk] = (tot[kk] || 0) + v; }));
+  console.log(' 被ダメ内訳', JSON.stringify(Object.entries(tot).sort((x, y) => y[1] - x[1]).slice(0, 16))); }
 if (process.argv.includes('--v')) res.forEach(r => console.log(JSON.stringify(r)));
 if (errs.length) console.log('errs', errs.slice(0, 3));
 await b.close();

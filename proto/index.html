@@ -6837,6 +6837,15 @@ const BOSS_MOVES={
   // 分身。本体そっくりの幻を数体だす。幻はHPが無いに等しく、削っても本体は減らない
   // ——「本体を見失わない」ことそのものを体で覚えさせる、門番だけの技。
   clone: {nm:'分身',     tele:0.60, n:2, dur:4.5, cd:[10.0,14.0], min:0, max:99},
+  /* ---- 礫の狩人（ヴェラ第二形態）だけの技（2026-11-30） ----
+     既存の技（散弾・波動・貫き・落石）はどれも「その場から離れる」で避ける。この3つは避け方が別。 */
+  // 横走り。主人公の高さに合わせて横へ構え（予兆の帯が出る）、帯の上を本当に走り抜ける。柱にぶつかるとそこで止まって1.5秒よろける
+  scuttle: {noLabel:true, nm:'横走り',   tele:1.00, wide:1.5, hx:2.6, speed:11, stumble:1.5, mult:1.30, cd:[6.0,8.0], min:0, max:99},
+  // 礫の檻。主人公の周りの輪に岩が落ちて壁になる（空きは1か所・ヴェラと反対側）。遅れて輪の中心から岩の棘。空きから出れば避けられる
+  cage:    {noLabel:true, nm:'礫の檻',   tele:1.05, rad:0.95, ring:2.2, n:8, spike:1.6, delay:0.6, life:2.5, mult:1.00, rockMult:0.6, cd:[7.0,9.5], min:0, max:99},
+  // 地団駄。その場で脚を交互に n 回踏み鳴らす（1回ごとに踏んだ脚の周りへ短い予兆→衝撃）。最後の1回だけ体の周り全体（big）。
+  // 脚元に張り付く者への反撃の役（近くに者がいると選ばれやすい）。踏む脚を見て逆側へ回る・離れれば避けられる。激昂後は nRage 回
+  stomp:   {noLabel:true, nm:'地団駄',   tele:0.55, gap:0.45, lead:0.40, n:4, nRage:6, rad:1.6, big:2.6, mult:0.75, bigMult:1.10, cd:[4.5,6.0], min:0, max:3.4},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -6885,7 +6894,7 @@ const UNIQUE_BOSSES={
 
   10: {nm:'空引きのヴェラ', reg:'登録：弓・百四番',   fam:'undead', dt:'pierce',
        // 遠くから射続ける相手。散弾（burst）＝矢を撒く動作にあたる
-       moves:['beam','burst','wave'],       rage:['pillars'],
+       moves:['beam','burst','wave','scuttle','cage','stomp'],       rage:['pillars'],   // 第二形態の技（第一形態は form1.moves）
        /* 仲間1人連れ（_vera --ally 1 --bot dodge SP200 Lv10）で勝率35〜45%に合わせた調整。
           仲間の有無で勝率が2〜3倍違い（なし46%／あり79%）、5Fで無料の仲間が1人付く（grantStarterAlly）ので
           「仲間を連れる」前提に寄せ、その分ボス側を硬く・重くしてある。 */
@@ -6900,6 +6909,10 @@ const UNIQUE_BOSSES={
        form1:{arch:'range', moves:['beam','burst'], rage:[],
               r:0.52, cr:0.32,          // 人型・Mサイズ（規格外0.44と中ボス0.85の間）
               atkMul:1.0,               // 矢は軽くない。範囲が無いぶん一発で払う
+              /* 第二形態の強さ（2026-11-30 作者指示「初見ではほぼ負けるくらい」・新技3つとあわせて）。
+                 _vera（SP200 Lv10・仲間1人・96本）で 初見(dodge)15%前後・慣れた人(--see 0.85)25%前後・避けない(none)数%。
+                 第一形態は触らない（secondAtkMul＝攻撃、secondHpMul＝HP、技の頻度は VERA2_FREQ） */
+              secondAtkMul:1.7, secondHpMul:1.55,
               defMul:0.75,              // まだ鎧ではない。顔見せを長引かせない
               msMul:1.05},              // 間合いを保てるだけの足
        /* 第二形態の名。姿が石の魔物に変わるので、名前も変える
@@ -8336,7 +8349,7 @@ function applyBossFirstForm(e, spec, nm2){
   const baseHp = e.maxHp;
   // 控え：変身で戻す値だけを持つ。ここに無い物は変身しても変わらない
   e.form2 = {
-    maxHp: Math.max(1, Math.round(baseHp*BOSS_FORM_HP.second)),
+    maxHp: Math.max(1, Math.round(baseHp*BOSS_FORM_HP.second*(spec.secondHpMul!=null ? spec.secondHpMul : 1))),   // secondHpMul：第二形態のHPの倍率（ヴェラの調整用）
     arch:e.arch, moves:e.moves.slice(), r:e.r, cr:e.cr,
     atkV:e.atkV*(spec.secondAtkMul!=null ? spec.secondAtkMul : 1), def:e.def, ms:e.ms,   // secondAtkMul：第二形態の攻撃の倍率（ヴェラの調整用）
     nm:nm2 || null                 // 姿が変われば名前も変わる（無ければ据え置き）
@@ -8394,7 +8407,7 @@ const BOSS_PARTS={
   legs:{hp:0.25,          // 脚1本の耐久（第二形態の最大HPに対する割合）。2026-10-20「もう少し堅く」で 0.18 → 0.25
         lameAt:2,         // この本数が壊れたら歩けない（2026-10-20 ユーザー指定。前は4本とも壊れたら）
         breakDmg:0.20,    // 1本壊したとき本体に入るダメージ（最大HPに対する割合）
-        down:3.0,         // 1本壊すごとのダウン（秒）。技・移動が止まる
+        down:2.0,         // 1本壊すごとのダウン（秒）。技・移動が止まる（2026-11-30：3.0→2.0。脚を壊している間に攻撃が来なさすぎた）
         allDef:0.35,      // 4本とも壊したときの防御の倍率（＝65%減）
         list:[{id:'SW',nm:'手前の左脚',ox:-1.65,oy:1.35,r:0.7},{id:'SE',nm:'手前の右脚',ox:1.65,oy:1.35,r:0.7},
               {id:'NW',nm:'奥の左脚',ox:-2.75,oy:1.0,r:0.7},{id:'NE',nm:'奥の右脚',ox:2.75,oy:1.0,r:0.7}]},
@@ -8417,7 +8430,7 @@ function partHit(e, dmg, sx, sy, p){
   const P_=BOSS_PARTS[p.kind]||BOSS_PARTS.legs;
   const bd=Math.max(1, Math.round(e.maxHp*(P_.breakDmg||0)));
   if(bd>0){ e.hp-=bd; pop(e.x, e.y-0.6, bd, '#ffd06a', '', true); }
-  e.down=P_.down; e.cast=null; e.tele=0; e.vx=0; e.vy=0; e.hit=0.4; e.combo=null;
+  e.down=P_.down; e.cast=null; e.scut=null; e.tele=0; e.vx=0; e.vy=0; e.hit=0.4; e.combo=null;
   addBreak(e, DUEL.pt.leg);                                     // 脚を砕けば崩しにも大きく入る
   if(typeof feelKick==='function') feelKick(3.0, 0.25);
   W.fx.push({t:'shock', x:e.x+p.ox, y:e.y+p.oy, r:0.9, life:0.3, max:0.3, col:'#b8b0a0'});
@@ -10060,7 +10073,7 @@ function enterFloor(depth, opt){
                  // 入った直後に瞬歩を撃った場合に P.dash が消される（syncFeel の
                  // 階変化検知がここより後に走り、直前に発生させた瞬歩を巻き戻してしまう）。
   W.risen=[];      // 起き上がり待ちの亡者。階を出れば忘れる
-  W.rubble=[]; W.pools=[];   // ヒルの瓦礫と毒の溜り
+  W.rubble=[]; W.pools=[]; W.cageSp=[];   // ヒルの瓦礫と毒の溜り
   W.vials=[]; W.mpools=[]; W.mrings=[]; W.mlights=[];   // マレットの薬瓶・薬の溜り・輪・降る光
   P.mDose=null; P.mHeal=0; P.confT=0; P.odT=0; P.mConf=0; P.mConfT=0;
   party().forEach(a=>{ a.mDose=null; a.mHeal=0; a.confT=0; a.odT=0; a.mConf=0; a.mConfT=0; });
@@ -14297,7 +14310,7 @@ function enemyUpdate(e,dt){
   if(hasStatus(e,'stagger')){ e.hit=Math.max(e.hit,0.05); return; }   // 打撃で止まる
   if(e.parts) for(const p of e.parts) p.hit=Math.max(0,p.hit-dt);
   if(e.boss && !e.mirror && duelTick(e, dt)) return;   // 崩れ・吠え・技の後の隙
-  if(e.down>0){ e.down-=dt; e.vx=0; e.vy=0; e.cast=null; e.tele=0; e.combo=null; return; }   // 部位破壊のダウン：技も移動も止まる
+  if(e.down>0){ e.down-=dt; e.vx=0; e.vy=0; e.cast=null; e.tele=0; e.combo=null; if(e.down<=0) e.moveCd=Math.min(e.moveCd||0, 0.4); return; }   // ダウン明けはすぐ技を溜める   // 部位破壊のダウン：技も移動も止まる
   const slow = hasStatus(e,'chill') ? (1-CHILL_SLOW) : 1;
 
   const a=e.arch;
@@ -14634,7 +14647,8 @@ const DUEL={
        tentacle:0.7, ink:0.5, grab:0.6, pinch:0.5, bubble:0.4, roll:1.2,
        gravel:0.5, venom:0.8, gulp:1.0, spawn:0, boulder:0.9,
        anvil:0.8, throw:0.6, inout:0.8, inkbubble:0.4, spinroll:1.2, splitslam:1.0,
-       offer:0, hands:0, reach:0.6, lightfall:1.0, confuse:0.8, giveall:0.9, hourglass:1.2},
+       offer:0, hands:0, reach:0.6, lightfall:1.0, confuse:0.8, giveall:0.9, hourglass:1.2,
+       scuttle:0.6, cage:0.8, stomp:0.7},
   recRage:0.7, recCombo:1.5,
   /* 連携（1発目 → 2発目）。両方の技を持っているボスでだけ出る。2発目からは繋がない。 */
   combo:{cleave:'slam', charge:'cleave', beam:'burst', pillars:'slam', slam:'wave',
@@ -14648,7 +14662,7 @@ const DUEL={
 const DUEL_BODY={slam:1, cleave:1, charge:1, beam:1, pillars:1, tentacle:1, grab:1, pinch:1, roll:1, ink:1,
                  gravel:1, venom:1, gulp:1, boulder:1,
                  anvil:1, throw:1, inout:1, spinroll:1, splitslam:1,
-                 reach:1, lightfall:1};
+                 reach:1, lightfall:1, scuttle:1, cage:1, stomp:1};
 let duelCtx=null;        // いま当たっているのが武器技／大技か（artHit・fireUlt が立てる）
 let duelBoltSrc=null;    // ボスの弾が主人公に届いたとき、撃ったボス（見切りの持ち主）
 
@@ -14688,7 +14702,7 @@ function addBreak(e, pts){
 function bossBreak(e){
   e.brk=0; e.brkN++;
   e.broken = e.brkT = duelFinalTier(e) ? DUEL.brkDownFinal : DUEL.brkDown;
-  e.cast=null; e.combo=null; e.tele=0; e.vx=0; e.vy=0; e.recover=0; e.roar=0; e.hit=0.4;
+  e.cast=null; e.combo=null; e.scut=null; e.tele=0; e.vx=0; e.vy=0; e.recover=0; e.roar=0; e.hit=0.4;
   e.brkMax = duelBrkMax(e);
   if(typeof feelKick==='function') feelKick(3.4, 0.28);
   W.fx.push({t:'shock', x:e.x, y:e.y, r:e.r+0.9, life:0.45, max:0.45, col:'#ffd06a', dot:true});
@@ -14880,6 +14894,9 @@ function bossBeginCast(e, id, tg, combo){
     }
     e.cast.spots=spots;
   }
+  if(id==='scuttle') scuttleBeginCast(e, tg);
+  if(id==='cage') cageBeginCast(e, tg);
+  if(id==='stomp') stompBeginCast(e, tg);
   if(LEECH_MOVES[id]) leechBeginCast(e, id, tg);
   if(MARETH_MOVES[id]) marethBeginCast(e, id, tg);
   e.tele = 0;                        // 通常攻撃の予兆は打ち消す（二重に出さない）
@@ -14896,13 +14913,16 @@ function bossCast(e, dt, slow, tg){
     due.forEach(q=>q.fn());
   }
   if(e.roll){ bossRollTick(e, dt*slow); return true; }   // 転がっている間は何もしない
+  if(e.scut){ scuttleTick(e, dt*slow); return true; }    // 横走りの間も同じ
 
   if(e.cast){
     /* 見切りの記録：体で溜める大技の範囲に主人公が最後にいた時刻（残り秒で持つ） */
     if(DUEL_BODY[e.cast.id] && S.hero && S.run && bossMoveHits(e, e.cast, P.x, P.y, P.r)) e.cast.inT = e.cast.t;
     if(e.cast.id==='gulp') leechGulpTick(e, dt*slow);
     if(e.cast.follow && (e.cast.follow.dead || !e.cast.follow.cast || e.cast.follow.cast.id!==e.cast.id)){ e.cast=null; e.moveCd=Math.max(e.moveCd||0, 1.0); return true; }   // 相方の技が消えた
+    if(e.cast.id==='scuttle') scuttleAlign(e, dt*slow);   // 予兆の帯の高さへ横歩きで合わせる
     e.cast.t -= dt*slow;
+    if(e.cast.id==='stomp') stompTick(e);
     if(e.cast && e.cast.fly) brechtFlyTick(e.cast);
     if(e.cast.t<=0){
       const c=e.cast;
@@ -14915,7 +14935,8 @@ function bossCast(e, dt, slow, tg){
       const ch = DUEL.comboCh[(e.phase||1)-1]||0;
       if(nx && e.moves.includes(nx) && ch>0 && rnd()<ch){ e.combo={id:nx, t:DUEL.comboGap}; rec=0; }
       else if(c.combo) rec*=DUEL.recCombo;
-      if(e.roll){ e.roll.rec=rec; rec=0; }         // 転がりの隙は転がり終えてから（bossRollTick）
+      if(e.roll){ e.roll.rec=rec; rec=0; }
+      if(e.scut){ e.scut.rec=rec; rec=0; }         // 転がりの隙は転がり終えてから（bossRollTick）
       e.recover=rec;
     }
     return true;                     // 溜め中は動かない。避ける時間を保証する。
@@ -14955,6 +14976,7 @@ function bossCast(e, dt, slow, tg){
   // 今の間合いで意味のある技だけを候補にする
   let usable = e.moves.filter(id=>{
     const m=BOSS_MOVES[id];
+    if(id==='scuttle' && (e.lame||e.partsAll)) return false;   // 歩けない蟹は走らない
     return d>=m.min && d<=m.max + e.r;
   });
   if(!usable.length){ e.moveCd = 0.6; return false; }
@@ -14963,6 +14985,7 @@ function bossCast(e, dt, slow, tg){
     const alt = usable.filter(id=>id!==e.lastMove);
     if(alt.length) usable = alt;
   }
+  if(usable.includes('stomp')) usable = [...usable, 'stomp', 'stomp'];   // 脚元に張り付く者には、脚で叩く反撃を多めに
 
   bossBeginCast(e, pick(usable), tg, false);
   return true;
@@ -14977,6 +15000,124 @@ function aoeTargets(){
 function aoeHit(e, tgt, mult){
   if(tgt.ent) hitAlly(tgt.ent, e, e.atkV*mult);
   else hitPlayer(e, e.atkV*mult);
+}
+/* ---------- ヴェラ第二形態の新技（2026-11-30） ---------- */
+function veraPillarOverlap(x, y, B){
+  for(const c of ((W.fl&&W.fl.cover)||[])) if(x+B.hx>c.x-PILLAR_ART.hx && x-B.hx<c.x+PILLAR_ART.hx && y+B.dn>c.y-PILLAR_ART.up && y-B.up<c.y+PILLAR_ART.dn) return true;
+  return false;
+}
+/* 横走りの構え：走る高さ（lane＝主人公の高さに、体が通れる範囲で寄せる）と、柱か壁で止まる所（x1）を溜めの時点で決める */
+function scuttleBeginCast(e, tg){
+  const c=e.cast, VB=veraBody(e)||VERA2_BODY, lame=(e.lame||e.partsAll);
+  c.sx = Math.abs(tg.x-e.x)<1 ? (rnd()<0.5?1:-1) : (tg.x>e.x?1:-1);
+  let lane=e.y;
+  if(!lame){
+    const sg=tg.y>=e.y?1:-1, n=Math.ceil(Math.abs(tg.y-e.y)/0.25);
+    for(let i=0;i<=n;i++){
+      const y=tg.y - sg*i*0.25; let ok=true;
+      for(let yy=e.y; sg*(yy-y)<0; yy+=sg*0.25) if(!veraBodyFree(e.x, yy, VB)){ ok=false; break; }
+      if(ok && veraBodyFree(e.x, y, VB)){ lane=y; break; }
+    }
+  }
+  c.lane=lane; c.x0=e.x; c.x1=e.x; c.pillar=false; c.dir=c.sx>0?0:Math.PI;
+  for(let i=0;i<200;i++){
+    const nx=c.x1+c.sx*0.3;
+    if(!veraBodyFree(nx, lane, VB)){ c.pillar=veraPillarOverlap(nx, lane, VB); break; }
+    c.x1=nx;
+  }
+}
+function scuttleAlign(e, dt){
+  const c=e.cast, dy=c.lane-e.y; if(Math.abs(dy)<0.02) return;
+  moveEnt(e, 0, Math.sign(dy)*Math.min(Math.abs(dy), 9*dt));
+}
+/* 走っている間、毎フレーム。本当に動く。壁か柱で止まる */
+function scuttleTick(e, dt){
+  const R=e.scut, m=BOSS_MOVES.scuttle;
+  if(!R.started){ R.started=true; if(veraBodyFree(e.x, R.lane, veraBody(e)||VERA2_BODY)) e.y=R.lane; if(typeof feelKick==='function') feelKick(2.0, 0.12); }
+  const left=(R.x1-e.x)*R.sx, step=Math.min(Math.max(left,0), m.speed*dt), x0=e.x;
+  moveEnt(e, R.sx*step, 0);
+  const moved=Math.abs(e.x-x0);
+  e.vx=0; e.vy=0; e._scutDir=R.sx;
+  aoeTargets().forEach(t=>{
+    const key=t.ent||'P'; if(R.hit.includes(key)) return;
+    if(Math.abs(t.x-e.x)<=m.hx+t.r && Math.abs(t.y-e.y)<=m.wide+t.r){
+      R.hit.push(key); aoeHit(e, t, m.mult);
+      moveEnt(t.ent||P, 0, (t.y>=e.y?1:-1)*1.0);          // 轢かれた者は帯の外（上下）へ弾かれる
+    }
+  });
+  R.dust-=dt;
+  if(R.dust<=0 && typeof feelSpray==='function'){ R.dust=0.06; feelSpray(e.x-R.sx*2, e.y+1.2, '#9a907c', 3, 0.6, 'dust'); }
+  if(left-step<=0.02 || moved<step*0.4){
+    if(R.pillar){
+      /* 柱にぶつかった：止まって、技も溜めず動かず、よろける（殴れば ×1.2）。次の技はそのあと */
+      e.recover=m.stumble; e.moveCd=m.stumble+rf(m.cd[0],m.cd[1]); e.hit=0.4;
+      if(typeof feelKick==='function') feelKick(3.4, 0.26);
+      W.fx.push({t:'shock', x:e.x+R.sx*3, y:e.y, r:1.6, life:0.3, max:0.3, col:'#c8c4bc'});
+      if(typeof feelSpray==='function') feelSpray(e.x+R.sx*3, e.y, '#9a907c', 10, 1.2, 'dust');
+    }else e.recover=R.rec!=null ? R.rec : 0.6;
+    e.scut=null;
+  }
+}
+/* 礫の檻の構え：目標の周りの輪の落ちる所と空きを溜めの時点で決める。空きは目標から見てヴェラと反対側 */
+function cageBeginCast(e, tg){
+  const m=BOSS_MOVES.cage, c=e.cast; c.cx=tg.x; c.cy=tg.y;
+  const toV=Math.atan2(e.y-tg.y, e.x-tg.x), away=toV+Math.PI;
+  const ok=a=>standable(tg.x+Math.cos(a)*m.ring, tg.y+Math.sin(a)*m.ring) && standable(tg.x+Math.cos(a)*(m.ring+1.6), tg.y+Math.sin(a)*(m.ring+1.6));
+  let g=null;
+  for(let i=0;i<12 && g==null;i++){ const a=away+(rnd()-0.5)*2.2; if(ok(a)) g=a; }
+  for(let i=0;i<16 && g==null;i++){ const a=away+Math.PI*2*i/16, d=Math.abs(((a-toV+Math.PI*3)%(Math.PI*2))-Math.PI); if(d>=Math.PI/2 && ok(a)) g=a; }
+  if(g==null) g=away;
+  c.gap=g; c.spots=[];
+  for(let k=1;k<=m.n;k++){ const a=g+k*Math.PI*2/(m.n+1); c.spots.push({x:tg.x+Math.cos(a)*m.ring, y:tg.y+Math.sin(a)*m.ring}); }
+}
+/* 地団駄の構え：踏む脚の順（手前左→手前右→奥左→奥右の順に、壊れた脚は飛ばす）と、各回の落ちる時刻・場所を溜めの時点で決める。
+   最後の1回は体の周り全体。cast.t は最後の着地までの時間にする（途中の着地は stompTick が時刻で進める） */
+const STOMP_ORDER=['SW','SE','NW','NE'];
+function stompBeginCast(e, tg){
+  const m=BOSS_MOVES.stomp, c=e.cast, n=e.rage ? m.nRage : m.n;
+  const legs=STOMP_ORDER.map(id=>(e.parts||[]).find(p=>p.id===id)).filter(p=>p && !p.broken);
+  c.stages=[];
+  let T=m.tele;
+  for(let k=0;k<n-1 && legs.length;k++){
+    const p=legs[k%legs.length];
+    c.stages.push({x:e.x+p.ox, y:e.y+p.oy, r:m.rad, T, lead:k===0?m.tele:m.lead, mult:m.mult, done:false, big:false});
+    T+=m.gap;
+  }
+  if(!c.stages.length) T=m.tele;
+  c.stages.push({x:e.x, y:e.y, r:m.big+e.r*0.5, T, lead:m.lead+0.1, mult:m.bigMult, done:false, big:true});
+  c.max=c.t=T;
+}
+/* いま予兆が出ている（予兆の頭から着地まで）まだ落ちていない回。予兆の絵も当たりもこれ */
+function stompVisible(e, c){
+  const el=c.max-c.t;
+  return (c.stages||[]).filter(st=>!st.done && el>=st.T-st.lead-1e-6);
+}
+function stompImpact(e, st){
+  const m=BOSS_MOVES.stomp;
+  W.fx.push({t:'shock', x:st.x, y:st.y, r:st.r, life:0.34, max:0.34, col:DTYPE[e.dt]?DTYPE[e.dt].col:'#ff8a80'});
+  if(typeof feelPixelArt==='function') feelPixelArt('bv_rockhit', st.x, st.y, {range:st.r});
+  if(typeof feelKick==='function') feelKick(st.big?4.2:2.4, st.big?0.3:0.16);
+  if(typeof feelSpray==='function') feelSpray(st.x, st.y+0.3, '#9a907c', st.big?14:6, st.big?1.8:1.0, 'dust');
+  if(!e.dead) aoeTargets().forEach(t=>{ if(Math.hypot(t.x-st.x, t.y-st.y)-t.r < st.r) aoeHit(e, t, st.mult); });
+}
+/* 溜めの間、毎フレーム。時刻になった回を落とす（最後の回は resolveBossMove が落とす） */
+function stompTick(e){
+  const c=e.cast, el=c.max-c.t;
+  for(const st of c.stages) if(!st.done && !st.big && el>=st.T){ st.done=true; stompImpact(e, st); }
+}
+/* 檻の岩（瓦礫の仕組み＝W.rubble を使う。歩けない・弾を遮る・時間で消える） */
+function cageAddRock(x, y, life){
+  if(solid(x,y)) return;
+  const L=(W.rubble=W.rubble||[]);
+  L.push({x, y, r:LEECH.rubbleR, life, max:life, seed:(L.length*37+Math.round(x*13+y*7))&255, born:0, cage:true});
+}
+function cageSpike(q){
+  const m=BOSS_MOVES.cage, e=q.e;
+  W.fx.push({t:'wave', x:q.x, y:q.y, r:0.2, max:m.spike, speed:7, artId:'bv_wave', artKind:'stone', dmg:0, src:e, hit:[], noHit:true, col:'#aba38a', life:99});
+  if(typeof feelPixelArt==='function') feelPixelArt('bv_rockhit', q.x, q.y, {range:m.spike});
+  if(typeof feelKick==='function') feelKick(2.4, 0.16);
+  if(e.dead) return;
+  aoeTargets().forEach(t=>{ if(pillarHits({x:q.x,y:q.y}, {rad:m.spike}, t.x, t.y, t.r)) aoeHit(e, t, m.mult); });
 }
 /* 転がり（ブレヒトの宿借り）。1フレームずつ本当に進む。壁に当たるか長さを使い切ったら止まって、隙に入る */
 function bossRollTick(e, dt){
@@ -15199,6 +15340,7 @@ function leechEggTick(e, dt){
 }
 /* 毎フレーム：瓦礫の寿命と押し出し、毒の溜りの削れ、転がる大岩 */
 function tickLeech(dt){
+  if(W.cageSp && W.cageSp.length){ for(const q of W.cageSp){ q.t-=dt; if(q.t<=0){ q.done=true; cageSpike(q); } } W.cageSp=W.cageSp.filter(q=>!q.done); }
   const RB=W.rubble, PL=W.pools;
   if(RB && RB.length){
     for(const b of RB){ b.life-=dt; b.born+=dt; }
@@ -16284,6 +16426,9 @@ function bossMoveHits(e, cast, x, y, r){
     const along=dx*cx+dy*cy, side=Math.abs(-dx*cy+dy*cx);
     return along>=-0.4 && along<=len && side<=m.wide+r && !(cast.id==='beam' && coverBlocks(e.x,e.y,x,y));
   }
+  if(cast.id==='stomp') return stompVisible(e, cast).some(st=>Math.hypot(x-st.x, y-st.y)-r < st.r);
+  if(cast.id==='scuttle') return x>=Math.min(cast.x0,cast.x1)-m.hx-r && x<=Math.max(cast.x0,cast.x1)+m.hx+r && Math.abs(y-cast.lane)<=m.wide+r;
+  if(cast.id==='cage') return Math.hypot(x-cast.cx, y-cast.cy)-r < m.spike || (cast.spots||[]).some(sp=>pillarHits(sp, m, x, y, r));
   if(cast.id==='pillars' || cast.id==='ink' || cast.id==='gravel' || cast.id==='reach') return (cast.spots||[]).some(sp=>pillarHits(sp, m, x, y, r));
   if(cast.id==='venom') return leechVenomDirs(cast, m).some(a=>bandHits(cast.ox, cast.oy, a, leechBandLen(cast.ox, cast.oy, a, m.len, m.wide), m.wide, x, y, r));
   if(cast.id==='boulder') return bandHits(cast.ox, cast.oy, dir, m.len, m.wide, x, y, r);
@@ -16461,6 +16606,26 @@ function resolveBossMove(e){
     e.roll = {dir, left:m.len, hit:[], dust:0, mult:m.mult, wide:e.cast.id==='spinroll'?m.wide:0, trail:!!e.cast.trail};
     if(typeof feelKick==='function') feelKick(2.0, 0.12);
 
+  }else if(e.cast.id==='scuttle'){
+    /* 横走り。ここでは走り始めるだけ（進めるのは scuttleTick） */
+    const c=e.cast; e.scut={sx:c.sx, lane:c.lane, x1:c.x1, pillar:c.pillar, hit:[], dust:0};
+
+  }else if(e.cast.id==='cage'){
+    /* 礫の檻。輪の8か所に岩が落ち（当たれば削る）、瓦礫として m.life 秒残る。m.delay 秒後に輪の中心から棘（tickLeech） */
+    const c=e.cast;
+    c.spots.forEach(sp=>{
+      art('bv_rockhit', sp.x, sp.y, {range:m.rad});
+      aoeTargets().forEach(t=>{ if(pillarHits(sp, m, t.x, t.y, t.r)) aoeHit(e, t, m.mult*m.rockMult); });
+      const a=Math.atan2(sp.y-c.cy, sp.x-c.cx), tx=-Math.sin(a)*0.43, ty=Math.cos(a)*0.43;   // 1か所に2つ（1つだと岩と岩のあいだを通れてしまう）
+      cageAddRock(sp.x+tx, sp.y+ty, m.life); cageAddRock(sp.x-tx, sp.y-ty, m.life);
+    });
+    (W.cageSp=W.cageSp||[]).push({x:c.cx, y:c.cy, t:m.delay, e});
+    if(typeof feelKick==='function') feelKick(2.6, 0.18);
+
+  }else if(e.cast.id==='stomp'){
+    /* 地団駄の最後の1回（体の周り全体）。途中の回は stompTick */
+    const st=e.cast.stages[e.cast.stages.length-1]; st.done=true; stompImpact(e, st);
+
   }else if(LEECH_MOVES[e.cast.id]){
     leechResolve(e, m);
 
@@ -16514,8 +16679,10 @@ function resolveBossMove(e){
    （作者指示：序盤の攻撃頻度を2割増し）。激昂後は 0.65 倍が既にあるので掛けない。
    乱数の消費回数は変えない（倍率だけ）。 */
 const VERA2_EARLY_FREQ = 1.2;
+/* 第二形態の技の頻度（全期間）。2026-11-30：新技の追加とあわせて、初見では押し切られる強さにする調整値 */
+let VERA2_FREQ = 1.4;
 function veraEarlyCdMul(e){
-  return (e.boss && e.uniqueBoss===10 && !e.form2 && !e.rage) ? 1/VERA2_EARLY_FREQ : 1;
+  return (e.boss && e.uniqueBoss===10 && !e.form2) ? (1/VERA2_FREQ) * (!e.rage ? 1/VERA2_EARLY_FREQ : 1) : 1;
 }
 function hitPlayer(e, boltDmg, dmgType, boltLv){
   if(!S.hero || !S.run) return true;   // 死亡した同フレームの後続ヒットを無視する
@@ -18371,7 +18538,7 @@ function update(dt){
       f.r += f.speed*dt;
       if(f.r >= f.max) return false;
       const band = 0.55;
-      aoeTargets().forEach(t=>{
+      if(!f.noHit) aoeTargets().forEach(t=>{
         const key = t.ent || 'player';
         if(f.hit.includes(key)) return;
         const d = Math.hypot(t.x-f.x, t.y-f.y);
@@ -25107,7 +25274,40 @@ function drawBossCast(e, sx, sy, R){
       ctx.beginPath(); ctx.arc(px2,py2,m.rad*TS,0,7); ctx.stroke(); ctx.setLineDash([]);
     });
 
-  }else if(e.cast.id==='pillars' || e.cast.id==='gravel'){
+  }else if(e.cast.id==='stomp'){
+    /* 地団駄。予兆が出ている回の円（当たり＝stompVisible と同じ）。着地へ向けて内側から満ちる */
+    const c=e.cast, el=c.max-c.t, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    stompVisible(e, c).forEach(st=>{
+      const q=Math.max(0, Math.min(1, (el-(st.T-st.lead))/st.lead)), px2=st.x*TS-ox0, py2=st.y*TS-oy0, rad=st.r*TS;
+      ctx.fillStyle='rgba('+warn+','+(0.10+q*0.24)+')'; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
+      ctx.strokeStyle='rgba('+warn+','+(0.55+q*0.45)+')'; ctx.lineWidth=2+q*2.5; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,'+(0.25+q*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*q),0,7); ctx.stroke();
+    });
+
+  }else if(e.cast.id==='scuttle'){
+    /* 横走り。走る帯そのもの（柱で止まる所まで＋体の半分）。走る向きの側から白が満ちる */
+    const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    const lo=Math.min(c.x0,c.x1)-m.hx, hi=Math.max(c.x0,c.x1)+m.hx, Wd=m.wide*TS;
+    const bx=lo*TS-ox0, L=(hi-lo)*TS, by=c.lane*TS-oy0-Wd;
+    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(bx, by, L, Wd*2);
+    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(bx, by, L, Wd*2);
+    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';
+    if(c.sx>0) ctx.fillRect(bx, by, L*p, Wd*2); else ctx.fillRect(bx+L-L*p, by, L*p, Wd*2);
+
+  }else if(e.cast.id==='cage'){
+    /* 礫の檻。落ちる岩8つ（当たる）と、中心の棘の円。輪の切れ目＝空き */
+    const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    c.spots.forEach(sp=>{
+      const px2=sp.x*TS-ox0, py2=sp.y*TS-oy0, rad=m.rad*TS;
+      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')'; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
+      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
+    });
+    const cx2=c.cx*TS-ox0, cy2=c.cy*TS-oy0, rs=m.spike*TS;
+    ctx.fillStyle='rgba('+warn+','+(0.06+p*0.14)+')'; ctx.beginPath(); ctx.arc(cx2,cy2,rs,0,7); ctx.fill();
+    ctx.setLineDash([5,5]); ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx2,cy2,rs,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx2,cy2,Math.max(0,rs*p),0,7); ctx.stroke();
+
+  }else if(e.cast.id==='pillars' || e.cast.id==='gravel' ){
     // 落ちる場所を全部見せる。逃げ先を選ばせるのがこの技の本体なので。
     (e.cast.spots||[]).forEach(sp=>{
       const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
@@ -25209,7 +25409,7 @@ function drawBossCast(e, sx, sy, R){
     ctx.beginPath(); ctx.arc(sx,sy,R+TS*(0.6+p*1.6),0,7); ctx.stroke();
   }
   // 技名。何が来るか読めれば、避け方を選べる。
-  if(e.revealed){
+  if(e.revealed && !m.noLabel){      // noLabel＝ヴェラ第二形態の新技（作者方針：ボス戦では技名など説明の文字を出さない）
     ctx.globalAlpha=Math.min(1,0.4+p);
     label(m.nm, sx, sy-R-TS*1.20, '#ff7050', 1);   // 王冠の上に出す（重ねない）
     ctx.globalAlpha=1;

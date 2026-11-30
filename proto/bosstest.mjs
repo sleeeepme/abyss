@@ -794,8 +794,9 @@ R.formHpBudget = await pg.evaluate(()=>{
   S.greatDown={}; S.hero=newHero(); startRun(10); enterFloor(10);
   const e=W.enemies.find(x=>x.boss);
   const first=e.maxHp, second=e.form2.maxHp;
-  const base=second/BOSS_FORM_HP.second;        // 1形態だったころのHP
-  const ratio=(first+second)/base;
+  const base=second/BOSS_FORM_HP.second/((UNIQUE_BOSSES[10].form1||{}).secondHpMul||1);        // 1形態だったころのHP（2026-11-30：ヴェラは第二形態のHPを secondHpMul 倍にしたので割り戻す。予算の考え方は変えない）
+  const mul=((UNIQUE_BOSSES[10].form1||{}).secondHpMul||1);
+  const ratio=(first+second/mul)/base;      // 第二形態の強化（secondHpMul）を除いた配分で見る
   return {first, second, base:Math.round(base), ratio:+ratio.toFixed(3),
           split:BOSS_FORM_HP,
           firstIsShorter: first<second,          // 顔見せの方を短くする
