@@ -14625,7 +14625,7 @@ function drawDotRing(bx, by, rad, a, col, f){
     if(((i*7)%10)/10 > a*1.15) continue;
     const t=i/n*Math.PI*2;
     ctx.globalAlpha=Math.min(1, 0.35+a);
-    ctx.fillRect(Math.round(bx+Math.cos(t)*rad), Math.round(by+Math.sin(t)*rad*0.86), 1, 1);
+    ctx.fillRect(Math.round(bx+Math.cos(t)*rad), Math.round(by+Math.sin(t)*rad), 1, 1);   // 正円（縦に潰さない。2026-11-30）
   }
   if(f){
     const p=1-a, L=DOT_RING;
