@@ -143,7 +143,7 @@ function feelSkillZoomK(){
    （2026-11-29 ユーザー指定「ブレイクが発生した時は英字でBREAK！って表示した上で画面をズーム&スローのエフェクト」）。
    スローは実時間で減るので、遅くなっている間に演出が間延びしない。寄る・戻るも実時間（performance.now）で数える。
    文字は index.html の drawBreakText。動きを減らす設定では寄らない（スローと文字は出る）。 */
-const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:5.5, sparkLift:.35, sparkSize:.085, glints:12};
+const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, sparks:26, sparkSpeed:5.5, sparkLift:.35, sparkSize:.085};
 function feelBossBreak(e){
   syncFeel();
   FEEL.breakZoom={t0:performance.now()/1000, x:e?e.x:P.x, y:e?e.y:P.y};
@@ -156,13 +156,7 @@ function feelBossBreak(e){
     const n0=FEEL.motes.length;
     feelSpray(e.x,e.y,'#fff1ad',BREAK_FX.sparks,BREAK_FX.sparkSpeed,'spark',e);
     // 大きい粒と、普通の当たりの大きさの粒を交互に混ぜる（2026-11-30）
-    for(let i=n0;i<FEEL.motes.length;i++){ const m=FEEL.motes[i]; m.vz*=BREAK_FX.sparkLift; m.z=0; m.life=m.max=.7; m.size=(i-n0)%2?BREAK_FX.sparkSize:.045; }
-    /* キラメキ：1px の横棒。輪の内側にぱっと出て、短くなりながら薄れて消える（2026-11-30 ユーザー指定） */
-    for(let i=0;i<BREAK_FX.glints;i++){
-      const a=i*2.399+FEEL.time*5, r=(.15+((i*13)%17)/17*.75)*(e.r||1), v=.6+((i*7)%11)/11*1.2;
-      FEEL.motes.push({x:e.x+Math.cos(a)*r,y:e.y+Math.sin(a)*r*.7,z:0,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.5,vz:0,
-        col:i%3?'#ffffff':'#fff1ad',kind:'glint',life:.32+((i*5)%7)/7*.3,max:.62,len:6+((i*11)%9),ent:e,ex:e.x,ey:e.y,delay:((i*3)%8)*.03});
-    }
+    for(let i=n0;i<FEEL.motes.length;i++){ const m=FEEL.motes[i]; m.vz*=BREAK_FX.sparkLift; m.z=0; m.life=m.max=.7; m.size=(i-n0)%2?BREAK_FX.sparkSize:.045; m.solid=true; }   // solid：最後まで濃く、終わりだけ薄れる
   }
 }
 function feelBreakZoomK(){
@@ -512,10 +506,7 @@ function feelFootstep(e){
 }
 function drawFeelMotes(camX,camY){
   ctx.save();
-  for(const p of FEEL.motes){if(!tileSeen(p.x,p.y))continue;const k=clamp(p.life/p.max,0,1);ctx.globalAlpha=k*.85;ctx.fillStyle=p.col;
-    if(p.kind==='glint'){ if(p.delay>0)continue;   // キラメキ：1px の横棒が短くなりながら薄れる
-      const w=Math.max(1,Math.round(p.len*k));ctx.globalAlpha=Math.min(1,.3+k);
-      ctx.fillRect(Math.round(p.x*TS-camX-w/2),Math.round(p.y*TS-camY),w,1);continue;}
+  for(const p of FEEL.motes){if(!tileSeen(p.x,p.y))continue;const k=clamp(p.life/p.max,0,1);ctx.globalAlpha=p.solid?Math.min(1,k/.3):k*.85;ctx.fillStyle=p.col;
     /* 当たりの火花（spark）は寿命に合わせて小さくなる（2026-11-30 ユーザー指定「粒も減衰して小さくなるように」） */
     const z=FEEL_REDUCED.matches?0:Math.max(0,p.z),q=Math.max(1,Math.round(TS*p.size*(p.kind==='spark'?.3+.7*k:1)));
     ctx.fillRect(Math.round(p.x*TS-camX),Math.round((p.y-z)*TS-camY),q,q);
@@ -856,8 +847,7 @@ function updateFeel(dt){
   FEEL.motes=FEEL.motes.filter(p=>{
     if(p.ent&&!p.ent.dead&&Number.isFinite(p.ent.x)&&Number.isFinite(p.ent.y)){p.x+=p.ent.x-p.ex;p.y+=p.ent.y-p.ey;p.ex=p.ent.x;p.ey=p.ent.y;}
     p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=dt*3;
-    if(p.kind==='glint'&&p.delay>0){p.delay-=dt;p.life+=dt;}                    // キラメキは少しずつずれて出る
-    if(p.kind==='spark'||p.kind==='glint'){const d=Math.exp(-SPARK_DRAG*dt);p.vx*=d;p.vy*=d;}   // 火花は飛びながら減速する
+    if(p.kind==='spark'){const d=Math.exp(-SPARK_DRAG*dt);p.vx*=d;p.vy*=d;}   // 火花は飛びながら減速する
     return p.life>0;});
   tickGraceTrail(dt);
   FEEL.ripples=FEEL.ripples.filter(r=>{r.age+=dt;return r.age<.85;});

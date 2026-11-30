@@ -14613,21 +14613,28 @@ function bossBreak(e){
    2026-11-30 ユーザー指定「円形エフェクトはドットにして、減衰して消えるように」。
    線の円ではなく、画面の DOT_RING.px 四方の升目に乗った粒で輪を描く。
    消えていくときは、粒が小さくなり（3段）、白から金へ褪せ、粒が間引かれて（網目）なくなる。 */
-const DOT_RING = {px:3};
-function drawDotRing(bx, by, rad, a, col){
-  const g=DOT_RING.px, n=Math.max(12, Math.round(2*Math.PI*rad/g));
-  const size = a>0.66 ? g : a>0.33 ? g-1 : g-2;          // 粒の大きさは段で縮む
-  const rows = 1;                                         // 輪の太さ（粒1段。2026-11-30 半分に）
+const DOT_RING = {px:1, line:1.1, lineIn:0.12};
+/* 2026-11-30 追記：輪は太さ1px（1px の点を円周に並べる）。中央に、効果の範囲（輪が最後に届く直径）を
+   端から端まで横切る 1px の横棒（キラメキ）を1本。出だし .12 で伸びきり、そのあと両端から縮みながら薄れる。 */
+function drawDotRing(bx, by, rad, a, col, f){
+  const n=Math.max(24, Math.round(2*Math.PI*rad));
   ctx.save();
-  for(let r=0;r<rows;r++){
-    const rr=rad-r*g;
-    for(let i=0;i<n;i++){
-      // 間引き：薄くなるほど抜ける。抜け方は位置で決まる（毎フレームちらつかない）
-      if(((i*7+r*3)%10)/10 > a*1.15) continue;
-      const t=i/n*Math.PI*2, x=Math.round((bx+Math.cos(t)*rr)/g)*g, y=Math.round((by+Math.sin(t)*rr*0.86)/g)*g;
-      ctx.globalAlpha=Math.min(1, 0.35+a);
-      ctx.fillStyle = a>0.5 ? '#ffffff' : col;                // 白から金へ褪せていく
-      ctx.fillRect(x, y, Math.max(1,size), Math.max(1,size));
+  ctx.fillStyle = a>0.5 ? '#ffffff' : col;                  // 白から金へ褪せていく
+  for(let i=0;i<n;i++){
+    // 間引き：薄くなるほど抜ける。抜け方は位置で決まる（毎フレームちらつかない）
+    if(((i*7)%10)/10 > a*1.15) continue;
+    const t=i/n*Math.PI*2;
+    ctx.globalAlpha=Math.min(1, 0.35+a);
+    ctx.fillRect(Math.round(bx+Math.cos(t)*rad), Math.round(by+Math.sin(t)*rad*0.86), 1, 1);
+  }
+  if(f){
+    const p=1-a, L=DOT_RING;
+    const full=f.r*TS*1.1*L.line;                             // 輪が最後に届く半径
+    const half = p<L.lineIn ? full*(p/L.lineIn) : full*(1-(p-L.lineIn)/(1-L.lineIn));
+    if(half>=1){
+      ctx.globalAlpha = p<0.6 ? 1 : Math.max(0,(1-p)/0.4);
+      ctx.fillStyle='#ffffff';
+      ctx.fillRect(Math.round(bx-half), Math.round(by), Math.round(half*2), 1);
     }
   }
   ctx.restore();
@@ -19958,7 +19965,7 @@ function draw(){
          広がりは出だしが速く終わりがゆっくり（1-(1-p)²）。面の塗りは輪の内側だけ、輪の線は細くなっていく。 */
       const p=1-f.life/f.max, bx=f.x*TS-camX, by=f.y*TS-camY;
       const grow=1-(1-p)*(1-p), rad=f.r*TS*(0.18+0.92*grow), a=1-p;
-      if(f.dot){ drawDotRing(bx, by, rad, a, f.col); return; }   // BREAK! の輪はドットで
+      if(f.dot){ drawDotRing(bx, by, rad, a, f.col, f); return; }   // BREAK! の輪はドットで
       ctx.fillStyle=rgba(f.col, a*a*0.32);
       ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.fill();
       ctx.strokeStyle=rgba('#ffffff', a*0.9); ctx.lineWidth=1.5+a*5;
@@ -26559,7 +26566,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261130-break6"></script>
+<script src="game-feel.js?v=20261130-break7"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>
