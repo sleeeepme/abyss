@@ -2823,6 +2823,23 @@ function buildItem(base, rar, ilvl){
   if(tr) it.aff.push(tr);
   return it;
 }
+/* ---------- 序盤の未鑑定品（2026-11-30 作者指示） ----------
+   未鑑定で落ちるのは Rare 以上だけで、Rare が開くのは 8F 以降（RARITY_LADDER）。
+   なので 1〜7F は未鑑定品が一つも手に入らず、4F までに出会う「賭博の壺」は
+   投げ入れる物が無い、という空振りになっていた。
+   2〜4F の宝箱だけ、EARLY_UNID_CHANCE の確率で「未鑑定のアンコモン」を入れる。
+   強さは普通のアンコモンと同じ（鑑定すれば分かる）。壺で当たれば Rare になる。
+   乱数は 2〜4F の宝箱でしか引かない（ほかの階の並びは変わらない）。 */
+const EARLY_UNID_DEPTHS = [2,4], EARLY_UNID_CHANCE = 0.8;
+function earlyUnidChest(depth, i){
+  const st = stats(S.hero);
+  const it = genItem(depth+2, st.mf, depth);
+  if(depth<EARLY_UNID_DEPTHS[0] || depth>EARLY_UNID_DEPTHS[1] || it.rar>1) return it;
+  if(rnd() >= EARLY_UNID_CHANCE) return it;
+  const u = buildItem(pickBase(depth+2), RARITY[1], Math.max(1,depth+2));
+  u.ident = false;
+  return u;
+}
 function genItem(ilvl, mf=0, depth){
   const base = pickBase(ilvl);
   /* 求道が指した種は**レア度も上がる**。
@@ -6850,6 +6867,8 @@ const UNIQUE_BOSSES={
      cleave（正面75度の扇）を通常技に上げ、逃げ先を潰す pillars は激昂へ。 */
   5:  {nm:'灰の大蛙',      reg:'現象体・一号／乾',   fam:'beast',  dt:'blunt',
        moves:['slam','cleave'],             rage:['pillars'],
+       /* 2026-11-30 作者指示「5Fの大蛙が弱い」：HP を2倍（_wall --depth 5 の比で前後を記録）。 */
+       hpMul:2.0,
        line:'石の層が最初に濃くなる場所。ここまでが信仰で、ここから先が商売だ。'},
 
   10: {nm:'空引きのヴェラ', reg:'登録：弓・百四番',   fam:'undead', dt:'pierce',
@@ -8831,6 +8850,22 @@ function removeEnemyDeathPressure(bonus){
    硬くすると1階が長くなるだけで、緊張は生まれない。 */
 const BITE_UNTIL = 6;      // ここで倍率が 1.0 に戻る
 const BITE_AT_F1 = 2.0;   // 第1階層の倍率
+/* ---------- 雑魚のHP（2026-11-30 作者指示） ----------
+   ・序盤の雑魚が弱い（3F あたりから仲間も入る）→ 1〜4F を段階的に硬く・痛く（1F は据え置き）。
+   ・5F 以降は直行しても弱過ぎる → 主人公の通常攻撃で「あと2発ぶん」増える HP に。
+     _hits.mjs（直行した想定の主人公）の中央値：5F 2.0発／9F 1.6発／14F 0.9発／19F 0.7発
+     → (発数+2)/発数 ＝ 5F ×2.0／9F ×2.3／14F ×3.2／19F ×3.9。5F→19F を直線で結び、19F から先は据え置く。
+   中ボス階（5・15・25…）の雑魚の数は MIDBOSS_FLOOR_MOB_RATE（普通の階の raw に対する割合）。 */
+const MOB_HP_EARLY = {1:1.0, 2:1.1, 3:1.3, 4:1.5};
+const MOB_ATK_EARLY = {1:1.0, 2:1.0, 3:1.1, 4:1.15};
+const MOB_HP_5F = 2.0, MOB_HP_CAP = 3.9, MOB_HP_CAP_DEPTH = 19;
+const MIDBOSS_FLOOR_MOB_RATE = 0.8;
+function mobHpMulAt(depth){
+  if(depth < 5) return MOB_HP_EARLY[Math.max(1,depth)] || 1;
+  if(depth >= MOB_HP_CAP_DEPTH) return MOB_HP_CAP;
+  return MOB_HP_5F + (MOB_HP_CAP-MOB_HP_5F)*(depth-5)/(MOB_HP_CAP_DEPTH-5);
+}
+function earlyAtkMul(depth){ return depth<5 ? (MOB_ATK_EARLY[Math.max(1,depth)]||1) : 1; }
 function earlyBite(depth){
   if(depth >= BITE_UNTIL) return 1;
   return 1 + (BITE_AT_F1 - 1) * (BITE_UNTIL - depth) / (BITE_UNTIL - 1);
@@ -8862,7 +8897,7 @@ function spawnEnemies(fl, depth){
      雑魚とボスの攻撃が混ざると、どの予兆を避けているのか読めなくなる。
      50階の主だけは自前で眷属を連れてくる（bossEscort）。 */
   const count = fl.arena ? 0
-              : boss ? clamp(Math.round(raw*0.28), 4, 26)
+              : boss ? clamp(Math.round(raw*MIDBOSS_FLOOR_MOB_RATE), 4, ENEMY_COUNT_MAX)
                      : clamp(Math.round(raw), 8, ENEMY_COUNT_MAX);
   /* ---------- 深さの効き ----------
      以前は `depth + depth/8`。第20階層で lv 22、第40階層で lv 45——
@@ -8874,10 +8909,14 @@ function spawnEnemies(fl, depth){
        第10階層 lv 13 → 17／第20階層 lv 22 → 32／第40階層 lv 45 → 68 */
   const lv = enemyLevelAt(depth) + (hasCurse('call') ? 4 : 0);
   const curseMs = hasCurse('torrent') ? 1.30 : 1;   // 呪い「奔流」
-  const bite = earlyBite(depth);                     // 序盤の牙（下の定義を参照）
+  const bite = earlyBite(depth) * earlyAtkMul(depth);   // 序盤の牙（下の定義を参照）
+  const hpMulD = mobHpMulAt(depth);                  // 雑魚のHP倍率（下の定義を参照）
+  /* 中ボス階：ボスの広間（階段のある部屋）には雑魚を置かない。道中だけに湧かせる */
+  const bossRoom = boss ? fl.rooms.find(rm=>fl.stair.x>=rm.x-1 && fl.stair.x<=rm.x+rm.w+1 && fl.stair.y>=rm.y-1 && fl.stair.y<=rm.y+rm.h+1) : null;
+  const mobRooms = fl.rooms.filter(rm=>rm!==fl.start && rm!==bossRoom);
   const fams = floorFamilies(depth);      // 階層ごとに系統を絞る（序盤は1種類）
   for(let i=0;i<count;i++){
-    const r = pick(fl.rooms.filter(r=>r!==fl.start)) || fl.rooms[0];
+    const r = pick(boss ? (mobRooms.length?mobRooms:fl.rooms.filter(r=>r!==fl.start)) : fl.rooms.filter(r=>r!==fl.start)) || fl.rooms[0];
     const a = pick(ARCH);
     const fam = pick(fams.length?fams:[FAMILY[0]]);
     const elite = depth>=ELITE_HARD_FROM && rnd()<eliteChanceAt(depth);
@@ -8897,7 +8936,7 @@ function spawnEnemies(fl, depth){
       arch:a, fam, lv, elite, ail, aff: elite?[pick(ELITE_AFF)]:[],
       /* 精鋭（金の輪）。2.4倍では**深層だと雑魚2体ぶんでしかなかった。**
          倒すのに手間が要る＝立ち止まる相手、として成立する重さにする。 */
-      maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)),
+      maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)*hpMulD),
       atkV:  (5+lv*2.6)*a.atk*(elite?EM.atk:1)*bite,
       def:   lv*1.6*(elite?EM.def:1),
       res:   fam.res, dt: fam.atk,      // 系統が耐性と攻撃属性を決める
@@ -9951,7 +9990,7 @@ function enterFloor(depth, opt){
        一番投げられやすい場所を運に預けることになる。 */
     const it = (i===0 && earlyArming())
       ? genBaseItem(pick(BASES.filter(b=>b.slot===SLOT.W && b.ilvl<=1)).id, 1, 0)
-      : genItem(depth+2, st.mf, depth);
+      : earlyUnidChest(depth, i);
     W.drops.push({x:r.cx+rf(-1,1),y:r.cy+rf(-1,1),it, chest:true});
   }
   W.seen = Array.from({length:fl.H},()=>new Uint8Array(fl.W));
@@ -16276,7 +16315,14 @@ function resolveBossMove(e){
   brechtFriendlyFire(e);
   brechtArt(e, m);
   const cd=m.cd;
-  e.moveCd = rf(cd[0],cd[1]) * (e.rage?0.65:1);
+  e.moveCd = rf(cd[0],cd[1]) * (e.rage?0.65:1) * veraEarlyCdMul(e);
+}
+/* ヴェラ第二形態の序盤（変身してから激昂するまで）は技の間隔を 1/1.2 に詰める
+   （作者指示：序盤の攻撃頻度を2割増し）。激昂後は 0.65 倍が既にあるので掛けない。
+   乱数の消費回数は変えない（倍率だけ）。 */
+const VERA2_EARLY_FREQ = 1.2;
+function veraEarlyCdMul(e){
+  return (e.boss && e.uniqueBoss===10 && !e.form2 && !e.rage) ? 1/VERA2_EARLY_FREQ : 1;
 }
 function hitPlayer(e, boltDmg, dmgType, boltLv){
   if(!S.hero || !S.run) return true;   // 死亡した同フレームの後続ヒットを無視する

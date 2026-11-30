@@ -55,7 +55,7 @@ const ctx = await b.newContext({ ...devices['iPhone 13'], hasTouch: true, isMobi
 const pg = await ctx.newPage();
 const errs = [];
 pg.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
-await pg.goto('file://' + path.resolve('proto/index.html'));
+await pg.goto('file://' + path.resolve(arg('file','proto/index.html')));
 await pg.waitForTimeout(400);
 await pg.evaluate(() => { if (!S.hero) { S.name = '測定'; startAdventure(); } });
 
@@ -103,7 +103,7 @@ const rows = await pg.evaluate(({ spList, seeds, depth, rolls, deep }) => {
        実際 --depth 10 は「①倒しきる」で倒した瞬間に記録が付き、
        続く「②倒される」で湧かず、10F の行が1つも出ていなかった。
        中ボスの階（5/15/…）は greatDowned を見ないので、5F だけは動いていた。 */
-    S.greatDown = {};
+    S.greatDown = {}; S.midDown = {};      // 中ボスも同じ：①で倒すと②以降でボスが湧かず行が落ちる（2026-11-30）
     S.salt = seed; S.runs = 0; S.upg = loadout(sp); S.deaths = 0;
     S.hero = newHero(); S.grave = null;
     startRun(depth); setScreen('game'); S.hero.party = [];
