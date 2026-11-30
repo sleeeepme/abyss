@@ -14612,7 +14612,8 @@ function bossBreak(e){
 /* ---------- 崩れ・ダウンの星 ----------
    頭の上の楕円を、五芒星のドット絵が3つ回る。手前（下半分）の星は大きく明るく、奥は小さく暗い。
    回る速さは実時間（スローでも同じ速さで回る）。 */
-const DIZZY = {n:3, spin:2.6, rx:0.6, ry:6, px:2, cols:['#ffe27a','#fff6d8','#ffd06a']};
+const DIZZY = {n:3, spin:2.6, rx:0.6, ry:6, px:1,   // px：1ドットの大きさ（2026-11-30 半分に）
+                cols:['#ffe27a','#fff6d8','#ffd06a']};
 function drawDizzyStars(cx, cy, R){
   const D=DIZZY, t=performance.now()/1000*D.spin, rx=Math.max(14, R*D.rx), k=D.px;
   const stars=[];
