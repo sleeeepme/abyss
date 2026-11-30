@@ -1,0 +1,115 @@
+// 持ち物の薬草の連続使用・消耗品の先頭並び・初めての閃き／大技の案内（初回だけ・盤面停止・再開）。
+import {boot,install,done} from './_h.mjs';
+const {b,pg,errs}=await boot();await install(pg);const R={};
+const SHOT=process.env.TUT_SHOT||'';
+await pg.evaluate(()=>{ S.hero=newHero(); TH.run(1,{seed:5}); S.hero.party=[]; setScreen('game'); S.tutArt=false; S.tutUlt=false; });
+
+// --- 消耗品は並べ方に関わらず先頭
+R.consumFirst = await pg.evaluate(()=>{
+  const sw=genBaseItem('sword',1,0), ax=genBaseItem('axe',1,0); ax.rar=3; ax.ident=true;
+  S.run.loot=[sw,makeConsum('herb'),ax,makeConsum('salve'),makeConsum('herb')];
+  const out={};
+  for(const field of ['acquired','performance','rarity','type'])
+    for(const direction of ['asc','desc']){
+      S.itemSort={bag:{field,direction}};
+      const o=sortedItemStacks(S.run.loot,'bag').map(s=>isConsum(s.it));
+      out[field+direction]=o.slice(0,2).every(Boolean) && o.slice(2).every(x=>!x);
+    }
+  S.itemSort=null;
+  return out;
+});
+
+// --- 薬草を続けて使える（仲間なし／仲間あり。画面が bag のまま、スクロール位置も保つ）
+R.herbSolo = await pg.evaluate(async ()=>{
+  S.run.loot=[...Array.from({length:12},()=>genBaseItem('sword',1,0)),makeConsum('herb'),makeConsum('herb'),makeConsum('herb')];
+  S.hero.hpNow=1; openBag();
+  const taps=[];
+  for(let i=0;i<3;i++){
+    const n=S.run.loot.filter(x=>x.consum==='herb').length;
+    const node=document.querySelector('#bag-loot .item');       // 先頭＝薬草
+    node.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    await new Promise(r=>setTimeout(r,800));                    // tapAccepted の 700ms をまたぐ
+    taps.push({before:n, after:S.run.loot.filter(x=>x.consum==='herb').length, screen:S.screen});
+  }
+  closeBag();
+  return {stayedOpen:taps.every(t=>t.screen==='bag'), used:taps.every(t=>t.after===t.before-1), hp:S.hero.hpNow>1};
+});
+R.herbParty = await pg.evaluate(async ()=>{
+  S.run.loot=[...Array.from({length:12},()=>genBaseItem('sword',1,0)),makeConsum('herb'),makeConsum('herb')];
+  const ally=makeAlly(1,S.hero); S.hero.party=[ally]; ally.hpNow=1; openBag();
+  const box=document.querySelector('#m-bag .box'); box.scrollTop=0;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const res=[];
+  for(let i=0;i<2;i++){
+    document.querySelector('#bag-loot .item').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    await wait(100);
+    const picker=S.screen==='btarget';
+    document.querySelector('[data-ut="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    await wait(800);
+    res.push({picker, back:S.screen==='bag' && document.getElementById('m-bag').classList.contains('on')});
+  }
+  const left=S.run.loot.filter(x=>x.consum==='herb').length;
+  closeBag(); S.hero.party=[];
+  return {picker:res.every(r=>r.picker), back:res.every(r=>r.back), left0:left===0};
+});
+// 仲間ありで来た先が持ち物でもステータスでも、同じ窓へ同じ位置で戻る
+R.scrollKept = await pg.evaluate(async ()=>{
+  S.run.loot=[...Array.from({length:30},()=>genBaseItem('sword',1,0)),makeConsum('herb'),makeConsum('herb')];
+  const ally=makeAlly(1,S.hero); S.hero.party=[ally]; ally.hpNow=1; openBag();
+  const box=document.querySelector('#m-bag .box'); box.scrollTop=140;
+  const y0=box.scrollTop;
+  openUseTarget(S.run.loot.find(isConsum));
+  document.querySelector('[data-ut="0"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  const y1=box.scrollTop; closeBag(); S.hero.party=[];
+  return {moved:y0>0, kept:Math.abs(y1-y0)<2};
+});
+
+// --- 閃きの案内：初回だけ・盤面停止・閉じたら再開
+R.artTut = await pg.evaluate(async ()=>{
+  S.tutArt=false; _tutPend=null;
+  S.hero.equip.weapon=buildItem(BASES.find(b=>b.id==='sword'),RARITY[0],5);
+  S.arts={}; S.artPick={};
+  const RNG0=RNG; RNG=()=>0;                 // 必ず閃く（乱数列は使い捨て。末尾で戻す）
+  tryFlashArt('sword'); RNG=RNG0;
+  const o={};
+  stepSim(0.5); o.notYet=!document.getElementById('m-tut').classList.contains('on');
+  stepSim(1.6); o.nameOpen=document.getElementById('m-artname').classList.contains('on') && !document.getElementById('m-tut').classList.contains('on');
+  closeArtRename();
+  stepSim(0.5); o.waitsForBanner=true;
+  stepSim(2.5,{draw:true});
+  o.shown=document.getElementById('m-tut').classList.contains('on') && S.tutArt===true;
+  o.paused=gamePaused()===true;
+  o.text=document.getElementById('tut-body').textContent.split('\n').length>=2 && document.getElementById('tut-body').textContent.split('\n').length<=3;
+  o.title=document.getElementById('tut-title').textContent==='技を閃いた';
+  return o;
+});
+if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-art.png'}); }
+R.artTutClose = await pg.evaluate(()=>{
+  const x0=P.x; closeTut();
+  return {closed:!document.getElementById('m-tut').classList.contains('on'), resumed:gamePaused()===false};
+});
+R.artTutOnce = await pg.evaluate(()=>{
+  S.arts={}; const RNG0=RNG; RNG=()=>0; tryFlashArt('sword'); RNG=RNG0;
+  stepSim(2); closeArtRename(); stepSim(4);
+  return {notAgain:!document.getElementById('m-tut').classList.contains('on') && _tutPend===null};
+});
+
+// --- 大技の案内
+R.ultTut = await pg.evaluate(()=>{
+  S.greatKills=0; S.ult=null; S.ultLv={}; S.tutUlt=false; _tutPend=null; closeTut();
+  onGreatBossDown({tier:'great'});
+  const o={};
+  stepSim(0.5); o.notDuringBanner=!document.getElementById('m-tut').classList.contains('on');
+  stepSim(8,{draw:true});
+  o.shown=document.getElementById('m-tut').classList.contains('on') && S.tutUlt===true;
+  o.paused=gamePaused()===true;
+  const t=document.getElementById('tut-body').textContent;
+  o.text=t.split('\n').length===3 && t.includes(ultDef(S.ult).nm) && /\d+秒/.test(t);
+  return o;
+});
+if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-ult.png'}); }
+R.ultTutOnce = await pg.evaluate(()=>{
+  closeTut(); onGreatBossDown({tier:'great'}); stepSim(10,{draw:true});
+  return {notAgain:!document.getElementById('m-tut').classList.contains('on')};
+});
+await done(b,errs,R);
