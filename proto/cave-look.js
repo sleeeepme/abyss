@@ -1801,7 +1801,11 @@ let occD=null, occGY=null;   // occGY：dp/dpf/dpw で描くドットの地面�
 let occCv=null, occX=null, occImg=null, occU=null;
 const OCC_HERO_A=.8;          // 主人公に重ねる立ち物の濃さ（1で完全に隠れる）
 /* キャラの足もと（ドット）。主人公・仲間は絵の真ん中から 0.3 マス下（足もとの影と同じ）、大きい敵は体の大きさで */
-function occFoot(e){ const r=Number.isFinite(e.r)?e.r:.3; return (e._dwy+Math.max(.3,r*.85))*Q; }
+/* 描いた絵が当たりの半径より大きいボス（中ボス・ヒルなど）は、絵の下端（e._vis.bot）を足もとにする。
+   半径からの推定だと足もとが絵の下端より上になり、手前（南）の壁が体の下半分を隠さなかった（2026-11-30 中ボスが壁に隠れない） */
+function occFoot(e){ const r=Number.isFinite(e.r)?e.r:.3; let f=e._dwy+Math.max(.3,r*.85);
+  if(e.boss&&e._vis&&e._vis.bot>0&&typeof TS!=='undefined') f=Math.max(f, e._dwy+e._vis.bot/TS-.12);
+  return f*Q; }
 /* 2026-10-12 ユーザー報告「鍾乳石に近づいた時にたまに鍾乳石の一部が増える」。
    前は全員を描き終えてから、1人ずつの範囲に立ち物を描き戻していた。そのため、鍾乳石の奥に仲間（や敵）が、
    手前に主人公がいて範囲が重なると、仲間のぶんの描き戻しが手前の主人公の上にまで乗り、
@@ -1819,6 +1823,7 @@ function occludeOne(e,camX,camY){
   const n=occludeEnts([e],camX,camY); occCount+=n; CAVE.occDrawn=occCount; return n;
 }
 CAVE.occludeOne=occludeOne;
+CAVE.decoList=()=>(G&&G.deco)||[];   // テスト用（_bosswall.mjs：立ち物の手前・奥にボスを置く）
 function drawOccluders(camX,camY){
   if(!occD||!lastT||!G||!CAVE.on) return 0;
   const serial=(typeof _drawSerial!=='undefined')?_drawSerial:null;
@@ -1851,8 +1856,10 @@ function occludeEnts(ents,camX,camY){
   const ps=TS/Q, ox=lastT.bx0, oy=lastT.by0;
   let n=0;
   for(const e of ents){
-    const r=Number.isFinite(e.r)?e.r:.3, foot=occFoot(e), hw=Math.max(.6,r*1.8), up=Math.max(.95,r*2.4);
-    let x0=Math.floor((e._dwx-hw)*Q)-ox, x1=Math.ceil((e._dwx+hw)*Q)-ox, y0=Math.floor((e._dwy-up)*Q)-oy, y1=Math.ceil(foot)-oy+2;
+    const r=Number.isFinite(e.r)?e.r:.3, foot=occFoot(e); let hw=Math.max(.6,r*1.8), up=Math.max(.95,r*2.4), dn=0;
+    if(e.boss&&e._vis&&e._vis.w>0&&typeof TS!=='undefined'){   // 描いた絵の幅・上端・下端まで描き戻す（絵が r より大きい）
+      hw=Math.max(hw,e._vis.w/TS*.5+.2); up=Math.max(up,-e._vis.top/TS+.2); dn=Math.max(0,e._dwy+e._vis.bot/TS+.1-foot/Q); }
+    let x0=Math.floor((e._dwx-hw)*Q)-ox, x1=Math.ceil((e._dwx+hw)*Q)-ox, y0=Math.floor((e._dwy-up)*Q)-oy, y1=Math.ceil(foot+dn*Q)-oy+2;
     if(x0<0) x0=0; if(y0<0) y0=0; if(x1>bw) x1=bw; if(y1>bh) y1=bh;
     const w=x1-x0, h=y1-y0; if(w<=0||h<=0) continue;
     // 手前（足もとより南に地面がある）立ち物のドットがあるかを先に見る

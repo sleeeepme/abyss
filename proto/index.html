@@ -6724,6 +6724,11 @@ const BOSS_STATS={
    「見た目・被弾は大きい / 壁との判定は小さい」で分けるのが、
    2D で大きい敵を動かすときの定石。 */
 const BOSS_COLLIDE_MAX = 0.45;
+/* 中ボス（5・15・25…階）は壁との当たりだけ 0.7 まで使う。
+   0.45 のままだと体の幅が 2〜3マスあるのに壁まで 0.45 しか空けず、横の壁へ半身がめり込んで描かれた
+   （2026-11-30 報告「中ボスが壁にめり込む」。15F ヒルは壁の中へ約0.9マス）。
+   0.85 まで上げると通路（2マス幅）で引っ掛かって届かなくなる階が増えたので 0.7（_bossreach.mjs：40シードで届いた数は 0.45→0.7 で 5F 13→13・15F 17→15・25F 9→9）。大ボス（1.25〜）は大広間の戦いなので据え置き。 */
+const BOSS_MID_COLLIDE_MAX = 0.7;
 
 /* ---------- ボスの範囲攻撃 ----------
    単体攻撃だけだと「大きいだけの雑魚」になる。ボスの仕事は
@@ -8231,7 +8236,7 @@ function makeBoss(fl, depth, tier){
     st:{}, bu:{},
     state:'idle', t:0, cd:1.2, vx:0, vy:0, hit:0, tele:0, dead:false,
     // ボスは必ず動く。据え置き型でも最低限の圧はかけたい。
-    r:cfg.r, cr:Math.min(cfg.r, BOSS_COLLIDE_MAX),
+    r:cfg.r, cr:Math.min(cfg.r, tier==='mid' ? BOSS_MID_COLLIDE_MAX : BOSS_COLLIDE_MAX),
     ms:Math.max(a.ms,1.25)*0.85, teleMul:1, rage:false,
     // 範囲攻撃
     moves:[...(U ? U.moves : BOSS_MOVESET[tier])], cast:null, moveCd:rf(2.0,3.5),
@@ -9657,17 +9662,38 @@ const MERCHANT_LIGHT_R = 3.8, MERCHANT_LIGHT_I = 1.0;
    歩いて一番遠い部屋に1個、確定で置く。**乱数は引かない**（部屋の並びと距離だけで決める）
    ので、階の生成や以降の抽選列は動かない。暗い層（石の層・水の層）の階だけ。 */
 const GUARANTEED_STONE_DEPTH = 3;
+/* 床置きの蛍石が、降りる穴・帰還ポータルとその周り1マスに重ならないようにする。
+   （3階の確定蛍石は「入口から一番遠い部屋の真ん中」＝穴のある部屋の真ん中に置いていて、重なっていた）
+   **乱数は引かない**：部屋を1つ飛ばす／近くの床へずらすだけ。 */
+const STONE_EXIT_CLEAR = 2.6;   // 穴・ポータルの中心から、蛍石まで空けるマス数（穴1マス＋周り1マス＋蛍石の半マス＋余裕）
+function stoneNearExit(fl, x, y){
+  if(fl.stair && Math.hypot(x-fl.stair.x, y-fl.stair.y) < STONE_EXIT_CLEAR) return true;
+  return !!(W.portal && Math.hypot(x-W.portal.x, y-W.portal.y) < STONE_EXIT_CLEAR);
+}
+function stoneAwayFromExit(fl, p){
+  if(!stoneNearExit(fl, p.x, p.y)) return p;
+  let best=null, bd=1e9;
+  for(let y=1;y<fl.H-1;y++) for(let x=1;x<fl.W-1;x++){
+    const q={x:x+0.5, y:y+0.5};
+    if(!tileWalk(fl,x,y) || !standable(q.x,q.y) || stoneNearExit(fl,q.x,q.y)) continue;
+    const d=Math.hypot(q.x-p.x, q.y-p.y);
+    if(d<bd){ bd=d; best=q; }
+  }
+  return best||p;
+}
 function placeGuaranteedStone(fl){
   if(!lightZone(GUARANTEED_STONE_DEPTH)) return;
   let best=null, bd=-1;
   for(const r of fl.rooms){
     if(r===fl.start) continue;
+    if(stoneNearExit(fl, r.cx+0.5, r.cy+0.5)) continue;   // 穴の部屋は飛ばす（次に遠い部屋へ）
     const d=Math.hypot(r.cx-fl.start.cx, r.cy-fl.start.cy);
     if(d>bd){ bd=d; best=r; }
   }
   if(!best) return;
   let p={x:best.cx+0.5, y:best.cy+0.5};
   if(!standable(p.x,p.y)) p=snapToFloor(fl, p.x, p.y);
+  p=stoneAwayFromExit(fl, p);
   W.drops.push({x:p.x, y:p.y, stone:true});
 }
 function placeFirstStone(fl){
@@ -9711,6 +9737,7 @@ function placeFirstStone(fl){
   }
   if(!p) p={x:fl.start.cx+3.5, y:fl.start.cy+0.5};
   if(!standable(p.x,p.y)) p=snapToFloor(fl, p.x, p.y);
+  p=stoneAwayFromExit(fl, p);
   W.drops.push({x:p.x, y:p.y, stone:true, first:true, _fix:1});
   const R=Math.ceil(STONE_LIGHT_R)+1;
   for(let y=Math.floor(p.y)-R;y<=Math.floor(p.y)+R;y++) for(let x=Math.floor(p.x)-R;x<=Math.floor(p.x)+R;x++)
