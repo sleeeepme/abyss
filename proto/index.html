@@ -8865,17 +8865,30 @@ const BITE_AT_F1 = 2.0;   // 第1階層の倍率
 /* ---------- 雑魚のHP（2026-11-30 作者指示） ----------
    ・序盤の雑魚が弱い（3F あたりから仲間も入る）→ 1〜4F を段階的に硬く・痛く（1F は据え置き）。
    ・5F 以降は直行しても弱過ぎる → 主人公の通常攻撃で「あと2発ぶん」増える HP に。
-     _hits.mjs（直行した想定の主人公）の中央値：5F 2.0発／9F 1.6発／14F 0.9発／19F 0.7発
-     → (発数+2)/発数 ＝ 5F ×2.0／9F ×2.3／14F ×3.2／19F ×3.9。5F→19F を直線で結び、19F から先は据え置く。
+   ・深い階でも同じ硬さの感覚を保つ（2026-11-30 夜）。以前は 19F で 3.9 倍に頭打ちだったが、
+     主人公の火力の伸び（Lv・装備・SP）に雑魚の素のHP（26+lv*11）が追いつかず、
+     深いほど「1〜2発で倒れる」側へ傾いていた。折れ線で 50F まで増やし続ける。
+   測り方：_hits.mjs（直行した想定の主人公・雑魚だけ・磯虫の群れと精鋭は除く）の中央値の発数を
+     5F 約4 → 50F 5〜6、P25 は全階で 2 以上、下がる区間なし、に置いた。
+   折れ線（階→倍率）。
+     5F 2.0   作者指示の起点。
+     6〜9F    2.55 → 2.8。6〜9F は火力の伸びが急で P25 が 1.6〜2.0 発に落ちていた谷を埋める。
+     9→19F    2.8 → 3.9（19F は以前の頭打ちの値と同じ。ここから先は据え置きをやめる）。
+     19→50F   3.9 → 4.8。主人公の火力は 19F→49F で約 4 倍、雑魚の素のHPは約 3 倍にしか伸びないので、
+              その差（約 1.3 倍）を倍率で足す。
    中ボス階（5・15・25…）の雑魚の数は MIDBOSS_FLOOR_MOB_RATE（普通の階の raw に対する割合）。 */
 const MOB_HP_EARLY = {1:1.0, 2:1.1, 3:1.3, 4:1.5};
 const MOB_ATK_EARLY = {1:1.0, 2:1.0, 3:1.1, 4:1.15};
-const MOB_HP_5F = 2.0, MOB_HP_CAP = 3.9, MOB_HP_CAP_DEPTH = 19;
+const MOB_HP_CURVE = [[5,2.0],[6,2.55],[7,2.7],[9,2.8],[19,3.9],[50,4.8]];   // [階, 倍率]。間は直線、50F より先は据え置き
 const MIDBOSS_FLOOR_MOB_RATE = 0.8;
 function mobHpMulAt(depth){
   if(depth < 5) return MOB_HP_EARLY[Math.max(1,depth)] || 1;
-  if(depth >= MOB_HP_CAP_DEPTH) return MOB_HP_CAP;
-  return MOB_HP_5F + (MOB_HP_CAP-MOB_HP_5F)*(depth-5)/(MOB_HP_CAP_DEPTH-5);
+  const c = MOB_HP_CURVE;
+  if(depth >= c[c.length-1][0]) return c[c.length-1][1];
+  for(let i=1;i<c.length;i++){
+    if(depth <= c[i][0]) return c[i-1][1] + (c[i][1]-c[i-1][1])*(depth-c[i-1][0])/(c[i][0]-c[i-1][0]);
+  }
+  return c[c.length-1][1];
 }
 function earlyAtkMul(depth){ return depth<5 ? (MOB_ATK_EARLY[Math.max(1,depth)]||1) : 1; }
 function earlyBite(depth){

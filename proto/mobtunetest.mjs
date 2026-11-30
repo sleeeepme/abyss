@@ -15,12 +15,13 @@ R.earlyUnid = await pg.evaluate(()=>{
   }
   return {someUnid: got>=15, onlyUncommon: badRar===0, notOnF1: d1===0, ok: got>=15&&badRar===0&&d1===0};
 });
-/* 雑魚のHP倍率：1〜4F は段階的、5F=2.0、19F 以降は据え置き。単調に増える */
+/* 雑魚のHP倍率：1〜4F は段階的、5F=2.0、19F=3.9、その先も 50F まで増え続け（頭打ちにしない）、50F より先は据え置き。単調に増える */
 R.mobHp = await pg.evaluate(()=>{
   const m=d=>mobHpMulAt(d);
-  let mono=true; for(let d=2; d<=30; d++) if(m(d) < m(d-1)) mono=false;
-  return {f1Same: m(1)===1, early: m(3)>m(2) && m(4)>m(3), f5: m(5)===2.0, capped: m(19)===m(40) && m(19)>3.5, monotonic: mono,
-          ok: m(1)===1 && m(3)>m(2) && m(4)>m(3) && m(5)===2.0 && m(19)===m(40) && mono};
+  let mono=true; for(let d=2; d<=60; d++) if(m(d) < m(d-1)) mono=false;
+  const keepsGrowing = m(30)>m(19) && m(40)>m(30) && m(50)>m(40);
+  return {f1Same: m(1)===1, early: m(3)>m(2) && m(4)>m(3), f5: m(5)===2.0, f19: m(19)===3.9, keepsGrowing, flatAfter50: m(50)===m(80), monotonic: mono,
+          ok: m(1)===1 && m(3)>m(2) && m(4)>m(3) && m(5)===2.0 && m(19)===3.9 && keepsGrowing && m(50)===m(80) && mono};
 });
 /* 中ボス階（5・15）にも雑魚がいる。ボスの広間（階段のある部屋）には置かない */
 R.midFloorMobs = await pg.evaluate(()=>{
