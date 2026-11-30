@@ -143,11 +143,17 @@ function feelSkillZoomK(){
    （2026-11-29 ユーザー指定「ブレイクが発生した時は英字でBREAK！って表示した上で画面をズーム&スローのエフェクト」）。
    スローは実時間で減るので、遅くなっている間に演出が間延びしない。寄る・戻るも実時間（performance.now）で数える。
    文字は index.html の drawBreakText。動きを減らす設定では寄らない（スローと文字は出る）。 */
-const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25};
+const BREAK_FX={zoom:.22, inS:.10, hold:.45, outS:.45, slowS:.55, slowScale:.25, hitBig:2.2, sparks:24, sparkSpeed:4.2};
 function feelBossBreak(e){
   syncFeel();
   FEEL.breakZoom={t0:performance.now()/1000, x:e?e.x:P.x, y:e?e.y:P.y};
   feelSlow(BREAK_FX.slowS, BREAK_FX.slowScale);
+  /* 飛沫は攻撃の当たり（feelImpact）の広い版：当たりの絵を BREAK_FX.hitBig 倍、会心の火花を遠くまで（2026-11-30 ユーザー指定） */
+  if(e){
+    feelSpray(e.x,e.y,'#fff1ad',BREAK_FX.sparks,BREAK_FX.sparkSpeed,'spark',e);
+    FEEL.hits.push({x:e.x,y:e.y,ent:e,age:0,element:feelElement(e.dt),target:'enemy',seed:(FEEL.hits.length*7)&31,big:BREAK_FX.hitBig});
+    if(FEEL.hits.length>32)FEEL.hits.splice(0,FEEL.hits.length-32);
+  }
 }
 function feelBreakZoomK(){
   const z=FEEL.breakZoom; if(!z) return 0;
@@ -754,7 +760,7 @@ function drawFeelHits(camX,camY){
         const off=finiteXY(feelEntityOffset(e)),lift=(e.arch&&typeof hopLift==='function')?hopLift(e):0;
         f.x=e.x+off.x/TS;f.y=e.y+(off.y-lift)/TS;   // 反動・跳ねている高さは画面px（絵と同じだけずらす）
       }
-      PIXEL_ART_FX.renderEffect(ctx,{id:'n_hit',age:f.age,x:f.x*TS-camX,y:f.y*TS-camY-TS*.1,scale:sc,
+      PIXEL_ART_FX.renderEffect(ctx,{id:'n_hit',age:f.age,x:f.x*TS-camX,y:f.y*TS-camY-TS*.1,scale:sc*(f.big||1),   // big：BREAK! の大きい当たり
       elem:f.element,target:f.target,seed:f.seed||0,layer:'air'});
     }
     return;

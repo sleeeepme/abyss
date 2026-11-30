@@ -13702,7 +13702,6 @@ function drawLevelFx(camX, camY){
   for(const f of W.fx){
     if(f.life<=0) continue;
     if(f.t==='lvspark'){ drawLvSpark(f, camX, camY); continue; }
-    if(f.t==='brksplash'){ drawBrkSplash(f, camX, camY); continue; }
     if(f.t!=='lvtext' && f.t!=='lvgain') continue;
     const age=f.max-f.life;
     const hx=Math.round(P.x*TS-camX);
@@ -14609,43 +14608,6 @@ function bossBreak(e){
   // BREAK! の文字と、寄る＋スロー（game-feel.js の feelBossBreak）。2026-11-29 ユーザー指定
   if(typeof feelBossBreak==='function') feelBossBreak(e);
   BREAK_TEXT.t0 = performance.now()/1000;
-  brkSplashFx(e);
-}
-/* ---------- BREAK! の飛沫 ----------
-   崩れたボスから、金・白・橙の欠片が全方向へ弾けて、減速しながら落ちる（2026-11-30 ユーザー指定）。
-   細い筋（速いほど長い）と、角ばった大きめの欠片の2種。盤面の時間で進むので、スロー中はゆっくり飛ぶ。
-   見た目だけなので本編の乱数（RNG）は使わない。 */
-const BRKSPLASH = {n:60, chunk:0.3, v:[6,13.5], drag:3.2, grav:3.4, life:[0.55,1.05], blinkFrom:0.6, tail:0.045,
-                   cols:['#fff6d8','#ffd06a','#ffb347','#ffffff','#ff8a3d']};
-function brkSplashFx(e){
-  const L=BRKSPLASH, ps=[];
-  for(let i=0;i<L.n;i++){
-    const a=Math.random()*Math.PI*2, v=L.v[0]+Math.random()*(L.v[1]-L.v[0]);
-    const r=(e.r||0.8)*0.6;
-    ps.push({x:e.x+Math.cos(a)*r, y:e.y-0.3+Math.sin(a)*r*0.7, vx:Math.cos(a)*v, vy:Math.sin(a)*v*0.8-2.2,
-             life:L.life[0]+Math.random()*(L.life[1]-L.life[0]), c:L.cols[i%L.cols.length], chunk:Math.random()<L.chunk});
-  }
-  const life=L.life[1]+0.05;
-  W.fx.push({t:'brksplash', ps, life, max:life});
-}
-function drawBrkSplash(f, camX, camY){
-  const t=f.max-f.life, L=BRKSPLASH, k=L.drag;
-  const at=(p,tt)=>{ const m=(1-Math.exp(-k*tt))/k; return [(p.x+p.vx*m)*TS-camX, (p.y+p.vy*m+0.5*L.grav*tt*tt)*TS-camY]; };
-  ctx.save(); ctx.lineCap='square';
-  for(const p of f.ps){
-    if(t>p.life) continue;
-    if(t>p.life*L.blinkFrom && Math.floor(t/0.05)%2===1) continue;   // 寿命の終わりは瞬いて消える
-    const [x,y]=at(p,t);
-    ctx.globalAlpha=1; ctx.fillStyle=p.c; ctx.strokeStyle=p.c;
-    if(p.chunk){
-      const s = t<p.life*0.5 ? 6 : 4;                                // 大きい欠片は途中で一段小さく
-      ctx.fillRect(Math.round(x-s/2), Math.round(y-s/2), s, s);
-    }else{
-      const [x0,y0]=at(p,Math.max(0,t-L.tail));                      // 速いうちは長い筋、遅くなると点
-      ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(Math.round(x0),Math.round(y0)); ctx.lineTo(Math.round(x),Math.round(y)); ctx.stroke();
-    }
-  }
-  ctx.restore();
 }
 /* ---------- BREAK! の文字 ----------
    画面の上寄りの真ん中に、1字ずつ大きく叩きつけるように入る。盤面の寄り（ズーム）には乗せない（HUD と同じ層）。
@@ -14656,7 +14618,7 @@ function drawBreakText(){
   const chars=[...B.text], age=performance.now()/1000-B.t0;
   const end=chars.length*B.gap+B.slam+B.hold;
   if(age>end+B.fade){ B.t0=-1; return; }
-  const size=Math.round(Math.max(28, Math.min(52, innerWidth*0.12)));
+  const size=Math.round(Math.max(24, Math.min(48, innerWidth*0.12-4)));   // 2026-11-30 4px 小さく
   ctx.save();
   ctx.font=size+'px '+FX_FONT; ctx.textBaseline='middle'; ctx.textAlign='left'; ctx.lineJoin='round';
   const ws=chars.map(c=>ctx.measureText(c).width), W0=ws.reduce((a,b)=>a+b,0);
@@ -26573,7 +26535,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261129-break"></script>
+<script src="game-feel.js?v=20261130-break2"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>
