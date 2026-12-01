@@ -6840,12 +6840,12 @@ const BOSS_MOVES={
   /* ---- 礫の狩人（ヴェラ第二形態）だけの技（2026-11-30） ----
      既存の技（散弾・波動・貫き・落石）はどれも「その場から離れる」で避ける。この3つは避け方が別。 */
   // 横走り。主人公の高さに合わせて横へ構え（予兆の帯が出る）、帯の上を本当に走り抜ける。柱にぶつかるとそこで止まって1.5秒よろける
-  scuttle: {noLabel:true, nm:'横走り',   tele:1.00, wide:1.5, hx:2.6, speed:11, stumble:1.5, mult:1.30, cd:[6.0,8.0], min:0, max:99},
+  scuttle: {nm:'横走り',   tele:1.00, wide:1.5, hx:2.6, speed:11, stumble:1.5, mult:1.30, cd:[6.0,8.0], min:0, max:99},
   // 礫の檻。主人公の周りの輪に岩が落ちて壁になる（空きは1か所・ヴェラと反対側）。遅れて輪の中心から岩の棘。空きから出れば避けられる
-  cage:    {noLabel:true, nm:'礫の檻',   tele:1.05, rad:0.95, ring:2.2, n:8, spike:1.6, delay:0.6, life:2.5, mult:1.00, rockMult:0.6, cd:[7.0,9.5], min:0, max:99},
+  cage:    {nm:'礫の檻',   tele:1.05, rad:0.95, ring:2.2, n:8, spike:1.6, delay:0.6, life:2.5, mult:1.00, rockMult:0.6, cd:[7.0,9.5], min:0, max:99},
   // 地団駄。その場で脚を交互に n 回踏み鳴らす（1回ごとに踏んだ脚の周りへ短い予兆→衝撃）。最後の1回だけ体の周り全体（big）。
   // 脚元に張り付く者への反撃の役（近くに者がいると選ばれやすい）。踏む脚を見て逆側へ回る・離れれば避けられる。激昂後は nRage 回
-  stomp:   {noLabel:true, nm:'地団駄',   tele:0.55, gap:0.45, lead:0.40, n:4, nRage:6, rad:1.6, big:2.6, mult:0.75, bigMult:1.10, cd:[4.5,6.0], min:0, max:3.4},
+  stomp:   {nm:'地団駄',   tele:0.55, gap:0.45, lead:0.40, n:4, nRage:6, rad:1.6, big:2.6, mult:0.75, bigMult:1.10, cd:[4.5,6.0], min:0, max:3.4},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -25408,17 +25408,13 @@ function drawBossCast(e, sx, sy, R){
     ctx.strokeStyle='rgba(200,138,223,'+(0.35+p*0.5)+')'; ctx.lineWidth=2+p*2;
     ctx.beginPath(); ctx.arc(sx,sy,R+TS*(0.6+p*1.6),0,7); ctx.stroke();
   }
-  // 技名。何が来るか読めれば、避け方を選べる。
-  if(e.revealed && !m.noLabel){      // noLabel＝ヴェラ第二形態の新技（作者方針：ボス戦では技名など説明の文字を出さない）
-    ctx.globalAlpha=Math.min(1,0.4+p);
-    label(m.nm, sx, sy-R-TS*1.20, '#ff7050', 1);   // 王冠の上に出す（重ねない）
-    ctx.globalAlpha=1;
-  }
+  /* 技名は頭上に出さない（2026-12-01 作者判断：ボス戦では技名など説明の文字を出さない。全ボス）。
+     何が来るかは予兆の形と構えで読ませる。 */
   /* 潰せる溜めか。金の「!」＝武器技・大技を当てれば潰せる、灰の「◆」＝潰せない。
      名前と違って正体の手がかりではないので、一撃入れる前から出す。 */
   if(DUEL_BODY[e.cast.id] || e.cast.id in DUEL.rec){
     const ok=!!e.cast.intr, blink = ok && ((nowSec()*8.3)|0)%2;
-    label(ok?'!':'◆', sx, sy-R-TS*(e.revealed?1.75:1.20), ok?(blink?'#fff1ad':'#ffd06a'):'#8a8f99', ok?1.25:0.9);
+    label(ok?'!':'◆', sx, sy-R-TS*1.20, ok?(blink?'#fff1ad':'#ffd06a'):'#8a8f99', ok?1.25:0.9);
   }
   ctx.restore();
 }
