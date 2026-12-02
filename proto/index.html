@@ -3301,7 +3301,7 @@ const CARD_STATNM={
 function cardStat(stat, v){
   // 値は白。マイナス（下げる付帯）は赤（2026-12-02 作者指定：デバフの値は赤）
   // 符号（+/-）も値と同じ色にする（2026-12-02 作者指定）
-  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace(/([+\-]?)%v/, (m,sg)=>`<span class="cv"${(+v)<0?' style="color:#e0705a"':''}>${sg}${v}</span>`);
+  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace(/ ?([+\-]?)%v/, (m,sg)=>`: <span class="cv"${(+v)<0?' style="color:#e0705a"':''}>${sg}${v}</span>`);   // 項目名の後ろに「:」（2026-12-02 作者指定）
   return t.replace(/\{(fire|shock|frost)\}/g, (m,k)=>elIc(k, DTYPE[k].nm));
 }
 function durIcon(it){
@@ -3309,8 +3309,8 @@ function durIcon(it){
   const p=it.dur/it.durMax;
   // 減ってきたら色で知らせる。十分あるうちは他の値と同じ白
   const col = p<=0 ? '#c4433f' : p<0.25 ? '#d97a2b' : p<0.6 ? '#d6b34a' : null;
-  return col ? `<span style="color:${col}">耐久 ${Math.max(0,it.dur)} / ${it.durMax}</span>`
-             : `耐久 <span class="cv">${Math.max(0,it.dur)} / ${it.durMax}</span>`;
+  return col ? `<span style="color:${col}">耐久: ${Math.max(0,it.dur)} / ${it.durMax}</span>`
+             : `耐久: <span class="cv">${Math.max(0,it.dur)} / ${it.durMax}</span>`;
 }
 function durLine(it){
   if(!it.durMax) return '';
@@ -3336,14 +3336,14 @@ function affLines(it){
   /* 耐久はどの装備も一番上（Lv のすぐ下）に置き、下に少し空けて他の値と分ける（2026-12-02 作者指定：耐久を目立たせる） */
   if(it.durMax) L.push(`<span class="durl">${durIcon(it)}</span>`);
   if(it.atk){
-    L.push(`<span class="stl"><span>攻撃 ${V(it.atk)}</span><span>速度 ${V(it.spd.toFixed(2))}</span>`
-      +`<span>射程 ${V((b.reach||1.45).toFixed(2))}</span>`+'</span>');   // 両手は種別の後ろ（itemSubLine）
+    L.push(`<span class="stl"><span>攻撃: ${V(it.atk)}</span><span>速度: ${V(it.spd.toFixed(2))}</span>`
+      +`<span>射程: ${V((b.reach||1.45).toFixed(2))}</span>`+'</span>');   // 両手は種別の後ろ（itemSubLine）
   }
   /* 盾は 防御・耐久 を ガード軽減 より上に（2026-12-02 作者指定） */
   const shieldTop = it.slot==='shield' && it.block;
-  if(shieldTop && it.def) L.push(`防御 ${V(it.def)}`);
-  if(it.block) L.push(`<span class="stl"><span>ガード軽減 ${V(it.block+'%')}</span><span>パリイ受付 ${V((b.parry||0.2).toFixed(2)+'秒')}</span></span>`);
-  if(it.def && !shieldTop) L.push(`防御 ${V(it.def)}`);
+  if(shieldTop && it.def) L.push(`防御: ${V(it.def)}`);
+  if(it.block) L.push(`<span class="stl"><span>ガード軽減: ${V(it.block+'%')}</span><span>パリイ受付: ${V((b.parry||0.2).toFixed(2)+'秒')}</span></span>`);
+  if(it.def && !shieldTop) L.push(`防御: ${V(it.def)}`);
   it.aff.forEach(a=>{
     // 装飾品の付帯は専用の書き方をする（状態異常や隊の強化は %v では書けない）
     if(a.t==='c'){ L.push(charmAffLine(a)); return; }
@@ -23755,9 +23755,9 @@ function renderAllyEquip(){
     `<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('HP',st.maxHp)}${kv('攻撃',Math.round(st.atk))}${kv('防御',Math.round(st.def))}</div>`
    +`<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('攻速',st.aspd.toFixed(2))}${kv('範囲',st.range.toFixed(2))}${kv('会心',Math.round(st.crit)+'%')}</div>`
    +(st.allyDR?`<div class="row" style="justify-content:flex-start">${kv('被ダメージ軽減','<span style="color:#7fe0c0">-'+st.allyDR+'%</span>')}</div>`:'')
-   +`<div class="row" style="align-items:flex-start"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
+   +`<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
        <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>`
-   +`<div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
+   +`<div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
        <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
 
   const learned=allySkills(a);
@@ -26081,9 +26081,9 @@ function openAllyInspect(){
         : '');
   /* 仲間の画面と同じ並べ方（2026-12-02 作者指定）：固有スキルは見出しと技名の高さを揃え、武器種は左詰め */
   el('ally-skill').innerHTML =
-    `<div class="row" style="align-items:flex-start"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
+    `<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
       <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>
-     <div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
+     <div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
       <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
   // 「あなた比」は出さない（2026-12-02 作者指定）
   /* 仲間の画面（renderAllyEquip）と同じ並べ方：「項目: 値」を1行に3つまで続けて書く（2026-12-02 作者指定） */
