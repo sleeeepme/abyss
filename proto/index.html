@@ -375,6 +375,7 @@
     padding:9px 10px 9px 10px;font-size:12px;cursor:pointer;line-height:1.5}
   .item:active{background:#1e2432}
   .item .nm{font-weight:700;font-size:12px}
+  #ae-worn .item .nm, #ae-src .item .nm{font-size:14px}   /* 仲間の画面の装備名は2px大きく（2026-12-02 作者指定） */
   .item .item-new{display:inline-block;margin-left:6px;padding:0 4px;vertical-align:1px;
     border:1px solid #92743e;color:#ffe197;background:#302619;font-size:10px;line-height:14px}
   .item .af{color:var(--dim);font-size:12px}
@@ -389,6 +390,8 @@
   .item.rc::before{-webkit-mask:linear-gradient(#000 0 0) left top/2px 2px no-repeat,linear-gradient(#000 0 0) right top/2px 2px no-repeat,linear-gradient(#000 0 0) left bottom/2px 2px no-repeat,linear-gradient(#000 0 0) right bottom/2px 2px no-repeat;
     mask:linear-gradient(#000 0 0) left top/2px 2px no-repeat,linear-gradient(#000 0 0) right top/2px 2px no-repeat,linear-gradient(#000 0 0) left bottom/2px 2px no-repeat,linear-gradient(#000 0 0) right bottom/2px 2px no-repeat}
   .item .stl{display:inline-flex;flex-wrap:wrap;gap:0 10px}
+  .item .cv{color:#e8ecf4}   /* 装備の札の値（白） */
+  .item .cvi .cv{color:inherit}   /* 潜在の行は丸ごと緑のまま */
   /* 攻撃属性・状態異常のアイコン（技のアイコンと同じ白1色・15×15）。1ドットを1pxで */
   .eli{display:inline-block;width:15px;height:15px;vertical-align:-3px;background-size:15px 15px;
     background-repeat:no-repeat;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -3288,14 +3291,16 @@ const CARD_STATNM={
   fire:'追加{fire}ダメージ %v', shock:'追加{shock}ダメージ %v', frost:'追加{frost}ダメージ %v',
   resFire:'{fire}耐性 +%v%', resShock:'{shock}耐性 +%v%', resFrost:'{frost}耐性 +%v%'};
 function cardStat(stat, v){
-  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace('%v', v);
+  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace('%v', '<span class="cv">'+v+'</span>');   // 値は白
   return t.replace(/\{(fire|shock|frost)\}/g, (m,k)=>elIc(k, DTYPE[k].nm));
 }
 function durIcon(it){
   if(!it.durMax) return '';
   const p=it.dur/it.durMax;
-  const col = p<=0 ? '#c4433f' : p<0.25 ? '#d97a2b' : p<0.6 ? '#d6b34a' : '#7b8398';
-  return `<span style="color:${col}">耐久 ${Math.max(0,it.dur)} / ${it.durMax}</span>`;
+  // 減ってきたら色で知らせる。十分あるうちは他の値と同じ白
+  const col = p<=0 ? '#c4433f' : p<0.25 ? '#d97a2b' : p<0.6 ? '#d6b34a' : null;
+  return col ? `<span style="color:${col}">耐久 ${Math.max(0,it.dur)} / ${it.durMax}</span>`
+             : `耐久 <span class="cv">${Math.max(0,it.dur)} / ${it.durMax}</span>`;
 }
 function durLine(it){
   if(!it.durMax) return '';
@@ -3316,13 +3321,21 @@ function affLines(it){
      数値は日本語の文字。「飛び道具」は使えば分かるので出さない。
      片手は出さず、両手だけ書く（盾が持てないことに関わるので）。
      攻撃属性と状態異常は Lv. の横に白1色のアイコン（itemTagIcons）。 */
+  /* 値は白（項目名は薄いまま）。攻撃力・防御力は「攻撃」「防御」に揃える（2026-12-02 作者指定） */
+  const V=v=>`<span class="cv">${v}</span>`;
   if(it.atk){
-    L.push(`<span class="stl"><span>攻撃力 ${it.atk}</span><span>速度 ${it.spd.toFixed(2)}</span>`
-      +`<span>射程 ${(b.reach||1.45).toFixed(2)}</span>`
+    L.push(`<span class="stl"><span>攻撃 ${V(it.atk)}</span><span>速度 ${V(it.spd.toFixed(2))}</span>`
+      +`<span>射程 ${V((b.reach||1.45).toFixed(2))}</span>`
       +(b.hands===2?'<span>両手</span>':'')+'</span>');
   }
-  if(it.block) L.push(`<span class="stl"><span>ガード軽減 ${it.block}%</span><span>パリイ受付 ${(b.parry||0.2).toFixed(2)}秒</span></span>`);
-  if(it.def) L.push(`防御力 ${it.def}`);
+  /* 盾は 防御・耐久 を ガード軽減 より上に（2026-12-02 作者指定） */
+  const shieldTop = it.slot==='shield' && it.block;
+  if(shieldTop){
+    if(it.def) L.push(`防御 ${V(it.def)}`);
+    if(it.durMax) L.push(durIcon(it));
+  }
+  if(it.block) L.push(`<span class="stl"><span>ガード軽減 ${V(it.block+'%')}</span><span>パリイ受付 ${V((b.parry||0.2).toFixed(2)+'秒')}</span></span>`);
+  if(it.def && !shieldTop) L.push(`防御 ${V(it.def)}`);
   it.aff.forEach(a=>{
     // 装飾品の付帯は専用の書き方をする（状態異常や隊の強化は %v では書けない）
     if(a.t==='c'){ L.push(charmAffLine(a)); return; }
@@ -3339,10 +3352,10 @@ function affLines(it){
     L.push(`<span style="color:${RARCOL[LEGEND_RAR]}">★ ${LG.desc}</span>`);
     L.push('<span style="color:var(--dim);font-size:12px">壊れない／死んでも失わない／玉鋼で鍛える</span>');
   }
-  if(it.durMax) L.push(durIcon(it));
+  if(it.durMax && !shieldTop) L.push(durIcon(it));
   // 潜在は耐久のすぐ下（レジェンドは付帯しないのでここには来ない）
   const pot=potentialOf(it);
-  if(pot) L.push(`<span style="color:#6cc24a">${cardStat(pot.stat, pot.v)}</span>`);   // 色は potentialLine と同じ緑
+  if(pot) L.push(`<span class="cvi" style="color:#6cc24a">${cardStat(pot.stat, pot.v)}</span>`);   // 色は potentialLine と同じ緑
   const trt=traitOf(it);
   if(trt) L.push(traitLine(trt));
   return L;
@@ -17109,7 +17122,7 @@ function renderKeep(){
       return `<div class="item rc" data-keep="${it.uid}"
         style="--rc:${RARCOL[it.rar]};${on?'':'opacity:.45'}">
         <div class="nm" style="color:${RARCOL[it.rar]}">${on?'◆ ':'　'}${itemName(it)}</div>
-        <div class="af">${SLOTNM[it.slot]} ・ ${itemSubLine(it)}</div>
+        <div class="af">${itemSubLine(it)}</div>
         <div class="af">${affLines(it).join('<br>')}</div>
         <div class="af" style="color:${on?'#7fe0c0':'#d6b34a'}">
           ${on ? '持ち帰る' : '売る（'+Math.round(itemValue(it)*sellBonus())+' G）'}</div>
@@ -23784,7 +23797,7 @@ function renderAllyEquip(){
   el('ae-worn').innerHTML = worn.length
     ? worn.map(it=>`<div class="item rc" data-aeoff="${it.uid}" style="--rc:${RARCOL[it.rar]}">
         <div class="nm" style="color:${RARCOL[it.rar]}">${itemName(it)}</div>
-        <div class="af">${SLOTNM[it.slot]} ・ ${itemSubLine(it)}</div>
+        <div class="af">${itemSubLine(it)}</div>
         <div class="af">${affLines(it).join('<br>')}</div>
         <div class="af aediff">${aeOffDiff(it)}</div></div>`).join('')
     : '<div class="empty">素手</div>';
@@ -23824,7 +23837,7 @@ function renderAllyEquip(){
   el('ae-src').innerHTML = src.length
     ? src.map(it=>`<div class="item rc" data-aeon="${it.uid}" style="--rc:${RARCOL[it.rar]}">
         <div class="nm" style="color:${RARCOL[it.rar]}">${itemName(it)}</div>
-        <div class="af">${SLOTNM[it.slot]} ・ ${itemSubLine(it)}</div>
+        <div class="af">${itemSubLine(it)}</div>
         <div class="af">${affLines(it).join('<br>')}</div>
         <div class="af aediff">${aeDiff(it)}</div></div>`).join('')
     : '<div class="empty">渡せる物がない</div>';
