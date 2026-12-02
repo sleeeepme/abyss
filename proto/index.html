@@ -1403,7 +1403,7 @@
     <button class="sw ghost" id="dbg-kin">実行</button>
   </div>
   <div class="row">
-    <div><b>総攻撃ゲージを満タンにする</b><s>連携値を最大にし、総攻撃を使える状態にする</s></div>
+    <div><b>総攻撃ゲージを満タンにする</b><s>連携値を最大にする（総攻撃は生きている仲間がいるときだけ撃てる）</s></div>
     <button class="sw ghost" id="dbg-link">実行</button>
   </div>
   <div class="row">
@@ -2304,13 +2304,17 @@ function gearDurMul(it){
   return r * (1 + (it.up||0)*UP_DUR_TOUGH);
 }
 /* 傷みを与えて、実際に落ちた整数ぶんを返す（0 なら今回は減っていない）。 */
+/* 未強化（強化値 0）の武器は減りを 0.7 倍にする（作者依頼 2026-12）。
+   防具・盾・装飾品と、強化済みの武器は変えない。端数は下の _wear に持ち越す。 */
+const UNUPGRADED_WEAPON_WEAR = 0.7;
 function wearGear(it, amount, extraMul){
+  if(it.slot==='weapon' && !(it.up>0)) amount *= UNUPGRADED_WEAPON_WEAR;
   const mul = gearDurMul(it) * (extraMul||1);
   const trt = traitOf(it);                        // 特性「頑丈」「脆い刃」
   if(trt && trt.id==='ganjo') amount *= 1 - trt.v/100;
   if(trt && trt.id==='moroi') amount *= 2;
   it._wear = (it._wear||0) + amount/mul;
-  const step = Math.floor(it._wear);
+  const step = Math.floor(it._wear + 1e-9);   // 0.7×10 が 6.999… で 1 欠けないように
   if(step<=0) return 0;
   it._wear -= step;
   return step;
@@ -11936,10 +11940,13 @@ function linkRange(){
   return b ? b.reach : 5.8;
 }
 function linkVal(){ return S.hero ? clamp(S.hero.link||0, 0, LINK.max) : 0; }
-function linkReady(){ return !!S.hero && linkVal() >= LINK.max; }
+/* 連携は仲間がいてこそ。生きている仲間（連れていて倒れていない者）が0人のあいだは
+   溜まらず、満ちていても使えない。溜まっていた分は残す（仲間が戻ればまた使える）。 */
+function linkHasAlly(){ return !!S.hero && livingParty().length>0; }
+function linkReady(){ return !!S.hero && linkHasAlly() && linkVal() >= LINK.max; }
 /* 溜める入口はここだけ。満ちた瞬間に一度だけ知らせる。 */
 function linkGain(v){
-  if(!S.hero || !S.run || _linkNow || !(v>0)) return;
+  if(!S.hero || !S.run || _linkNow || !(v>0) || !linkHasAlly()) return;
   const before=S.hero.link||0;
   if(before >= LINK.max) return;
   S.hero.link = Math.min(LINK.max, before+v);
@@ -27084,7 +27091,7 @@ bindTap(el('dbg-blade'), ()=>{
 bindTap(el('dbg-link'), ()=>{
   if(!S.hero){ log('冒険者がいない'); return; }
   S.hero.link=LINK.max;
-  log('<i class="pi pi-bug"></i> 総攻撃ゲージを満タンにした');
+  log('<i class="pi pi-bug"></i> 総攻撃ゲージを満タンにした'+(linkHasAlly()?'':'（仲間がいないので撃てない）'));
   updateHUD();
   el('m-debug').classList.remove('on'); last=performance.now();
 });

@@ -9,10 +9,13 @@ import {boot, done, install} from './_h.mjs';
 const {b, pg, errs} = await boot();
 await install(pg);
 const R = {};
+// 連携は生きている仲間がいるときだけ働く。以降のテストは仲間を1人連れた状態で測る。
+await pg.evaluate(()=>{ window.addAlly=(n=1)=>{ for(let i=0;i<n;i++){ const a=TH.ally(3,['knight','archer','mage'][i%3],5); uniqueAllyName(a,party()); S.hero.party.push(a); } }; });
 
 // 1. 時間で溜まる：60秒で 100/600*60 = 10
 R.timeGain = await pg.evaluate(()=>{
   TH.run(3,{seed:5}); TH.immortal(); TH.clearEnemies();
+  addAlly(1);
   S.hero.link = 0;
   TH.step(60);
   const v = S.hero.link;
@@ -34,7 +37,7 @@ R.attackGain = await pg.evaluate(()=>{
 
 // 3. 満ちたときだけボタンが出る
 R.buttonOnlyWhenFull = await pg.evaluate(()=>{
-  TH.run(3,{seed:5}); TH.immortal();
+  TH.run(3,{seed:5}); TH.immortal(); addAlly(1);
   S.hero.link=99.9; updateHUD();
   const hiddenBelow = !el('linkbtn').classList.contains('on');
   S.hero.link=100; updateHUD();
@@ -46,7 +49,7 @@ R.buttonOnlyWhenFull = await pg.evaluate(()=>{
 
 // 4. 範囲に敵がいなければ出ない（値は残る）
 R.needsTarget = await pg.evaluate(()=>{
-  TH.run(3,{seed:5}); TH.immortal(); TH.clearEnemies();
+  TH.run(3,{seed:5}); TH.immortal(); TH.clearEnemies(); addAlly(1);
   S.hero.link=100;
   const fired=fireLink();
   return {notFired: fired===false, kept: S.hero.link===100, noShow: !_linkNow};
@@ -54,7 +57,7 @@ R.needsTarget = await pg.evaluate(()=>{
 
 // 5. 発動：範囲の敵全員に当たり、外には当たらない。0に戻り、ボタンが消える。演出中は無敵
 R.fire = await pg.evaluate(()=>{
-  TH.run(6,{seed:4}); TH.immortal(); P.invuln=0;
+  TH.run(6,{seed:4}); TH.immortal(); P.invuln=0; addAlly(1);
   const R0=linkRange();
   const es=W.enemies.filter(e=>!e.boss).slice(0,4);
   es.forEach((e,i)=>{ const p=snapToStandable(W.fl, P.x+Math.cos(i*1.6)*2, P.y+Math.sin(i*1.6)*2); e.x=p.x; e.y=p.y; e.maxHp=e.hp=1e6; e.atkV=1e5; });
@@ -91,7 +94,8 @@ R.hitsScale = await pg.evaluate(()=>{
     return h;
   };
   const h0=count(0), h1=count(1), h3=count(3);
-  return {h0, h1, h3, solo: h0===LINK.heroHits, grows: h1===LINK.heroHits+LINK.allyHits && h3===LINK.heroHits+3*LINK.allyHits};
+  return {h0, h1, h3, solo: h0===-1,   // 仲間0人では撃てない（旧: 主人公だけのヒット数）
+           grows: h1===LINK.heroHits+LINK.allyHits && h3===LINK.heroHits+3*LINK.allyHits};
 });
 
 // 7. 値は主人公に付く：階をまたいでも残り、新しいキャラは0から
@@ -101,6 +105,37 @@ R.keep = await pg.evaluate(()=>{
   const kept = Math.abs(S.hero.link-42)<1e-6;
   const fresh = !(newHero().link>0);
   return {kept, fresh};
+});
+
+// 8. 仲間がいないあいだは溜まらず、満ちていても使えない（値は残り、仲間が戻れば使える）
+R.needsAlly = await pg.evaluate(()=>{
+  TH.run(6,{seed:4}); TH.immortal(); TH.clearEnemies();
+  const e=W.enemies.find(x=>!x.boss)||null;
+  S.hero.party.length=0;
+  S.hero.link=0; TH.step(30); const timeNo=S.hero.link;
+  linkGain(50); const gainNo=S.hero.link;
+  S.hero.link=100; updateHUD();
+  const readyNo=linkReady(), btnHidden=!el('linkbtn').classList.contains('on');
+  const fired=fireLink();
+  const noGauge = !el('linkbar') && !el('linkfill');
+  // 仲間が来れば溜まり、使える
+  addAlly(1); S.hero.link=0; TH.step(30); const timeYes=S.hero.link;
+  S.hero.link=100; updateHUD();
+  const readyYes=linkReady(), btnShown=el('linkbtn').classList.contains('on');
+  // 仲間が全員倒れたら溜まらない・撃てない。値は残る
+  const a=S.hero.party[0]; a.dead=true; S.hero.link=70; linkGain(10); const deadGain=S.hero.link; updateHUD();
+  const deadReady=linkReady(), deadBtn=!el('linkbtn').classList.contains('on');
+  return {timeNo, gainNo, readyNoAlly: readyNo===false, btnHidden, notFired: fired===false, keptWhenNoAlly: S.hero.link===70,
+          timeYesGrows: timeYes>2, readyYes, btnShown, deadNoGain: deadGain===70, deadNotReady: deadReady===false, deadBtn,
+          noGauge, noTimeGain: timeNo===0, noGainDirect: gainNo===0};
+});
+
+// 9. デバッグの満タンは値を満たすだけ。仲間がいなければ撃てない
+R.debugFill = await pg.evaluate(()=>{
+  TH.run(6,{seed:4}); TH.immortal(); S.hero.party.length=0; S.hero.link=0;
+  S.hero.link=LINK.max; updateHUD();
+  const filled = S.hero.link===LINK.max, notReady = linkReady()===false, btnHidden=!el('linkbtn').classList.contains('on');
+  return {filled, notReady, btnHidden};
 });
 
 await done(b, errs, R);
