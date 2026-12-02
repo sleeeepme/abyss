@@ -393,7 +393,8 @@
   .item .stl{display:inline-flex;flex-wrap:wrap;gap:0 10px}
   .item .cv{color:#e8ecf4}   /* 装備の札の値（白） */
   .item .cvi .cv{color:inherit}
-  .item .durl{display:inline-block;margin-bottom:6px}   /* 耐久の行の下だけ空ける */   /* 潜在の行は丸ごと緑のまま */
+  .item .durl{display:inline-block;margin-bottom:6px}   /* 耐久の行の下だけ空ける */
+  .item .trtl{display:inline-block;margin-top:6px}     /* 特性（息継ぎなど）の上を少し空ける */   /* 潜在の行は丸ごと緑のまま */
   /* 攻撃属性・状態異常のアイコン（技のアイコンと同じ白1色・15×15）。1ドットを1pxで */
   .eli{display:inline-block;width:15px;height:15px;vertical-align:-3px;background-size:15px 15px;
     background-repeat:no-repeat;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -3363,7 +3364,7 @@ function affLines(it){
   const pot=potentialOf(it);
   if(pot) L.push(`<span class="cvi" style="color:#6cc24a">${cardStat(pot.stat, pot.v)}</span>`);   // 色は potentialLine と同じ緑
   const trt=traitOf(it);
-  if(trt) L.push(traitLine(trt));
+  if(trt) L.push(`<span class="trtl">${traitLine(trt)}</span>`);   // 特性は上の値と少し離す（2026-12-02 作者指定）
   return L;
 }
 function itemSubLine(it){
@@ -23754,9 +23755,9 @@ function renderAllyEquip(){
     `<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('HP',st.maxHp)}${kv('攻撃',Math.round(st.atk))}${kv('防御',Math.round(st.def))}</div>`
    +`<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('攻速',st.aspd.toFixed(2))}${kv('範囲',st.range.toFixed(2))}${kv('会心',Math.round(st.crit)+'%')}</div>`
    +(st.allyDR?`<div class="row" style="justify-content:flex-start">${kv('被ダメージ軽減','<span style="color:#7fe0c0">-'+st.allyDR+'%</span>')}</div>`:'')
-   +`<div class="row" style="align-items:flex-start"><span class="k" style="line-height:1.6">固有スキル</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
+   +`<div class="row" style="align-items:flex-start"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
        <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>`
-   +`<div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
+   +`<div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
        <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
 
   const learned=allySkills(a);
@@ -26080,9 +26081,9 @@ function openAllyInspect(){
         : '');
   /* 仲間の画面と同じ並べ方（2026-12-02 作者指定）：固有スキルは見出しと技名の高さを揃え、武器種は左詰め */
   el('ally-skill').innerHTML =
-    `<div class="row" style="align-items:flex-start"><span class="k" style="line-height:1.6">固有スキル</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
+    `<div class="row" style="align-items:flex-start"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
       <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>
-     <div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
+     <div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
       <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
   // 「あなた比」は出さない（2026-12-02 作者指定）
   /* 仲間の画面（renderAllyEquip）と同じ並べ方：「項目: 値」を1行に3つまで続けて書く（2026-12-02 作者指定） */
