@@ -1292,7 +1292,7 @@
   <p style="text-align:center;font-size:12px;font-weight:700;margin:0" id="ae-epithet"></p>
   <p class="sub" id="ae-sub" style="text-align:center"></p>
   <div class="card" id="ae-stats"></div>
-  <h2>専用技 <span style="color:var(--dim);font-weight:400;font-size:12px">Lv.10 / 20 / 30 / 40 / 50 で覚える</span></h2>
+  <h2>専用技</h2>
   <div class="grid" id="ae-skills"></div>
   <h2>装備中 <span style="color:var(--dim);font-weight:400;font-size:12px">タップで外す</span></h2>
   <div class="grid" id="ae-worn"></div>
@@ -23722,24 +23722,32 @@ function renderAllyEquip(){
   el('ae-epithet').textContent = allyEpithet(a);
   el('ae-epithet').style.color = j.col;
   const nx=allyNextSkill(a);
-  el('ae-sub').innerHTML = `Lv.${a.lv}　${j.nm}`
-    + (nx ? `　<span style="color:var(--dim)">次の技は Lv.${nx.lv}</span>` : '　<span style="color:#7fe0c0">技は全て習得</span>');
+  el('ae-sub').innerHTML = `Lv.${a.lv}　${j.nm}`;
+  /* 値は項目名のすぐ後ろに続けて書く（2026-12-02 作者指定。右寄せで値だけ固めると、どれがどの値か追いにくい） */
+  const kv=(k,v)=>`<span style="white-space:nowrap"><span class="k">${k}:</span> ${v}</span>`;
   el('ae-stats').innerHTML =
-    `<div class="row"><span class="k">HP / 攻撃 / 防御</span><span>${st.maxHp} / ${Math.round(st.atk)} / ${Math.round(st.def)}</span></div>`
-   +`<div class="row"><span class="k">攻速 / 範囲 / 会心</span><span>${st.aspd.toFixed(2)} / ${st.range.toFixed(2)} / ${Math.round(st.crit)}%</span></div>`
-   +(st.allyDR?`<div class="row"><span class="k">被ダメージ軽減</span><span style="color:#7fe0c0">-${st.allyDR}%</span></div>`:'')
+    `<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('HP',st.maxHp)}${kv('攻撃',Math.round(st.atk))}${kv('防御',Math.round(st.def))}</div>`
+   +`<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('攻速',st.aspd.toFixed(2))}${kv('範囲',st.range.toFixed(2))}${kv('会心',Math.round(st.crit)+'%')}</div>`
+   +(st.allyDR?`<div class="row" style="justify-content:flex-start">${kv('被ダメージ軽減','<span style="color:#7fe0c0">-'+st.allyDR+'%</span>')}</div>`:'')
    +`<div class="row"><span class="k">固有スキル</span><span><b style="color:${j.col}">${j.sk.nm}</b><br>
        <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>`
    +`<div class="row"><span class="k">武器種</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
        <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
 
   const learned=allySkills(a);
+  /* 覚えた技は中身まで。まだの技は**次に覚える1つだけ**を、習得Lvと「未習得」だけで出す
+     （2026-12-02 作者指定。先の技の中身まで並べると、読む量が多い） */
   el('ae-skills').innerHTML = (JOB_SKILLS[a.job]||[]).map(sk=>{
     const got=a.lv>=sk.lv;
-    return `<div class="item" style="border-left-color:${got?j.col:'#2a3040'};${got?'':'opacity:.5'}">
-      <div class="nm" style="color:${got?j.col:'var(--dim)'}">${sk.nm}
-        <span style="font-size:12px;color:var(--dim)">Lv.${sk.lv}</span>
-        ${got?'':'<span style="font-size:12px;color:var(--dim)">　未習得</span>'}</div>
+    if(!got){
+      if(!nx || sk!==nx) return '';
+      return `<div class="item" style="border-left-color:#2a3040;opacity:.5">
+        <div class="nm" style="color:var(--dim)"><span style="font-size:12px">Lv.${sk.lv}</span>
+          <span style="font-size:12px">　未習得</span></div></div>`;
+    }
+    return `<div class="item" style="border-left-color:${j.col}">
+      <div class="nm" style="color:${j.col}">${sk.nm}
+        <span style="font-size:12px;color:var(--dim)">Lv.${sk.lv}</span></div>
       <div class="af">${sk.desc}</div></div>`;
   }).join('') || '<div class="empty">なし</div>';
   if(artGrowthOpen()){

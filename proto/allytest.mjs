@@ -161,9 +161,13 @@ R.skillPanel = await pg.evaluate(()=>{
   const sub=document.getElementById('ae-sub').textContent;
   closeAllyEquip();
   return {text:t.replace(/\s+/g,' ').slice(0,120), sub:sub.replace(/\s+/g,' '),
-          showsAll3: JOB_SKILLS.paladin.every(s=>t.includes(s.nm)),
+          /* 2026-12-02 作者指定：覚えた技は名前と中身、まだの技は次の1つだけを「Lv.30 未習得」で。
+             名前の下（ae-sub）には次の技を書かない */
+          showsLearned: JOB_SKILLS.paladin.filter(s=>s.lv<=20).every(s=>t.includes(s.nm)),
+          hidesUnlearnedNames: JOB_SKILLS.paladin.filter(s=>s.lv>20).every(s=>!t.includes(s.nm)),
           marksUnlearned: t.includes('未習得'),
-          showsNext: sub.includes('Lv.30')};
+          showsNext: t.includes('Lv.30') && !t.includes('Lv.40'),
+          subHasNoNext: !sub.includes('次の技')};
 });
 
 await b.close();
