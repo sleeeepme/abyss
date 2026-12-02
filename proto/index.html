@@ -26085,17 +26085,13 @@ function openAllyInspect(){
      <div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
       <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
   // 「あなた比」は出さない（2026-12-02 作者指定）
+  /* 仲間の画面（renderAllyEquip）と同じ並べ方：「項目: 値」を1行に3つまで続けて書く（2026-12-02 作者指定） */
+  const dt=(DTYPE[st.dmgType]||DTYPE.blunt);
   el('ally-stats').innerHTML =
-    `<div class="row kvrow" style="gap:6px"><span class="k">HP:</span><span>${st.maxHp}</span></div>
-     <div class="row kvrow" style="gap:6px"><span class="k">攻撃:</span><span>${Math.round(st.atk)}</span></div>
-     <div class="row kvrow" style="gap:6px"><span class="k">防御:</span><span>${Math.round(st.def)}</span></div>
-     <div class="row kvrow" style="gap:6px"><span class="k">攻撃属性:</span><span style="color:${(DTYPE[st.dmgType]||DTYPE.blunt).col}">${(DTYPE[st.dmgType]||DTYPE.blunt).nm}</span></div>
-     <div class="row kvrow">${kvSpan('攻速',st.aspd.toFixed(2))}${kvSpan('範囲',st.range.toFixed(2))}</div>
-     <div class="row kvrow" style="gap:6px"><span class="k">移動速度:</span><span>${st.ms.toFixed(2)}</span></div>
-     <div class="row kvrow" style="gap:6px"><span class="k">回避:</span><span style="color:${j.evade>=20?'#7fe0c0':j.evade>=10?'#d6b34a':'var(--dim)'}">
-       <b>${j.evade}%</b> <span style="color:var(--dim);font-size:12px">（避けると0ダメージ）</span></span></div>
-     <div class="row kvrow" style="gap:6px"><span class="k">引き際:</span><span>HP ${Math.round(j.bail*100)}% で退く
-       <span style="color:var(--dim);font-size:12px">（前に出続けない）</span></span></div>`;
+    `<div class="row kvrow">${kvSpan('HP',st.maxHp)}${kvSpan('攻撃',Math.round(st.atk))}${kvSpan('防御',Math.round(st.def))}</div>`
+   +`<div class="row kvrow">${kvSpan('攻速',st.aspd.toFixed(2))}${kvSpan('範囲',st.range.toFixed(2))}${kvSpan('会心',Math.round(st.crit)+'%')}</div>`
+   +`<div class="row kvrow">${kvSpan('属性','<span style="color:'+dt.col+'">'+dt.nm+'</span>')}${kvSpan('移動速度',st.ms.toFixed(2))}</div>`
+   +`<div class="row kvrow">${kvSpan('回避',j.evade+'%')}${kvSpan('引き際','HP '+Math.round(j.bail*100)+'%')}</div>`;
   el('ally-gear').innerHTML = allyGearHTML(a);
   const full = livingParty().length >= partyMax();
   const btn = el('ally-join');
