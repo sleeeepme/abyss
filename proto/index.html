@@ -695,8 +695,7 @@
   #m-tut[data-target] .tut-tail{top:var(--tut-tail);left:100%;width:8px;height:16px;
     clip-path:polygon(0 0,25% 0,25% 25%,50% 25%,50% 37.5%,100% 37.5%,100% 62.5%,50% 62.5%,50% 75%,25% 75%,25% 100%,0 100%)}
   #tut-title{margin:0;font-size:16px}
-  #tut-body{margin:6px 0 8px;font-size:12px;line-height:1.65}
-  #tut-ok{display:block;width:auto;min-height:44px;margin:0 0 0 auto;padding:8px 14px}
+  #tut-body{margin:6px 0 0;font-size:12px;line-height:1.65}
   /* ---------- 街での短い知らせ ----------
      showBanner はキャンバスに描く物なので、**街の画面では一切見えない**
      （.screen が不透明にキャンバスを覆っている）。
@@ -1491,7 +1490,6 @@
 <div class="modal" id="m-tut"><div class="tut-bubble" role="dialog" aria-modal="true" aria-labelledby="tut-title" aria-describedby="tut-body">
   <h1 id="tut-title"></h1>
   <p id="tut-body"></p>
-  <button class="primary" id="tut-ok">わかった</button>
   <span class="tut-tail" aria-hidden="true"></span>
 </div></div>
 
@@ -17622,7 +17620,7 @@ function touchStart(ev){
   for(const t of ev.changedTouches){
     // HUD のボタン上から始まった指はスティックにもガードにもしない
     // 🐞（#dbgbtn）が抜けていた。押した指がスティックとして握られたまま残る
-    if(t.target && t.target.closest && t.target.closest('button,#prompt,#bagbtn,#statbtn,#mapbtn,#ultbtn,#wavebtn,#artbtn,#linkbtn,#guardbtn,#dbgbtn,#partybar')) continue;
+    if(t.target && t.target.closest && t.target.closest('button,#m-tut,#prompt,#bagbtn,#statbtn,#mapbtn,#ultbtn,#wavebtn,#artbtn,#linkbtn,#guardbtn,#dbgbtn,#partybar')) continue;
     if(tapHitsNpc(t.clientX, t.clientY)){ openAllyInspect(); continue; }
     { const hitAlly=tapHitsAlly(t.clientX, t.clientY);
       if(hitAlly){ openAllyEquip(hitAlly, 'game'); continue; } }
@@ -17664,7 +17662,7 @@ function touchEnd(ev){
      残さないと「触れているのに動けない」になる。 */
   if(stickId===null){
     const t=[...(ev.touches||[])].find(x=>
-      !(x.target && x.target.closest && x.target.closest('button,#prompt,#bagbtn,#statbtn,#mapbtn,#ultbtn,#wavebtn,#artbtn,#linkbtn,#guardbtn,#dbgbtn,#partybar')));
+      !(x.target && x.target.closest && x.target.closest('button,#m-tut,#prompt,#bagbtn,#statbtn,#mapbtn,#ultbtn,#wavebtn,#artbtn,#linkbtn,#guardbtn,#dbgbtn,#partybar')));
     if(t){
       stickId=t.identifier; stickOx=t.clientX; stickOy=t.clientY;
       stickEl.style.display='block';
@@ -22299,6 +22297,7 @@ function syncAdBar(){
 }
 function setScreen(s){
   if(_adSession) closeAd(false);
+  if(_tutOpen) closeTut(false);
   if(typeof syncDebugBtn==='function') syncDebugBtn();   // 全消去のあと 🐞 を畳む
   if(isMenu(S.screen) && S.screen!==s) S.prevScreen=S.screen;
   S.screen=s;
@@ -24796,6 +24795,8 @@ addEventListener('resize',()=>{
   if(rect) positionTut(rect);
 });
 let _tutPend=null, _tutWait=0, _tutOpen=null;
+const TUT_DISMISS_MS=4000;
+let _tutDismissTimer=null;
 const _tutQueue=[];
 function queueTut(id){
   const t=TUTS[id];
@@ -24827,18 +24828,29 @@ function openTut(id){
   modal.toggleAttribute('data-target',!!rect);
   modal.classList.add('on');
   if(rect) positionTut(rect);
+  releaseHeld();
   pauseGame(true);
+  // 一時停止中も実時間で案内を閉じる。
+  _tutDismissTimer=setTimeout(closeTut,TUT_DISMISS_MS);
   return true;
 }
-function closeTut(){
+function closeTut(continueToName=true){
   if(!_tutOpen) return;
+  clearTimeout(_tutDismissTimer);
+  _tutDismissTimer=null;
   const was=_tutOpen; _tutOpen=null;
   el('m-tut').classList.remove('on');
   pauseGame(false);
   last=performance.now();
-  if(was==='art') tickArtRename(0);
+  if(was==='art' && continueToName) tickArtRename(0);
 }
-bindTap(el('tut-ok'), closeTut);
+bindTap(el('m-tut'), ()=>closeTut());
+addEventListener('keydown',e=>{
+  if(!_tutOpen || !el('m-tut').classList.contains('on')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if(!e.repeat && ['Escape','Enter',' '].includes(e.key)) closeTut();
+},{capture:true});
 bindTap(el('an-ok'),    ()=>commitArtRename(false));
 bindTap(el('an-reset'), ()=>commitArtRename(true));
 bindTap(el('an-close'), closeArtRename);

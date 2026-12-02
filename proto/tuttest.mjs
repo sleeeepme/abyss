@@ -86,13 +86,15 @@ R.artTut = await pg.evaluate(async ()=>{
   return o;
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-art.png'}); }
+const bagButton=await pg.locator('#bagbtn').boundingBox();
+await pg.touchscreen.tap(bagButton.x+bagButton.width/2,bagButton.y+bagButton.height/2);
 R.artTutClose = await pg.evaluate(()=>{
-  closeTut();
   const nameAfter=el('m-artname').classList.contains('on');
+  const tapDidNotOpenBag=S.screen==='game' && !el('m-bag').classList.contains('on');
   closeArtRename(); updateHUD();
   const guide=el('statbtn').classList.contains('art-guide');
   openStat(); const guideDismissed=!S.tutArtEquipPending && S.tutArtEquipSeen; closeStat();
-  return {nameAfter,guide,guideDismissed,closed:!document.getElementById('m-tut').classList.contains('on'), resumed:gamePaused()===false};
+  return {nameAfter,tapDidNotOpenBag,guide,guideDismissed,closed:!document.getElementById('m-tut').classList.contains('on'), resumed:gamePaused()===false};
 });
 R.artTutOnce = await pg.evaluate(()=>{
   S.arts={}; const RNG0=RNG; RNG=()=>0; tryFlashArt('sword'); RNG=RNG0;
@@ -115,8 +117,11 @@ R.ultTut = await pg.evaluate(()=>{
   return o;
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-ult.png'}); }
+const noButton=await pg.locator('#m-tut button').count()===0;
+await pg.locator('#m-tut').waitFor({state:'hidden',timeout:6000});
+R.ultTutAutoClose={noButton,resumed:await pg.evaluate(()=>!gamePaused())};
 R.ultTutOnce = await pg.evaluate(()=>{
-  closeTut(); onGreatBossDown({tier:'great'}); stepSim(10,{draw:true});
+  onGreatBossDown({tier:'great'}); stepSim(10,{draw:true});
   return {notAgain:!document.getElementById('m-tut').classList.contains('on')};
 });
 await done(b,errs,R);
