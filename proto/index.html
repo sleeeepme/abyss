@@ -661,8 +661,12 @@
   #mapbtn:active{--pf:#2e3648}
   #statbtn:active{--pf:#2e3648}
   #statbtn .art-guide-note{display:none}
-  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;background:#202735;border:2px solid #ffd06a;color:#fff3c0;font-size:12px;line-height:1.6;pointer-events:none;text-align:left}
-  #statbtn .art-guide-note::after{content:'';position:absolute;left:100%;top:calc(50% - 8px);border:8px solid transparent;border-left-color:#ffd06a}
+  /* 案内の吹き出しは初回案内（#m-tut）と同じドットの枠・階段の尻尾（2026-12-02 作者指定：全部ドットで） */
+  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;color:#fff3c0;font-size:12px;line-height:1.6;pointer-events:none;text-align:left;isolation:isolate;filter:drop-shadow(0 4px 0 #0008)}
+  #statbtn .art-guide-note::before{content:'';position:absolute;inset:0;z-index:-1;clip-path:var(--pxr3);
+    background:linear-gradient(#202735,#202735) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat,#ffd06a}
+  #statbtn .art-guide-note::after{content:'';position:absolute;left:100%;top:calc(50% - 8px);width:8px;height:16px;background:#ffd06a;
+    clip-path:polygon(0 0,25% 0,25% 12.5%,50% 12.5%,50% 25%,75% 25%,75% 37.5%,100% 37.5%,100% 62.5%,75% 62.5%,75% 75%,50% 75%,50% 87.5%,25% 87.5%,25% 100%,0 100%)}
   #bagbtn:active{--pf:#2e3648}
   #bagcount{position:absolute;right:-3px;top:-3px;min-width:18px;height:18px;
     background:#4a9d6e;color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center;padding:0 4px}
@@ -22014,7 +22018,9 @@ function updateHpGhost(curPct){
 
 /* ---------- HUD ---------- */
 function updateHUD(){
-  el('statbtn').classList.toggle('art-guide',!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on'));
+  /* 「技を閃いた」の吹き出しが出ている／出る前は出さない。順番に出す（2026-12-02 作者指定） */
+  el('statbtn').classList.toggle('art-guide',!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on')
+    && _tutOpen!=='art' && _tutPend!=='art' && !_tutQueue.includes('art'));
   const st=stats(S.hero);
 
   // 主人公の状態異常

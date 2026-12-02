@@ -91,6 +91,9 @@ R.artTut = await pg.evaluate(async ()=>{
   o.text=el('tut-body').textContent==='このボタンで武器技を使う。';
   o.title=el('tut-title').textContent==='技を閃いた';
   o.dismissMs=TUT_DISMISS_MS===10000;
+  // 「ステータスで技を付け替えられる」の案内は、閃きの吹き出しが消えてから順番に出す
+  updateHUD(); o.guideWaits=!el('statbtn').classList.contains('art-guide');
+  closeTut(); updateHUD(); o.guideAfter=el('statbtn').classList.contains('art-guide');
   return o;
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-art.png'}); }
