@@ -4423,7 +4423,8 @@ function renderFoe(e,noFlash){
   const sp=Math.hypot(e.vx||0,e.vy||0);
   e._cg=(e._cg||Math.random()*6)+(sp>.05?Math.min(1,sp)*.28:.02);
   if(Math.abs(e.vx||0)>.05) e._cf=e.vx>0?1:-1; else if(e._cf==null) e._cf=(P.x>=e.x)?1:-1;
-  if(e.tele>0) e._cf=(P.x>=e.x)?1:-1;
+  if(e.stoneCast || e.stoneRun) e._cf=e.fx>=0?1:-1;
+  else if(e.tele>0) e._cf=(P.x>=e.x)?1:-1;
   const face=e._cf;
   let k = mid ? Math.max(2.2, e.r/0.34*.85) : e.boss ? Math.max(2, e.r/0.34*.8) : e.intruder?1.35 : e.uniq?1.25 : e.elite?1.12 : 1;
   /* 見た目だけの大きさ補正。当たり判定（e.r）は触らない——ここを変えると

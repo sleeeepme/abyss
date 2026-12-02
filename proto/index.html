@@ -13024,7 +13024,7 @@ function heroGap(e){
 /* 押される側か。飛びかかり・跳ねの最中は触らない——
    軌道の途中で横へずらすと、狙った所に着地しない。 */
 function sepMovable(e){
-  return e && !e.dead && !e.boss && !e.pinned && !e.lunge && !e.hop && !e.fallAnim;
+  return e && !e.dead && !e.boss && !e.pinned && !e.lunge && !e.hop && !e.fallAnim && !e.stoneCast && !e.stoneRun;
 }
 function resolveEnemyOverlap(){
   if(!W.enemies || !W.enemies.length) return;
@@ -14331,6 +14331,123 @@ function rollNewLegend(){
   return id;
 }
 
+/* 石の層の通常敵。通常攻撃2回分の周期で、間合いに入ると固有技を優先する。
+   reach は構え始める距離、radius/inner/arc は実際に当たる範囲（マス／ラジアン）。 */
+const STONE_MOVES = {
+  beast:{
+    rush:  {kind:'sweep', reach:1.4, wind:.38, radius:1.65, arc:.65, retreat:.55},
+    range: {kind:'shots', reach:6.5, wind:.65, angles:[-.30,.30], speed:6.8, power:.65},
+    turret:{kind:'mark', reach:5, wind:.88, radius:.95},
+    swarm: {kind:'charge', reach:3.7, wind:.72, length:3.9, width:.48, speed:7.5, rest:.60}
+  },
+  undead:{
+    rush:  {kind:'sweep', reach:1.5, wind:.76, radius:1.85, arc:1.65},
+    range: {kind:'shots', reach:6.5, wind:.82, angles:[-.22,0,.22], speed:5.3, power:.45},
+    turret:{kind:'ring', reach:4.9, wind:.94, inner:1.75, radius:5},
+    swarm: {kind:'charge', reach:4.4, wind:.48, length:4.5, width:.36, speed:9, stopOnHit:true, rest:.42}
+  },
+  slime:{
+    rush:  {kind:'sweep', reach:2.1, wind:.63, radius:2.45, arc:.32},
+    range: {kind:'shots', reach:6.5, wind:.52, angles:[0], speed:9.3, power:1, orbit:true},
+    turret:{kind:'mark', reach:5, wind:.85, radius:1.05, linger:1.35},
+    swarm: {kind:'ring', reach:1.45, wind:.88, radius:1.85}
+  },
+  moss:{rush:{kind:'sweep', reach:1, wind:.55, radius:1.25, arc:1.1, retreat:1.15}}
+};
+function stoneMoveFor(e){
+  if(!S.run || S.run.depth>10 || e.boss || e.elite || e.uniq || e.intruder ||
+     e.revenant || e.summoned || e.mirror || e.pinned) return null;
+  return STONE_MOVES[e.fam?.id]?.[e.arch.id];
+}
+function stoneTargets(){
+  const targets=aoeTargets();
+  if(npcAwake()) targets.push({ent:W.npc,x:W.npc.x,y:W.npc.y});
+  return targets;
+}
+// 予告時と実走時に同じ体幅で測り、片軸でも壁に掛かったら直線上で止める。
+function stoneChargeStep(body, angle, dist){
+  const x=body.x, y=body.y, dx=Math.cos(angle)*dist, dy=Math.sin(angle)*dist;
+  moveEnt(body,dx,dy);
+  if(Math.abs(body.x-x-dx)+Math.abs(body.y-y-dy)<1e-6) return true;
+  body.x=x; body.y=y;
+  return false;
+}
+function beginStoneMove(e,m,tg){
+  const angle=Math.atan2(tg.y-e.y,tg.x-e.x);
+  const mark=m.kind==='mark';
+  const c={angle,x:mark?tg.x:e.x,y:mark?tg.y:e.y};
+  if(m.kind==='charge'){
+    const probe={x:e.x,y:e.y,r:e.r,cr:e.cr,canFall:e.canFall};
+    c.length=0;
+    while(c.length+.1<=m.length+1e-6 && stoneChargeStep(probe,angle,.1)) c.length+=.1;
+    if(c.length<.4) return false;
+  }
+  e.stoneCast=c;
+  e.tele=m.wind;
+  e.cd=(e.arch.range>3?2.2:1.5);
+  e.stoneCd=e.cd*2;
+  e.fx=Math.cos(angle); e.fy=Math.sin(angle);
+  return true;
+}
+function stoneAreaHits(e,m,c,already){
+  for(const t of stoneTargets()){
+    const key=t.ent||'hero';
+    if(already?.includes(key)) continue;
+    const dx=t.x-c.x, dy=t.y-c.y, d=Math.hypot(dx,dy);
+    if(d>m.radius || d<(m.inner||0) || !losClear(c.x,c.y,t.x,t.y)) continue;
+    if(m.kind==='sweep' && dx*Math.cos(c.angle)+dy*Math.sin(c.angle)<d*Math.cos(m.arc)) continue;
+    if(already) already.push(key);
+    if(m.kind==='mark' || m.inner){
+      if(t.ent) hitAlly(t.ent,null,e.atkV,e.dt,e.lv,e); else hitPlayer(null,e.atkV,e.dt,e.lv);
+    }else if(t.ent) hitAlly(t.ent,e); else hitPlayer(e);
+  }
+}
+function releaseStoneMove(e,m){
+  const c=e.stoneCast;
+  e.stoneCast=null;
+  const kind=m.kind;
+  feelFoeAttack(e,kind==='charge'?'lunge':(kind==='shots'||kind==='mark'?'shot':'swing'));
+  if(kind==='charge'){
+    e.stoneRun={angle:c.angle,left:c.length,hit:[]};
+    return;
+  }
+  if(kind==='shots'){
+    for(const offset of m.angles){
+      const angle=c.angle+offset;
+      W.fx.push({t:'bolt',x:c.x,y:c.y,vx:Math.cos(angle)*m.speed,vy:Math.sin(angle)*m.speed,
+        life:1.6,dmg:e.atkV*m.power,dt:e.dt,lv:e.lv,from:e});
+    }
+  }else{
+    const life=m.linger||.22, hit=[];
+    W.fx.push({t:'stoneImpact',x:c.x,y:c.y,angle:c.angle,life,max:life,move:m,src:e,hit});
+    stoneAreaHits(e,m,c,hit);
+  }
+  if(m.retreat || e.trait==='recoil') e.recoil=m.retreat||zakoTraitDef('recoil').hold;
+  if(m.orbit) e.orbitSide=-(e.orbitSide||1);
+}
+function tickStoneRun(e,m,dt){
+  const run=e.stoneRun;
+  const targets=stoneTargets();
+  const decoy=skDecoyFor(e);
+  if(decoy) targets.unshift(decoy);
+  let travel=Math.min(run.left,m.speed*dt);
+  while(travel>1e-6){
+    const dist=Math.min(.15,travel);
+    if(!stoneChargeStep(e,run.angle,dist)){ run.left=0; break; }
+    travel-=dist; run.left-=dist;
+    for(const t of targets){
+      const key=t.ent||'hero';
+      if(run.hit.includes(key) || Math.hypot(t.x-e.x,t.y-e.y)>m.width || !losClear(e.x,e.y,t.x,t.y)) continue;
+      run.hit.push(key);
+      if(!t.ent) hitPlayer(e);
+      else if(!t.ent.decoy) hitAlly(t.ent,e);
+      if(m.stopOnHit || hasStatus(e,'stagger')){ run.left=0; break; }
+    }
+    if(run.left<=1e-6) break;
+  }
+  if(run.left<=1e-6){ e.stoneRun=null; e.stoneRest=m.rest; }
+}
+
 function enemyUpdate(e,dt){
   if(e.dead) return;
   veraKeepClear(e);   // ヴェラ第二形態：何かに押されて体が柱や壁に掛かっていたら戻す（moveEnt を通らない動きの保険）
@@ -14378,6 +14495,22 @@ function enemyUpdate(e,dt){
   if(vis) e.state='chase';
   e.cd-=dt*slow;
 
+  const stone=stoneMoveFor(e);
+  if(stone){
+    if(e.stoneCd>0) e.stoneCd-=dt*slow;
+    if(e.stoneRest>0){ e.stoneRest-=dt*slow; return; }
+    if(e.stoneRun){ e.artDx=e.fx; e.artDy=e.fy; tickStoneRun(e,stone,dt*slow); return; }
+    if(e.stoneCast && e.tele>0){
+      e.artDx=e.fx; e.artDy=e.fy;
+      e.tele-=dt*slow;
+      if(e.tele<=0) releaseStoneMove(e,stone);
+      return;
+    }
+    if(e.stoneCast) e.stoneCast=null;
+    if(!(e.stoneCd>1e-6) && e.cd<=0 && e.tele<=0 && !e.lunge && !(e.recoil>0) &&
+       d<=stone.reach && losClear(e.x,e.y,tg.x,tg.y) && beginStoneMove(e,stone,tg)) return;
+  }
+
   // ボスの範囲攻撃。溜め中は移動も通常攻撃も止まるので、避ける時間が必ずある。
   if(e.boss){
     bossRage(e); duelPhase(e); finalBossTick(e, dt);
@@ -14399,7 +14532,7 @@ function enemyUpdate(e,dt){
   if(!e.boss && !e.pinned){
     if(lungeTick(e, dt, slow)) return;
     if(hopTick(e, dt, slow)) return;
-    if(a.id==='rush' && vis && e.tele<=0 && !e.fleeing && !e.recoil){
+    if(a.id==='rush' && (!stone || e.fam.id==='beast') && vis && e.tele<=0 && !e.fleeing && !e.recoil){
       if(e.lungeCd===undefined) e.lungeCd = rf(0.4, LUNGE_CD[1]);
       e.lungeCd -= dt;
       if(e.lungeCd<=0 && d>LUNGE_MIN && d<LUNGE_MAX){ lungeStart(e, dx, dy, d); return; }
@@ -14449,10 +14582,11 @@ function enemyUpdate(e,dt){
      「逃げながら遠距離が本命」を、系統ごとの間合い設定より優先する。 */
   if(e.fleeing){ mvx=-dx/d; mvy=-dy/d; }
   // 癖「退く」のあいだは、間合いの理屈より離れることを優先する
-  else if(e.recoil>0 && a.ms>0){ e.recoil-=dt; mvx=-dx/d; mvy=-dy/d; }
+  else if(e.recoil>0 && a.ms>0){ e.recoil=stone?Math.max(0,e.recoil-dt):e.recoil-dt; mvx=-dx/d; mvy=-dy/d; }
   else if(a.ms>0){
     if(a.keep && d < a.keep-0.8){ mvx=-dx/d; mvy=-dy/d; }
     else if(d > (a.range*0.85)){ mvx=dx/d; mvy=dy/d; }
+    else if(stone?.orbit){ const side=e.orbitSide||1; mvx=-dy/d*side; mvy=dx/d*side; }
   }
   /* 侵入者は壁があれば回り込む。見えているあいだは直線のままでいい……
      ではなかった。losClear は線分を**点**で見るだけなので、体の幅を数えていない。
@@ -14548,6 +14682,7 @@ function tickRisen(dt){
     e.dead=false; e.fade=undefined;
     e.hp=e.maxHp; e.st={}; e.bu={};
     e.state='chase'; e.cd=rf(0.4,1.0); e.tele=0; e.hit=0;
+    e.stoneCast=null; e.stoneRun=null; e.stoneRest=0; e.stoneCd=0;
     e.noXp=false; e.noDrop=true; e.pixelBurst=false; // 復活後も経験値のみ1/3
     if(!/^甦/.test(e.name)) e.name='甦った'+e.name;
     if(!W.enemies.includes(e)) W.enemies.push(e);
@@ -18543,6 +18678,8 @@ function update(dt){
   // 弾（敵の弾と主人公の飛び道具）
   W.fx=W.fx.filter(f=>{
     f.life-=dt;
+    if(f.t==='stoneImpact' && f.move.linger && f.life>0 && S.run)
+      stoneAreaHits(f.src,f.move,f,f.hit);
     if(f.t==='bolt'){
       f.x+=f.vx*dt; f.y+=f.vy*dt;
       if(solid(f.x,f.y)) return false;
@@ -19480,7 +19617,8 @@ function draw(){
     const motion=finiteXY(feelEntityOffset(e));
     const sx=e.x*TS-camX+motion.x, sy=e.y*TS-camY-hopLift(e)-(e.flyZ||0)*TS*1.4+motion.y;   // flyZ：ブレヒトの「投げる」「分かれ打ち」で浮く高さ
     // ボスは大きく、予兆の図形はさらに大きいので、切り捨てる余白を広く取る
-    const cull = e.boss ? 340 : 60;
+    const stoneTell=!e.dead && e.tele>0 && e.stoneCast;
+    const cull = stoneTell ? TS*8 : e.boss ? 340 : 60;
     if(sx<-cull||sy<-cull||sx>innerWidth+cull||sy>innerHeight+cull) return;
     /* 一斉攻撃の土煙に呑まれている相手は描かない。雲の上に名前・HP帯・予兆の輪が
        浮くと、「中でボコボコにされている」が読めなくなる。 */
@@ -19488,6 +19626,10 @@ function draw(){
        名前・HP帯・予兆の輪だけを伏せる。小刻みに揺らして殴られている感じを出す。 */
     const engulfed = !!(_linkNow && _linkNow.t>=LINK.cloudIn[0]+0.08 && _linkNow.t<LINK.burst[1] && _linkNow.tg.includes(e));
     // まだ開いていないタイルの上にいる相手は描かない（床と足並みを揃える）
+    if(stoneTell && !engulfed && (tileSeen(e.x,e.y) || tileSeen(stoneTell.x,stoneTell.y))){
+      const m=stoneMoveFor(e);
+      if(m) uiLater(()=>drawFeelStoneMove(m,stoneTell,camX,camY,1-e.tele/m.wind,false));
+    }
     if(!tileSeen(e.x, e.y)) return;
     /* 暗幕のあいだは、明かりの外にいる相手も見えない。
        床だけ暗くして敵が暗闇に浮いたままだと、狭まったことが嘘に見えるし、
@@ -19497,7 +19639,7 @@ function draw(){
        予兆リングは lurk と同じ扱いで、見えない相手のぶんも出す
        （避けようのない攻撃にはしない）。 */
     if(blinded && !e.boss && !e.dead && Math.hypot(e.x-P.x, e.y-P.y) >= BLIND_DARK){
-      if(e.tele>0){
+      if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
         ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
@@ -19510,7 +19652,7 @@ function draw(){
        攻撃の予兆リングは見えない相手にも出す——避けようがない攻撃にはしない。 */
     if(e.lurk && !e.spotted && !e.dead){
       if(Math.hypot(e.x-P.x, e.y-P.y) > e.lurk){
-        if(e.tele>0){
+        if(e.tele>0 && !stoneTell){
           const p=1-e.tele/e.arch.tele;
           ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
           ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
@@ -19523,7 +19665,7 @@ function draw(){
        予兆リングは暗幕と同じく見えない相手のぶんも出す（避けようのない攻撃にはしない）。 */
     const litSt = enemyLit(e);
     if(litSt==='hidden'){
-      if(e.tele>0){
+      if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
         ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
@@ -19551,7 +19693,7 @@ function draw(){
     if(e.boss && e.cast && !engulfed) uiLater(()=>drawBossCast(e, sx, sy, R));
     // 予兆リング（攻撃が来る合図）。ボスは出さない——大きい体の中に小さな赤い輪が出るだけで
     // 読めず、「ボスの周りの円」として邪魔になっていた（報告）。ボスの技は drawBossCast が形で予告する。
-    if(e.tele>0 && !e.boss && !engulfed){
+    if(e.tele>0 && !e.boss && !engulfed && !stoneTell){
       const p=1-e.tele/e.arch.tele;
       uiLater(()=>{
         ctx.strokeStyle='rgba(255,110,80,'+(0.4+p*0.55)+')'; ctx.lineWidth=2+p*3;
@@ -20303,6 +20445,7 @@ function draw(){
       ctx.strokeStyle='rgba(127,224,192,'+(1-p)+')'; ctx.lineWidth=3;
       ctx.beginPath(); ctx.arc(f.x*TS-camX,f.y*TS-camY,TS*(0.4+p*2.2),0,7); ctx.stroke();
     }
+    if(f.t==='stoneImpact') drawFeelStoneMove(f.move,f,camX,camY,f.life/f.max,true);
     if(f.t==='shock'){          // ボスの叩きつけ（着弾）・咆哮・変身・部位破壊の輪
       /* 2026-11-05 ユーザー指定「発生する円形の衝撃波は消えるまでの尺はそのままで拡がりながら消えていくようにして」：
          前は出た瞬間から半径 r いっぱいの円で、その場で薄れて消えていた。
@@ -27052,10 +27195,10 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261202-corpses"></script>
+<script src="game-feel.js?v=20261202-stone-moves"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
-<script src="cave-look.js?v=20261126-weakflash"></script>
+<script src="cave-look.js?v=20261202-stone-moves"></script>
 <script>
 /* ---------- ダッシュの解禁 ----------
    ダッシュ（と、その出際のジャスト回避）そのものは演出側 `game-feel.js` にある。

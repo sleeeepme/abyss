@@ -36,6 +36,45 @@ function feelEntityOffset(e){
   // 被弾時の反動は移動アニメーションではないので残す。
   return {x:m.recoilX*recoil,y:m.recoilY*recoil};
 }
+// 危険な床だけ薄く塗る。円環の中心と二叉射撃の中央は空けておく。
+function drawFeelStoneMove(m,c,camX,camY,progress,impact){
+  const p=clamp(progress,0,1);
+  const color=impact ? (m.linger?'#a6c975':'#ffce91') : '#ff986e';
+  ctx.save();
+  ctx.translate(c.x*TS-camX,c.y*TS-camY);
+  ctx.rotate(c.angle);
+  ctx.scale(TS,TS);
+  ctx.strokeStyle=rgba(color,impact ? .36+.55*p : .55+.40*p);
+  ctx.fillStyle=rgba(color,impact ? .12+.22*p : .065+.10*p);
+  ctx.lineWidth=.055;
+  ctx.beginPath();
+  if(m.kind==='shots'){
+    ctx.setLineDash([.23,.17]);
+    for(const offset of m.angles){
+      const dx=Math.cos(offset), dy=Math.sin(offset);
+      ctx.moveTo(dx*.38,dy*.38); ctx.lineTo(dx*m.reach,dy*m.reach);
+    }
+    ctx.stroke();
+  }else{
+    if(m.kind==='charge'){
+      ctx.roundRect(-m.width,-m.width,c.length+2*m.width,2*m.width,m.width);
+    }else if(m.kind==='sweep'){
+      ctx.moveTo(0,0); ctx.arc(0,0,m.radius,-m.arc,m.arc); ctx.closePath();
+    }else{
+      ctx.arc(0,0,m.radius,0,Math.PI*2); ctx.closePath();
+      if(m.inner){ ctx.moveTo(m.inner,0); ctx.arc(0,0,m.inner,0,Math.PI*2,true); ctx.closePath(); }
+    }
+    ctx.fill('evenodd'); ctx.stroke();
+    if(m.kind==='mark' && !impact){
+      const r=.10+.42*(1-p);
+      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+    }else if(m.kind==='charge'){
+      const tip=Math.max(.28,c.length-.15);
+      ctx.beginPath(); ctx.moveTo(tip-.26,-.18); ctx.lineTo(tip,0); ctx.lineTo(tip-.26,.18); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 /* 眷属は主人公の後、照明の前に描く。攻撃・追従の座標は本編のまま。 */
 /* 復活待ちの亡者。床に横たわる骨と衣を残し、目の灯りで再生中と伝える。 */
 function drawFeelUndeadCorpses(camX,camY){
