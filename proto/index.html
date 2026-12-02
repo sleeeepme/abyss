@@ -3328,8 +3328,7 @@ function affLines(it){
   if(it.durMax) L.push(`<span class="durl">${durIcon(it)}</span>`);
   if(it.atk){
     L.push(`<span class="stl"><span>攻撃 ${V(it.atk)}</span><span>速度 ${V(it.spd.toFixed(2))}</span>`
-      +`<span>射程 ${V((b.reach||1.45).toFixed(2))}</span>`
-      +(b.hands===2?'<span>両手</span>':'')+'</span>');
+      +`<span>射程 ${V((b.reach||1.45).toFixed(2))}</span>`+'</span>');   // 両手は種別の後ろ（itemSubLine）
   }
   /* 盾は 防御・耐久 を ガード軽減 より上に（2026-12-02 作者指定） */
   const shieldTop = it.slot==='shield' && it.block;
@@ -3365,7 +3364,8 @@ function itemSubLine(it){
      プレイヤーから見れば「その装備のレベル」でしかなく、略語を1つ覚えさせる意味がない。 */
   /* レア度の文字は出さない（札の色で分かる。2026-10-12 ユーザー要望）。空いた所に攻撃属性と状態異常のアイコン */
   /* 種別は武器と同じく、防具・盾・装飾品も元の形の名前（革鎧・大盾・指輪…）を出す。Lv の値は白（2026-12-02 作者指定） */
-  const typeNm = it.slot==='weapon' ? itemTypeName(it) : (baseOf(it).nm || '');
+  /* 両手武器は「弓(両手)」のように種別の後ろに書く（2026-12-02 作者指定） */
+  const typeNm = it.slot==='weapon' ? itemTypeName(it)+(weaponShape(it).hands===2?'(両手)':'') : (baseOf(it).nm || '');
   return it.ident ? ((typeNm?typeNm+' / ':'')+'Lv.<span class="cv">'+it.ilvl+'</span>'+itemTagIcons(it))
                   : '未鑑定';   // レベルも伏せる（強さのヒントになる）
 }
