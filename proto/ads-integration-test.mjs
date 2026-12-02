@@ -50,17 +50,25 @@ try {
     catch{await route.fulfill({status:404,body:''});}
   });
   await page.goto('https://abyss-test.example/index.html');
-  assert.equal(await page.evaluate(()=>ABYSS_ADS.providerName),'none');
-  assert.equal(await page.evaluate(()=>{S.name='公開検証';startAdventure();return el('adbar').classList.contains('on');}),false);
+  assert.equal(await page.evaluate(()=>ABYSS_ADS.providerName),'demo');
+  assert.equal(await page.evaluate(()=>{S.name='公開検証';startAdventure();return el('adbar').classList.contains('on');}),true);
 
   await page.goto('https://abyss-test.example/index.html?ads=demo&save=off');
   assert.equal(await page.evaluate(()=>ABYSS_ADS.providerName),'demo');
+  // 通常の公開URLでも仮広告が使え、途中キャンセルでは報酬も回数消費もない。
+  await page.goto('https://abyss-test.example/index.html?save=off');
   await page.evaluate(()=>{
     S.name='試遊検証';startAdventure();setScreen('gacha');S.gachaFree=0;
   });
+  const beforeCancel=await page.evaluate(()=>S.gachaLeft);
+  await page.click('#btn-gacha');
+  assert.equal(await page.locator('#ad-ok').isDisabled(),true);
+  await page.click('#ad-cancel');
+  await page.waitForTimeout(5500);
+  assert.deepEqual(await page.evaluate(()=>[S.gachaLeft,ABYSS_ADS.busy,el('m-ad').classList.contains('on')]),[beforeCancel,false,false]);
   async function completeTestAd(button, before, expected){
     await page.click(button);
-    assert.match(await page.locator('#ad-title').textContent(),/テスト広告/);
+    assert.match(await page.locator('#ad-title').textContent(),/仮広告/);
     assert.equal(await page.evaluate(before),expected);
     await page.click('#ad-ok',{timeout:10000});
     await page.waitForFunction(()=>!ABYSS_ADS.busy&&!el('m-ad').classList.contains('on'));

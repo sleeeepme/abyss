@@ -24806,10 +24806,12 @@ function renderGacha(){
 /* ---------- ガチャ ---------- */
 let _adNoticeTimer=null;
 let _adTimer=null, _adDone=null, _adUnder=[], _adSession=null, _demoComplete=null;
-// ローカル試遊と、公開先でテスト広告を明示したセッションで使う。
-const _adDemo = new URLSearchParams(location.search).get('ads')==='demo'
+// 広告接続が完了するまで、未接続の公開先でも5秒の仮広告で報酬を受け取れるようにする。
+// 接続完了後はこのフラグを false に戻す。実広告のプロバイダーは置き換えない。
+const TEMPORARY_ADS_ENABLED = true;
+const _adDemo = TEMPORARY_ADS_ENABLED || new URLSearchParams(location.search).get('ads')==='demo'
   || location.protocol==='file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-if(_adDemo && !window.ABYSS_CRAZYGAMES?.enabled) ABYSS_ADS.setProvider({
+if(_adDemo && ABYSS_ADS.providerName==='none' && !window.ABYSS_CRAZYGAMES?.enabled) ABYSS_ADS.setProvider({
   name:'demo',
   requestRewarded({signal}){
     return new Promise(resolve=>{
@@ -24858,8 +24860,8 @@ function openAd(onDone, placement='gacha'){
   const demo=ABYSS_ADS.providerName==='demo', ok=el('ad-ok');
   el('ad-cancel').textContent=ABYSS_ADS.providerName==='crazygames' ? '受け取りを中止' : 'やめる';
   ok.disabled=true; ok.style.opacity='.45'; ok.hidden=!demo;
-  el('ad-title').textContent=demo ? 'SAMPLE AD — テスト広告' : '広告';
-  el('ad-description').textContent=demo ? '動作確認用の広告です。広告収益は発生しません。' : '広告を準備しています';
+  el('ad-title').textContent=demo ? '仮広告' : '広告';
+  el('ad-description').textContent=demo ? '広告接続までの仮広告です。'+AD_SECONDS+'秒後に「視聴完了」を押すと報酬を受け取れます。' : '広告を準備しています';
   el('adtimer').textContent='読み込み中…';
   el('m-ad').classList.add('on');
   ABYSS_ADS.requestRewarded(placement).then(result=>{
