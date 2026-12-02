@@ -375,7 +375,8 @@
     padding:9px 10px 9px 10px;font-size:12px;cursor:pointer;line-height:1.5}
   .item:active{background:#1e2432}
   .item .nm{font-weight:700;font-size:12px}
-  #ae-worn .item .nm, #ae-src .item .nm{font-size:14px}   /* 仲間の画面の装備名は2px大きく（2026-12-02 作者指定） */
+  .item.rc .nm{font-size:14px}   /* 装備の札の名前は2px大きく（2026-12-02 作者指定。どの画面の札も） */
+  .kvrow{justify-content:flex-start !important;gap:14px;flex-wrap:wrap}   /* 「項目: 値」を続けて書く行 */
   .item .item-new{display:inline-block;margin-left:6px;padding:0 4px;vertical-align:1px;
     border:1px solid #92743e;color:#ffe197;background:#302619;font-size:10px;line-height:14px}
   .item .af{color:var(--dim);font-size:12px}
@@ -1247,13 +1248,13 @@
 
 <!-- ============ 仲間候補（道中の NPC） ============ -->
 <div class="modal" id="m-ally"><div class="box" style="text-align:left;max-height:88vh;overflow-y:auto">
-  <h1 style="text-align:center" id="ally-name">仲間候補</h1>
+  <h1 style="text-align:center;font-size:20px" id="ally-name">仲間候補</h1>
   <div id="ally-art"></div>
-  <p class="sub" style="text-align:center" id="ally-sub"></p>
+  <p class="sub" style="text-align:center;font-size:14px" id="ally-sub"></p>
   <div class="card" id="ally-skill"></div>
   <h2>能力</h2>
   <div class="card" id="ally-stats"></div>
-  <h2>装備 <span style="color:var(--dim);font-weight:400;font-size:12px">武器種はジョブで固定</span></h2>
+  <h2>装備</h2>
   <div class="grid" id="ally-gear"></div>
   <div style="height:14px"></div>
   <button class="primary" id="ally-join">連れて行く</button>
@@ -1674,7 +1675,7 @@
     <span style="font-size:12px">溜め込んで連打できると、頻度を絞った意味がなくなるためです。</span>
   </div>
 
-  <h2>ジョブ一覧 <span style="color:var(--dim);font-weight:400;font-size:12px">固有スキルと Lv.10/20/30 で覚える技</span></h2>
+  <h2>ジョブ一覧</h2>
   <div class="card" id="joblist" style="font-size:12px;line-height:1.7"></div>
 
   <h2>仲間の成長と装備</h2>
@@ -23008,6 +23009,8 @@ function shopHTML(it,count){
   </div>`;
 }
 
+/* 「項目: 値」の1組（2026-12-02 作者指定：値は項目名のすぐ後ろに続けて書く） */
+function kvSpan(k,v){ return `<span style="white-space:nowrap"><span class="k">${k}:</span> ${v}</span>`; }
 /* ---------- ステータス画面 ----------
    街から追い出した「見る物」の行き先。読む物はここに全部ある、という形にして、
    街側からは1つのボタンで入れるようにした。 */
@@ -23017,9 +23020,10 @@ function renderChar(){
   const st=stats(S.hero);
   el('charcard').innerHTML =
     '<div class="row"><span>'+S.hero.name+'</span><span>Lv.'+S.hero.lv+'</span></div>'+
-    '<div class="row"><span class="k">HP / ATK / DEF</span><span>'+st.maxHp+' / '+Math.round(st.atk)+' / '+Math.round(st.def)+'</span></div>'+
-    '<div class="row"><span class="k">クリ率 / 攻速 / 攻撃範囲</span><span>'+Math.round(st.crit)+'% / '+st.aspd.toFixed(2)+' / '+st.range.toFixed(2)+'</span></div>'+
-    '<div class="row"><span class="k">移動速度 / 発見力</span><span>'+st.ms.toFixed(2)+' / '+st.mf+'</span></div>'+
+    /* 値は項目名のすぐ後ろに続けて書く（2026-12-02 作者指定。仲間の画面と同じ） */
+    '<div class="row kvrow">'+kvSpan('HP',st.maxHp)+kvSpan('攻撃',Math.round(st.atk))+kvSpan('防御',Math.round(st.def))+'</div>'+
+    '<div class="row kvrow">'+kvSpan('攻速',st.aspd.toFixed(2))+kvSpan('範囲',st.range.toFixed(2))+kvSpan('会心',Math.round(st.crit)+'%')+'</div>'+
+    '<div class="row kvrow">'+kvSpan('移動速度',st.ms.toFixed(2))+kvSpan('発見力',st.mf)+'</div>'+
     '<div class="row"><span class="k">所持金</span><span style="color:#d6b34a;font-weight:700">'+S.gold+' G</span></div>'+
     '<div class="row"><span class="k">SP</span><span style="color:#8fd8ff;font-weight:700">'+(S.shards||0)+'</span></div>'+
     '<div class="row"><span class="k">黒鉄</span><span style="text-align:right">'+oreLine(false)+'</span></div>'+
@@ -23745,7 +23749,7 @@ function renderAllyEquip(){
   const nx=allyNextSkill(a);
   el('ae-sub').innerHTML = `Lv.${a.lv}　${j.nm}`;
   /* 値は項目名のすぐ後ろに続けて書く（2026-12-02 作者指定。右寄せで値だけ固めると、どれがどの値か追いにくい） */
-  const kv=(k,v)=>`<span style="white-space:nowrap"><span class="k">${k}:</span> ${v}</span>`;
+  const kv=kvSpan;
   el('ae-stats').innerHTML =
     `<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('HP',st.maxHp)}${kv('攻撃',Math.round(st.atk))}${kv('防御',Math.round(st.def))}</div>`
    +`<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('攻速',st.aspd.toFixed(2))}${kv('範囲',st.range.toFixed(2))}${kv('会心',Math.round(st.crit)+'%')}</div>`
@@ -25600,7 +25604,7 @@ function buildLegend(){
     const rows=(JOB_SKILLS[j.id]||[]).map(sk=>
       `<div style="padding-left:14px"><span style="color:var(--dim)">Lv.${sk.lv}</span>
         <b style="color:${j.col}">${sk.nm}</b>
-        <span style="color:var(--dim)">${sk.desc}</span></div>`).join('');
+        <span style="color:var(--dim)">${sk.desc.replace(/[-+]?\d+(?:\.\d+)?(?:%|秒)?/g, m=>`<span style="color:#e8ecf4">${m}</span>`)}</span></div>`).join('');
     return `<div style="padding:6px 0;border-bottom:1px solid #1e232e">
       <b style="color:${j.col}">⬢ ${j.nm}</b>
       <span style="color:var(--dim)">（${w.nm}${j.shield?'＋盾':''}／${(DTYPE[w.dt]||{}).nm||''}／回避 ${j.evade}%／HP${Math.round(j.bail*100)}%で退く）</span>
@@ -26074,11 +26078,12 @@ function openAllyInspect(){
               + boonDef(b.id).nm+'（'+boonRarDef(b.rar).nm+'）</span>').join('　')
           + '</span>'
         : '');
+  /* 仲間の画面と同じ並べ方（2026-12-02 作者指定）：固有スキルは見出しと技名の高さを揃え、武器種は左詰め */
   el('ally-skill').innerHTML =
-    `<div class="row"><span class="k">固有スキル</span><span><b style="color:${j.col}">${j.sk.nm}</b><br>
+    `<div class="row" style="align-items:flex-start"><span class="k">固有スキル</span><span><b style="color:${j.col}">${j.sk.nm}</b><br>
       <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>
-     <div class="row"><span class="k">武器種</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
-      <span style="color:var(--dim);font-size:12px">（ジョブで固定・変更不可）</span></span></div>`;
+     <div class="row" style="justify-content:flex-start;gap:14px"><span class="k">武器種</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
+      <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
   // 主人公との差をそのまま出す。弱いのは仕様なので隠さない。
   const cmp=(mine,theirs)=>{
     const d=Math.round((theirs/Math.max(0.01,mine)-1)*100);
@@ -26086,15 +26091,15 @@ function openAllyInspect(){
     return `<span style="color:${c};font-size:12px">（あなた比 ${d>=0?'+':''}${d}%）</span>`;
   };
   el('ally-stats').innerHTML =
-    `<div class="row"><span class="k">HP</span><span>${st.maxHp} ${cmp(ps.maxHp,st.maxHp)}</span></div>
-     <div class="row"><span class="k">攻撃力</span><span>${Math.round(st.atk)} ${cmp(ps.atk,st.atk)}</span></div>
-     <div class="row"><span class="k">防御力</span><span>${Math.round(st.def)} ${cmp(ps.def,st.def)}</span></div>
-     <div class="row"><span class="k">攻撃属性</span><span style="color:${(DTYPE[st.dmgType]||DTYPE.blunt).col}">${(DTYPE[st.dmgType]||DTYPE.blunt).nm}</span></div>
-     <div class="row"><span class="k">攻撃速度 / 射程</span><span>${st.aspd.toFixed(2)} / ${st.range.toFixed(2)}</span></div>
-     <div class="row"><span class="k">移動速度</span><span>${st.ms.toFixed(2)} ${cmp(ps.ms,st.ms)}</span></div>
-     <div class="row"><span class="k">回避</span><span style="color:${j.evade>=20?'#7fe0c0':j.evade>=10?'#d6b34a':'var(--dim)'}">
+    `<div class="row kvrow" style="gap:6px"><span class="k">HP:</span><span>${st.maxHp} ${cmp(ps.maxHp,st.maxHp)}</span></div>
+     <div class="row kvrow" style="gap:6px"><span class="k">攻撃:</span><span>${Math.round(st.atk)} ${cmp(ps.atk,st.atk)}</span></div>
+     <div class="row kvrow" style="gap:6px"><span class="k">防御:</span><span>${Math.round(st.def)} ${cmp(ps.def,st.def)}</span></div>
+     <div class="row kvrow" style="gap:6px"><span class="k">攻撃属性:</span><span style="color:${(DTYPE[st.dmgType]||DTYPE.blunt).col}">${(DTYPE[st.dmgType]||DTYPE.blunt).nm}</span></div>
+     <div class="row kvrow">${kvSpan('攻速',st.aspd.toFixed(2))}${kvSpan('範囲',st.range.toFixed(2))}</div>
+     <div class="row kvrow" style="gap:6px"><span class="k">移動速度:</span><span>${st.ms.toFixed(2)} ${cmp(ps.ms,st.ms)}</span></div>
+     <div class="row kvrow" style="gap:6px"><span class="k">回避:</span><span style="color:${j.evade>=20?'#7fe0c0':j.evade>=10?'#d6b34a':'var(--dim)'}">
        <b>${j.evade}%</b> <span style="color:var(--dim);font-size:12px">（避けると0ダメージ）</span></span></div>
-     <div class="row"><span class="k">引き際</span><span>HP ${Math.round(j.bail*100)}% で退く
+     <div class="row kvrow" style="gap:6px"><span class="k">引き際:</span><span>HP ${Math.round(j.bail*100)}% で退く
        <span style="color:var(--dim);font-size:12px">（前に出続けない）</span></span></div>`;
   el('ally-gear').innerHTML = allyGearHTML(a);
   const full = livingParty().length >= partyMax();
