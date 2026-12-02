@@ -2599,7 +2599,11 @@ function traitVal(a){ const d=traitDef(a.id); return d && d.div ? +(a.v/d.div).t
 function traitText(a){
   const d=traitDef(a.id); if(!d) return '';
   const star = a.q===2 ? '★' : '';
-  return d.d(`<b style="color:${a.q===2?'#ff8ad8':'#ffd27a'}">${star}${traitVal(a)}</b>`, a);
+  const t = d.d(`<b style="color:${a.q===2?'#ff8ad8':'#ffd27a'}">${star}${traitVal(a)}</b>`, a);
+  /* 癖（q:1）は「良い所、悪い所」の順で書いてある。最後の「、」から後ろ（悪い所）の数値は赤（2026-12-02 作者指定：デバフの値は赤） */
+  if(!d.q) return t;
+  const i=t.lastIndexOf('、'); if(i<0) return t;
+  return t.slice(0,i+1) + t.slice(i+1).replace(/[-+]?\d+(?:\.\d+)?(?:%|秒|°|倍)?/g, m=>`<span style="color:#e0705a">${m}</span>`);
 }
 function traitLine(a){
   const d=traitDef(a.id); if(!d) return '';
@@ -3292,7 +3296,8 @@ const CARD_STATNM={
   fire:'追加{fire}ダメージ %v', shock:'追加{shock}ダメージ %v', frost:'追加{frost}ダメージ %v',
   resFire:'{fire}耐性 +%v%', resShock:'{shock}耐性 +%v%', resFrost:'{frost}耐性 +%v%'};
 function cardStat(stat, v){
-  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace('%v', '<span class="cv">'+v+'</span>');   // 値は白
+  // 値は白。マイナス（下げる付帯）は赤（2026-12-02 作者指定：デバフの値は赤）
+  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace('%v', `<span class="cv"${(+v)<0?' style="color:#e0705a"':''}>${v}</span>`);
   return t.replace(/\{(fire|shock|frost)\}/g, (m,k)=>elIc(k, DTYPE[k].nm));
 }
 function durIcon(it){
@@ -23762,7 +23767,7 @@ function renderAllyEquip(){
     return `<div class="item" style="border-left-color:${j.col}">
       <div class="nm" style="color:${j.col}">${sk.nm}
         <span style="font-size:12px;color:var(--dim)">Lv.${sk.lv}</span></div>
-      <div class="af">${sk.desc}</div></div>`;
+      <div class="af">${sk.desc.replace(/[-+]?\d+(?:\.\d+)?(?:%|秒)?/g, m=>`<span class="cv">${m}</span>`)}</div></div>`;   // 値は白
   }).join('') || '<div class="empty">なし</div>';
   if(artGrowthOpen()){
     const weaponArts=allyLearnedArts(a,allyWeaponBase(a));
