@@ -64,43 +64,85 @@ R.scrollKept = await pg.evaluate(async ()=>{
   return {moved:y0>0, kept:Math.abs(y1-y0)<2};
 });
 
-// --- 閃きの案内：初回だけ・盤面停止・閉じたら再開
+// --- 閃きの案内：閃き→名前の窓→（閉じたら）吹き出し。盤面は止めない。初回だけ
 R.artTut = await pg.evaluate(async ()=>{
-  S.tutArt=false; _tutPend=null;
+  S.tutArt=false; _tutPend=null; _tutQueue.length=0;
   S.hero.equip.weapon=buildItem(BASES.find(b=>b.id==='sword'),RARITY[0],5);
   S.arts={}; S.artPick={};
   const RNG0=RNG; RNG=()=>0;                 // 必ず閃く（乱数列は使い捨て。末尾で戻す）
   tryFlashArt('sword'); RNG=RNG0;
   const o={};
-  stepSim(0.5); o.notYet=!document.getElementById('m-tut').classList.contains('on');
+  stepSim(0.5); o.notYet=!el('m-tut').classList.contains('on');
+  stepSim(1.6);
+  o.nameFirst=el('m-artname').classList.contains('on') && !el('m-tut').classList.contains('on') && !S.tutArt;
+  stepSim(2);
+  o.stillWaitsForName=!el('m-tut').classList.contains('on') && !S.tutArt;
+  closeArtRename(); updateHUD();
   const weapon=S.hero.equip.weapon;
   S.hero.equip.weapon=null; updateHUD();
   stepSim(2);
   o.waitsForButton=!el('artbtn').classList.contains('on') && !S.tutArt && !el('m-tut').classList.contains('on');
   S.hero.equip.weapon=weapon; updateHUD();
-  stepSim(1.6); o.beforeName=!el('m-artname').classList.contains('on');
-  o.shown=document.getElementById('m-tut').classList.contains('on') && S.tutArt===true;
-  o.paused=gamePaused()===true;
+  stepSim(1.6);
+  o.shown=el('m-tut').classList.contains('on') && S.tutArt===true;
+  o.notPaused=gamePaused()===false;
+  o.notModal=!el('m-tut').classList.contains('modal') && !document.querySelector('.modal.on');
+  const t0=S.hero.x, f0=_tickCount; stepSim(1); o.simRuns=_tickCount>f0;
   o.text=el('tut-body').textContent==='このボタンで武器技を使う。';
-  o.title=document.getElementById('tut-title').textContent==='技を閃いた';
+  o.title=el('tut-title').textContent==='技を閃いた';
+  o.dismissMs=TUT_DISMISS_MS===10000;
+  // 「ステータスで技を付け替えられる」の案内は、閃きの吹き出しが消えてから順番に出す
+  updateHUD(); o.guideWaits=!el('statbtn').classList.contains('art-guide');
+  closeTut(); updateHUD(); o.guideAfter=el('statbtn').classList.contains('art-guide');
   return o;
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-art.png'}); }
+// 吹き出しの外のタップは奪わない（持ち物ボタンがそのまま効く）。タップで閉じるのは吹き出しだけ。
 const bagButton=await pg.locator('#bagbtn').boundingBox();
+R.artTutPassThrough = await pg.evaluate(()=>({pointerNone:getComputedStyle(el('m-tut')).pointerEvents==='none', bubbleAuto:getComputedStyle(el('m-tut').querySelector('.tut-bubble')).pointerEvents==='auto'}));
 await pg.touchscreen.tap(bagButton.x+bagButton.width/2,bagButton.y+bagButton.height/2);
 R.artTutClose = await pg.evaluate(()=>{
-  const nameAfter=el('m-artname').classList.contains('on');
-  const tapDidNotOpenBag=S.screen==='game' && !el('m-bag').classList.contains('on');
-  closeArtRename(); updateHUD();
-  const guide=el('statbtn').classList.contains('art-guide');
-  openStat(); const guideDismissed=!S.tutArtEquipPending && S.tutArtEquipSeen; closeStat();
-  return {nameAfter,tapDidNotOpenBag,guide,guideDismissed,closed:!document.getElementById('m-tut').classList.contains('on'), resumed:gamePaused()===false};
+  const bagOpened=S.screen==='bag' || el('m-bag').classList.contains('on');
+  return {bagOpened, closedByScreenChange:!el('m-tut').classList.contains('on') && _tutOpen===null};
 });
+await pg.evaluate(()=>{ if(typeof closeBag==='function') closeBag(); setScreen('game'); updateHUD(); });
+// 吹き出し自身のタップで閉じる／10秒で自然に消える（盤面は終始止まらない）
+R.artTutTapAndTimer = await pg.evaluate(async ()=>{
+  const o={};
+  S.tutArt=false; _tutPend=null; openTut('art');
+  o.opened=el('m-tut').classList.contains('on');
+  return o;
+});
+await pg.waitForTimeout(800);
+{
+  const bb=await pg.locator('#m-tut .tut-bubble').boundingBox();
+  await pg.touchscreen.tap(bb.x+bb.width/2,bb.y+bb.height/2);
+}
+R.artTutTapAndTimer2 = await pg.evaluate(async ()=>{
+  const o={};
+  await new Promise(r=>setTimeout(r,100));
+  o.tapCloses=!el('m-tut').classList.contains('on') && gamePaused()===false && S.screen==='game';
+  S.tutArt=false; openTut('art');
+  const t=_tutDismissTimer; o.timerSet=!!t;
+  return o;
+});
+await pg.waitForTimeout(9000);
+R.artTutAt9 = await pg.evaluate(()=>({stillOn:el('m-tut').classList.contains('on')}));
+await pg.waitForTimeout(1600);
+R.artTutAt10 = await pg.evaluate(()=>({gone:!el('m-tut').classList.contains('on') && gamePaused()===false}));
 R.artTutOnce = await pg.evaluate(()=>{
   S.arts={}; const RNG0=RNG; RNG=()=>0; tryFlashArt('sword'); RNG=RNG0;
   stepSim(2); closeArtRename(); stepSim(4);
-  return {notAgain:!document.getElementById('m-tut').classList.contains('on') && _tutPend===null};
+  return {notAgain:!el('m-tut').classList.contains('on') && _tutPend===null};
 });
+
+// --- 瞬歩の窓（target なし）：止める。撮影用
+R.dashTut = await pg.evaluate(()=>{
+  S.tutDash=false; _tutPend=null; closeTut(); queueTut('dash'); stepSim(2);
+  return {shown:el('m-tut').classList.contains('on') && el('m-tut').classList.contains('modal') && !el('m-tut').hasAttribute('data-target'), paused:gamePaused()===true};
+});
+if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-dash.png'}); }
+await pg.evaluate(()=>closeTut());
 
 // --- 大技の案内
 R.ultTut = await pg.evaluate(()=>{
@@ -118,7 +160,7 @@ R.ultTut = await pg.evaluate(()=>{
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-ult.png'}); }
 const noButton=await pg.locator('#m-tut button').count()===0;
-await pg.locator('#m-tut').waitFor({state:'hidden',timeout:6000});
+await pg.locator('#m-tut').waitFor({state:'hidden',timeout:12000});
 R.ultTutAutoClose={noButton,resumed:await pg.evaluate(()=>!gamePaused())};
 R.ultTutOnce = await pg.evaluate(()=>{
   onGreatBossDown({tier:'great'}); stepSim(10,{draw:true});
