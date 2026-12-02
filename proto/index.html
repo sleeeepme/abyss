@@ -23799,8 +23799,7 @@ function renderAllyEquip(){
     ? worn.map(it=>`<div class="item rc" data-aeoff="${it.uid}" style="--rc:${RARCOL[it.rar]}">
         <div class="nm" style="color:${RARCOL[it.rar]}">${itemName(it)}</div>
         <div class="af">${itemSubLine(it)}</div>
-        <div class="af">${affLines(it).join('<br>')}</div>
-        <div class="af aediff">${aeOffDiff(it)}</div></div>`).join('')
+        <div class="af">${affLines(it).join('<br>')}</div></div>`).join('')   // 「外すと」の差分は出さない（2026-12-02 作者指定）
     : '<div class="empty">素手</div>';
 
   /* ---------- 渡したらどう変わるか ----------
