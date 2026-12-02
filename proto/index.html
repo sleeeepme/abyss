@@ -654,6 +654,9 @@
   #mapbtn.on{--pb:#7fc3e0;color:#7fc3e0;filter:drop-shadow(0 0 3px #7fc3e0)}
   #mapbtn:active{--pf:#2e3648}
   #statbtn:active{--pf:#2e3648}
+  #statbtn .art-guide-note{display:none}
+  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;background:#202735;border:2px solid #ffd06a;color:#fff3c0;font-size:12px;line-height:1.6;pointer-events:none;text-align:left}
+  #statbtn .art-guide-note::after{content:'';position:absolute;left:100%;top:calc(50% - 8px);border:8px solid transparent;border-left-color:#ffd06a}
   #bagbtn:active{--pf:#2e3648}
   #bagcount{position:absolute;right:-3px;top:-3px;min-width:18px;height:18px;
     background:#4a9d6e;color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center;padding:0 4px}
@@ -1176,7 +1179,7 @@
   <div id="linkbtn" role="button" aria-label="一斉攻撃"><i id="link-icon" class="skico"></i></div>
   <div id="prompt"></div>
   <div id="bagbtn"><i class="pi pi-bag"></i><span id="bagcount">0</span></div>
-  <div id="statbtn"><i class="pi pi-person"></i></div>
+  <div id="statbtn"><i class="pi pi-person"></i><span class="art-guide-note" role="status">ここでステータスを開くと、使う技を付け替えられます。</span></div>
   <div id="mapbtn"><i class="pi pi-map"></i></div>
 </div>
 
@@ -1600,7 +1603,7 @@
 
   <h2>SP <span style="color:var(--dim);font-weight:400;font-size:12px">死んでも失わない</span></h2>
   <div class="card" style="font-size:12px;line-height:1.9;color:var(--dim)">
-    敵を倒すと<b style="color:#8fd8ff">◆SP</b>が入ります。経験値や金と同じで、
+    敵を倒すと<b style="color:#8fd8ff">SP</b>が入ります。経験値や金と同じで、
     <b>倒した瞬間に貯まる</b>ので、拾いに行く必要はありません。<br>
     そのあと死んでも失いません。SPは<b>スキル</b>の対価です（金では買えません）。<br>
     どんなに酷い死に方をしても、潜った時間は必ずスキルの強化に変わります。<br>
@@ -2695,6 +2698,7 @@ const PLATE_MS_MUL = 0.90;
 const PLATE_ASPD_MUL = 0.92;
 const SLOTNM = {weapon:'武器', shield:'盾', armor:'防具', accessory:'装飾品'};
 const baseOf = it => BASES.find(b=>b.id===it.base) || {};
+const itemTypeName = it => it.slot==='weapon' ? (baseOf(it).nm||'武器') : (SLOTNM[it.slot]||'装備');
 
 /* ilvl による値スケール: 設計書どおり平方根（線形インフレを避ける） */
 const scaleOf = ilvl => 1 + Math.sqrt(Math.max(0,ilvl-1)) * 0.42;
@@ -3082,7 +3086,7 @@ function itemName(it){
   // 入れている絵文字をなくす」への対応。以前は itemIcon(it) を行頭に
   // 付けていたが、盤面の実際のアイコンと二重表示になるので外した。
   if(isConsum(it)) return it.nm;
-  if(!it.ident) return '未鑑定の'+(SLOTNM[it.slot]||'装備');
+  if(!it.ident) return '未鑑定の'+itemTypeName(it);
   const p=it.aff.find(a=>a.t==='p'), s=it.aff.find(a=>a.t==='s');
   /* 装飾品の付帯は一字で頭に並べる（灼裂の指輪）。中身を開かなくても
      何が付いているかが分かる——装飾品は見た目の差が無いので、
@@ -3348,7 +3352,7 @@ function itemSubLine(it){
   /* 内部名は ilvl（item level）だが、画面では他のレベル表記と同じ「Lv.」で出す。
      プレイヤーから見れば「その装備のレベル」でしかなく、略語を1つ覚えさせる意味がない。 */
   /* レア度の文字は出さない（札の色で分かる。2026-10-12 ユーザー要望）。空いた所に攻撃属性と状態異常のアイコン */
-  return it.ident ? ('Lv.'+it.ilvl+itemTagIcons(it))
+  return it.ident ? ((it.slot==='weapon'?itemTypeName(it)+' / ':'')+'Lv.'+it.ilvl+itemTagIcons(it))
                   : '未鑑定';   // レベルも伏せる（強さのヒントになる）
 }
 
@@ -5650,7 +5654,7 @@ function tryFlashArt(baseId){
      やめる／決定のどちらでも閉じて戦いに戻る。あとから
      ステータス画面の技欄の ✎ で変えることもできる。 */
   queueArtRename(def.id);
-  queueTut('art');                 // 初めて閃いたときだけ、名前の窓のあとに短い案内
+  queueTut('art');                 // 初回は閃きの演出→案内→命名の順
   return def;
 }
 function tryFlashArtAlly(a, baseId){
@@ -8404,7 +8408,7 @@ function bossChangeForm(e){
    脚の円は絵（cave-look.js の VERA_PX=1、横7.5マス）の脚の所：手前の脚は内側の下、奥の脚は外側。
    脚の耐久は 0.10 → 0.18。壊すと本体に最大HPの2割（breakDmg）が入るので、脚に払ったぶんより少し得をする程度にした。 */
 const BOSS_PARTS={
-  legs:{hp:0.25,          // 脚1本の耐久（第二形態の最大HPに対する割合）。2026-10-20「もう少し堅く」で 0.18 → 0.25
+  legs:{hp:0.125,          // 脚1本の耐久（第二形態の最大HPに対する割合）。2026-12-02：0.25 → 0.125
         lameAt:2,         // この本数が壊れたら歩けない（2026-10-20 ユーザー指定。前は4本とも壊れたら）
         breakDmg:0.20,    // 1本壊したとき本体に入るダメージ（最大HPに対する割合）
         down:2.0,         // 1本壊すごとのダウン（秒）。技・移動が止まる（2026-11-30：3.0→2.0。脚を壊している間に攻撃が来なさすぎた）
@@ -9762,6 +9766,7 @@ function startRun(depth){
   updateHUD();   // 街からの落下は黒が明けてから（DROPIN の注記）
   setScreen('game');
   flashFade();                     // 街→アビスの黒暗転
+  if(upgLv('dash')>0) queueTut('dash');
 }
 /* ここでは深さを丸めない。**行けなくするのは導線であって、生成器ではない。**
    一度 Math.min(depth, FINAL_DEPTH) を挟んだところ、白の層の52〜60階を
@@ -14054,13 +14059,11 @@ function killEnemy(e, byAlly){
   traitOnKill(byAlly || S.hero);      // 特性「血の糧」「勢い」（倒した本人の装備だけ）
   skillOnKill(e);                     // 呪印：倒れた所で爆ぜて、周りへ印を移す
   linkGain(e.boss ? LINK.killBoss : e.elite ? LINK.killElite : LINK.kill);
-  burstEnemyPixels(e);
+  if(!canRise(e)) burstEnemyPixels(e);
   countMossKill(e);                 // 苔玉は層ごとに数える（口座側）
   scheduleRise(e);                  // 亡者は倒しても起き上がる
-  /* 起き上がった亡者は二度目の実入りを出さない。出すと、同じ1体を
-     殴り続けるのが最も効率のいい稼ぎ方になってしまう。
-     経験値も金も落とし物も、**最初の1回だけ**。 */
-  if(e.noXp && e.noDrop) return;
+  // 復活する亡者は経験値のみ1/3。その他の報酬なし指定は従来どおり。
+  if(e.noXp && e.noDrop && !canRise(e)) return;
   const st=stats(S.hero);
   const rewardDepth=S.run.depth+Math.min(DP_ILVL_CAP, Math.floor(deathPressureLevel(S.run.depth)/2));
   const cfg = e.boss ? BOSS_STATS[e.tier] : null;
@@ -14070,8 +14073,12 @@ function killEnemy(e, byAlly){
      ——どちらも「主が呼んだ」もので、道中の自然湧きとは区別する。 */
   const offeringTrashMul = (!e.boss && S.run.depth===OFFERING_BOSS_DEPTH && (e.escort || e.summoned)) ? 3 : 1;
   const swarmMul = e.swarmling ? SLATER_REWARD : 1;   // 磯虫は1体ぶんを薄く（群れで10体来るので）
-  const xp = Math.max(1, Math.round((6+e.lv*4.2)*(e.elite?3.2:1)*(cfg?cfg.xp:1)*offeringTrashMul*swarmMul));
+  const xp = Math.max(1, Math.round((6+e.lv*4.2)*(e.elite?3.2:1)*(cfg?cfg.xp:1)*offeringTrashMul*swarmMul*(canRise(e)?1/3:1)));
   const receivedXp = grantXp(xp) * (1 + boonSum(S.hero,'xp')/100);
+  if(canRise(e)){
+    W.pops.push({x:e.x,y:e.y-0.85,txt:'+'+Number(receivedXp.toFixed(1))+' EXP',c:'#e5d18c',life:1.1,max:1.1,reward:true});
+    return; // 復活する亡者は毎回1/3の経験値だけ。金・SP・装備は出さない。
+  }
   const g = Math.round((3+e.lv*2)*rf(0.7,1.4)*(cfg?cfg.gold:1)*curseBonus().gold
                        *(1 + boonSum(S.hero,'gold')/100)*swarmMul);   // 蓄財の恩寵
   S.run.gold+=g;
@@ -14478,15 +14485,15 @@ function enemyUpdate(e,dt){
    フォーセイクン（undead）は倒しても約1分で同じ場所に立ち上がる。
    「片付けた道を戻る」が安全ではなくなるので、往復する遊び方に値段が付く。
 
-   二度目からは経験値も金も落とし物も出さない（noXp / noDrop）——
-   出すと、湧きを待って同じ1体を殴り続けるのが最良の稼ぎになる。
+   倒すたび経験値のみ通常の1/3。金・SP・落とし物は出さない。
 
    復活はその階を出るまで。W.risen は階ごとに作り直す。 */
 const UNDEAD_RISE_SEC = 60;
+function canRise(e){
+  return !!(e && e.fam?.id==='undead' && !e.boss && !e.uniq && !e.revenant && !e.mirror && !e.summoned && !e.undying);
+}
 function scheduleRise(e){
-  if(!S.run || !W.fl) return;
-  if(!e.fam || e.fam.id!=='undead') return;
-  if(e.boss || e.uniq || e.mirror || e.summoned) return;   // 主と分身は戻らない
+  if(!S.run || !W.fl || !canRise(e)) return;
   (W.risen = W.risen || []).push({e, t:UNDEAD_RISE_SEC});
 }
 function tickRisen(dt){
@@ -14502,9 +14509,9 @@ function tickRisen(dt){
     e.dead=false; e.fade=undefined;
     e.hp=e.maxHp; e.st={}; e.bu={};
     e.state='chase'; e.cd=rf(0.4,1.0); e.tele=0; e.hit=0;
-    e.noXp=true; e.noDrop=true;             // 二度目の実入りは無い
+    e.noXp=false; e.noDrop=true; e.pixelBurst=false; // 復活後も経験値のみ1/3
     if(!/^甦/.test(e.name)) e.name='甦った'+e.name;
-    W.enemies.push(e);
+    if(!W.enemies.includes(e)) W.enemies.push(e);
     W.fx.push({t:'grave', x:e.x, y:e.y, life:0.5, max:0.5});
   }
 }
@@ -14637,7 +14644,8 @@ const DUEL={
   brkHitLoss:0.20,                       // 主人公の被弾で、そのときの崩しの2割を失う
   brkIdle:4.0, brkDecay:0.08,            // 4秒入らなければ、毎秒 最大値の8% ずつ抜ける
   brkDown:3.0, brkDownFinal:2.4,         // 崩れている時間（主・門番は短い）
-  brkDmg:1.3,                            // 崩れている間に受けるダメージ
+  brkGain:0.7,                          // 全経路の崩し蓄積を30%減
+  brkDmg:1.5,                            // 崩れている間に受けるダメージ
   pt:{hit:1, crit:0.5, back:1, bluntMul:1.5, art:[5,7,9], ult:12, stagger:3,
       parry:10, interrupt:12, mikiri:8, leg:15, allyMul:0.5},
   intrStun:1.2,                          // 妨害で怯む時間（隙と同じ扱い）
@@ -14680,12 +14688,12 @@ function duelInit(e){
   e.brkMax=duelBrkMax(e);
 }
 function isDuelBoss(e){ return !!(e && e.boss && !e.mirror && !e.dead); }
-/* いま受けるダメージの倍率。崩れ ×1.3、隙・怯み ×1.2 */
+/* いま受けるダメージの倍率。崩れ・脚ダウン ×1.5、隙・怯み ×1.2 */
 function duelVuln(e){
   if(!e) return 1;
   const sk = skillVuln(e);           // スキル技の凍結・呪印（ボス以外にも効く）
   if(!e.boss) return sk;
-  if(e.broken>0) return DUEL.brkDmg*sk;
+  if(e.broken>0 || e.down>0) return DUEL.brkDmg*sk;
   if(e.recover>0) return DUEL.recDmg*sk;
   return sk;
 }
@@ -14693,7 +14701,7 @@ function addBreak(e, pts){
   if(!isDuelBoss(e) || !(pts>0)) return;
   duelInit(e);
   if(e.broken>0) return;                       // 崩れている間は溜めない（起きてから溜め直し）
-  e.brk += pts; e.brkIdle = 0;
+  e.brk += pts*DUEL.brkGain; e.brkIdle = 0;
   if(e.brk >= e.brkMax){
     if(e.down>0){ e.brk = e.brkMax; return; }  // 脚のダウン中は満タンで待つ。起きた瞬間に崩れる
     bossBreak(e);
@@ -16956,7 +16964,7 @@ function die(){
   /* 死んだ画面で唯一の前進を見せる。ここが空だと、死＝完全な無駄になる。 */
   if(S.shardsRun>0){
     html += '<div style="color:#8fd8ff;margin-top:14px">'
-      + 'この探索で <b>◆ '+S.shardsRun+' SP</b> を持ち帰った</div>';
+      + 'この探索で <b>'+S.shardsRun+' SP</b> を持ち帰った</div>';
   }
   if(keptOreN>0 || oreRunTotal()>0){
     const lost = oreRunTotal() - keptOreN;
@@ -17332,7 +17340,7 @@ function finishReturn(overflow){
   + `<span style="color:var(--dim);font-size:12px">（深いほど増える）</span></span></div>`
   + `<div class="row"><span class="k">所持金</span><span><b>${S.gold} G</b></span></div>`
   + `<div class="row"><span class="k">SP</span><span style="color:#8fd8ff">`
-  + `<b>◆ +${S.shardsRun||0}</b> <span style="color:var(--dim);font-size:12px">（所持 ${S.shards||0}）</span></span></div>`
+  + `<b>SP +${S.shardsRun||0}</b> <span style="color:var(--dim);font-size:12px">（所持 ${S.shards||0}）</span></span></div>`
   + (fixes.length
       ? `<div class="row"><span class="k" style="color:#ffb08a">要修理</span>`
         + `<span style="color:#ffb08a"><b>${fixes.length} 点</b> / ${fixCost} G`
@@ -17918,7 +17926,7 @@ function spawnTrialEnemy(){
       name:(zakoName(fam.id,a.id)||fam.nm+'の'+a.nm), trial:true};
     e.hp=e.maxHp;
     if(e.elite){ e.maxHp=Math.round(e.maxHp*1.5); e.hp=e.maxHp; e.atkV*=1.25; e.name='精鋭の'+e.name; }
-    W.enemies.push(e);
+    if(!W.enemies.includes(e)) W.enemies.push(e);
     W.fx.push({t:'grave', x, y, life:0.35, max:0.35});
     return;
   }
@@ -19318,6 +19326,7 @@ function draw(){
   }
 
   drawFeelRipples(camX,camY);
+  drawFeelUndeadCorpses(camX,camY);
   // 穴マーク（未踏の階層では、自分の目で見つけるまで描かない）
   const stx=f.stair.x*TS-camX, sty=f.stair.y*TS-camY;
   /* 穴の気配の矢印はやめた（2026-11-20 ユーザー指定）。ランタンが穴の方へ「あっちあっち」と
@@ -19395,7 +19404,7 @@ function draw(){
       ctx.fillStyle=sc; ctx.fill();
       ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=1.5; ctx.stroke();
       if(Math.hypot(d.x-P.x,d.y-P.y)<3.2)
-        label('◆'+d.shard, sx, sy-TS*0.55, sc, 0.95);
+        label('SP '+d.shard, sx, sy-TS*0.55, sc, 0.95);
       return;
     }
     if(d.it && isConsum(d.it)){
@@ -21819,6 +21828,7 @@ function updateHpGhost(curPct){
 
 /* ---------- HUD ---------- */
 function updateHUD(){
+  el('statbtn').classList.toggle('art-guide',!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on'));
   const st=stats(S.hero);
 
   // 主人公の状態異常
@@ -21877,7 +21887,7 @@ function updateHUD(){
   if(z) dl.push('<span class="zn" style="color:'+z.accent+'">'+z.nm+'</span>');
   /* 2026-11-25 ユーザー指定：アイテムの点数と鉱石の数は消し、点数の代わりに SP。
      拾った点数は持ち物ボタンの数字、鉱石は持ち物・結果画面で見られる */
-  dl.push('<span style="color:#8fd8ff">◆ '+(S.shardsRun||0)+'</span> / '+S.run.gold+'G');
+  dl.push('<span style="color:#8fd8ff">SP '+(S.shardsRun||0)+'</span> / '+S.run.gold+'G');
   if(activeCurses().length)
     dl.push('<span style="font-size:12px">'
       + activeCurses().map(id=>{ const c=curseDef(id);
@@ -22538,7 +22548,7 @@ function memRevive(uidA){
   return {ok:true, ally:a, cost:memCost(f)};
 }
 function renderMem(){
-  el('mem-shards').textContent = '◆ '+(S.shards||0);
+  el('mem-shards').textContent = 'SP '+(S.shards||0);
   renderStone();
   const list=(S.fallen||[]);
   const full=party().length>=partyMax();
@@ -22557,7 +22567,7 @@ function renderMem(){
           <div class="af">第${f.depth}階層で失われた</div>
           <div class="af" style="color:#d6b34a">${bl}</div>
           <div class="af" style="color:${c.ok?'#8fd8ff':afford?'#5c6479':'#e0705a'}">
-            ${c.ok ? '◆ '+cost+' SPで呼び戻す' : (full?'パーティが満員':'◆ '+cost+' SP（所持 '+(S.shards||0)+'）')}
+            ${c.ok ? ''+cost+' SPで呼び戻す' : (full?'パーティが満員':''+cost+' SP（所持 '+(S.shards||0)+'）')}
           </div>
         </div>`;
       }).join('');
@@ -22640,7 +22650,7 @@ function renderStone(){
             <span style="font-size:12px;color:var(--dim)">Lv.${a.lv} ${j.nm}・${where}</span></div>
           ${stoneArtHTML(a, j)}
           <div class="af" style="color:${a.stone?'#9fd8c8':afford?'#8fd8ff':'#e0705a'}">
-            ${a.stone ? '刻まれている（倒れても失われない）' : '◆ '+cost+' SPで名を刻む'+(afford?'':'（所持 '+(S.shards||0)+'）')}</div>
+            ${a.stone ? '刻まれている（倒れても失われない）' : ''+cost+' SPで名を刻む'+(afford?'':'（所持 '+(S.shards||0)+'）')}</div>
         </div>`; }).join(''))+'</div>';
 }
 
@@ -22955,7 +22965,7 @@ bindRowTap(el('scr-tavern'), '[data-hire]', t=>{
 
 bindRowTap(el('scr-mem'), '[data-stone]', t=>{
   const r=stoneBind(+t.dataset.stone);
-  if(r.ok){ log(r.ally.name+'の名を結びの石碑に刻んだ'); toast(r.ally.name+'の名を刻んだ（◆ '+r.cost+' SP）'); }
+  if(r.ok){ log(r.ally.name+'の名を結びの石碑に刻んだ'); toast(r.ally.name+'の名を刻んだ（'+r.cost+' SP）'); }
   else if(r.why!=='もう刻まれている') toast('刻めない — '+(r.why||''), '#e0705a');
   renderKeepScroll('scr-mem', ()=>{ renderMem(); renderTown(); });
 });
@@ -22990,7 +23000,7 @@ function renderChar(){
     '<div class="row"><span class="k">クリ率 / 攻速 / 攻撃範囲</span><span>'+Math.round(st.crit)+'% / '+st.aspd.toFixed(2)+' / '+st.range.toFixed(2)+'</span></div>'+
     '<div class="row"><span class="k">移動速度 / 発見力</span><span>'+st.ms.toFixed(2)+' / '+st.mf+'</span></div>'+
     '<div class="row"><span class="k">所持金</span><span style="color:#d6b34a;font-weight:700">'+S.gold+' G</span></div>'+
-    '<div class="row"><span class="k">SP</span><span style="color:#8fd8ff;font-weight:700">◆ '+(S.shards||0)+'</span></div>'+
+    '<div class="row"><span class="k">SP</span><span style="color:#8fd8ff;font-weight:700">'+(S.shards||0)+'</span></div>'+
     '<div class="row"><span class="k">黒鉄</span><span style="text-align:right">'+oreLine(false)+'</span></div>'+
     masteryRow()+ relicRow()+ mossRow()+
     '<div class="row"><span class="k">最深到達 / ロスト回数</span><span>'+S.deepest+'階層 / '+S.deaths+'</span></div>'+
@@ -23043,7 +23053,7 @@ function renderTown(){
   el('town-line').innerHTML =
     `<b>${S.hero.name}</b>　Lv.${S.hero.lv}`
     + `　<span style="color:#d6b34a">${S.gold} G</span>`
-    + `　<span style="color:#8fd8ff">◆ ${S.shards||0}</span>`
+    + `　<span style="color:#8fd8ff">SP ${S.shards||0}</span>`
     + (livingParty().length ? `　仲間 ${livingParty().length}` : '')
     + (need ? `<br><span style="color:#ffb08a"><i class="pi pi-warn"></i> 壊れかけの装備が ${need} 点ある</span>` : '')
     + (S.grave ? `<br><span style="color:#7fe0c0">遺体は第${S.grave.depth}階層に残っている</span>` : '');
@@ -23070,7 +23080,7 @@ const uds=unlockedDepths();
   el('m-stash-sub').textContent = `${itemStacks(S.stash).length} / ${stashCap()}`;
   const buyable = UPGRADES.filter(u=>upgLv(u.id)<u.max && (S.shards||0)>=upgCost(u,upgLv(u.id))).length
                 + unlockedUlts().filter(u=>ultCanUp(u.id)).length;
-  el('m-upg-sub').textContent   = buyable ? `${buyable}件 習得可能` : `◆ ${S.shards||0} SP`;
+  el('m-upg-sub').textContent   = buyable ? `${buyable}件 習得可能` : `${S.shards||0} SP`;
   const w=S.hero.equip.weapon;
   const fc=upCheck(w, false);
   const fgSub=el('m-forge-sub');
@@ -23101,7 +23111,7 @@ const uds=unlockedDepths();
      ここでは同じ数字を件数バッジ1つに畳んで、ボタンはアイコンと名前だけにする。 */
   el('hub-name').textContent = S.hero.name;
   el('hub-gold').textContent = S.gold + ' G';
-  el('hub-sp').textContent = '◆ ' + (S.shards||0);
+  el('hub-sp').textContent = 'SP ' + (S.shards||0);
   const graveEl=el('hub-grave');
   if(S.grave){ graveEl.style.display=''; graveEl.textContent='遺体は第'+S.grave.depth+'階層'; }
   else graveEl.style.display='none';
@@ -24322,7 +24332,7 @@ function upgDetailHTML(u){
   if(stt==='locked') act=`<div class="skd-why"><i class="pi pi-lock"></i> ${tierDef(upgTier(u)).via}と開く</div>`;
   else if(stt==='noreq'){ const n=UPGRADES.find(x=>x.id===upgNeed(u)); act=`<div class="skd-why">先に「${n?n.nm:upgNeed(u)}」を覚える</div>`; }
   else if(stt==='maxed') act='<div class="skd-max">最大</div>';
-  else act=`<button class="${stt==='afford'?'primary':'ghost'}" data-upg="${u.id}">◆ ${cost} SP で Lv.${lv+1}</button>`;
+  else act=`<button class="${stt==='afford'?'primary':'ghost'}" data-upg="${u.id}">${cost} SP で Lv.${lv+1}</button>`;
   if(tech && lv>0){
     const on=skillEquipped()===tech;
     act += on ? '<span class="skd-on">枠2にセット中</span>'
@@ -24332,7 +24342,7 @@ function upgDetailHTML(u){
       <span>Lv.${lv} / ${u.max}</span></div>${lines.join('')}<div class="skd-a">${act}</div>`;
 }
 function renderUpg(){
-  el('upg-gold').innerHTML = '<span style="color:#8fd8ff">◆ '+(S.shards||0)+' SP</span>';
+  el('upg-gold').innerHTML = '<span style="color:#8fd8ff">'+(S.shards||0)+' SP</span>';
   const vis=upgVisible();
   if(!_upgSel || !vis.some(u=>u.id===_upgSel)){
     // 最初に開いたときは、いま強化できる物のうち一番左上を選んでおく（札が空だと何をする画面か分からない）
@@ -24389,7 +24399,7 @@ function ultHTML(u){
       ? '<span style="color:#7fe0c0">技レベル上限</span>'
       : `<button class="${can?'primary':'ghost'}" data-ultup="${u.id}"
            style="width:auto;padding:5px 12px;font-size:12px;margin-top:4px">
-           ◆ ${cost} で Lv.${lv+1}</button>`}</div>
+           ${cost} SP で Lv.${lv+1}</button>`}</div>
   </div>`;
 }
 function renderUlts(){
@@ -24646,6 +24656,11 @@ function tickArtRename(dt){
   if(!S.run || !S.hero){ _artNamePend=null; return; }   // 探索が終わったら流す
   _artNamePend.t -= dt;
   if(_artNamePend.t > 0) return;
+  if(document.querySelector('.modal.on')) return;
+  if(!S.tutArt){
+    if(_tutPend==='art') _tutPend=null;
+    openTut('art'); return;
+  }
   const id=_artNamePend.id; _artNamePend=null;
   if(_artFlashLog){ log(_artFlashLog); _artFlashLog=null; }
   openArtRename(id, true);
@@ -24702,9 +24717,13 @@ function commitArtRename(reset){
 /* ---------- 初めてだけ出す短い案内（閃き・大技） ----------
    初めて閃いたとき／初めて大技を覚えたときに1回だけ、窓で2〜3行。戦っている最中に出るので、
    開いているあいだは盤面を止め、閉じたら続きから戻す（名前の窓と同じ作法）。
-   出す時機は「他の窓・帯・知らせが片付いてから」——閃きなら名前の窓のあと、
+   出す時機は「他の窓・帯・知らせが片付いてから」——閃きなら名前の窓より前、
    大技なら習得の帯のあと。出したらすぐ S の旗を立てる（セーブに残る＝二度目は出ない）。 */
 const TUTS={
+  dash:{flag:'tutDash', title:'瞬歩を使ってみよう',
+    lines:()=>['移動中に画面を短くタップすると、その方向へ瞬歩する。',
+      '止まっているときは、タップした方向へ踏み込む。PCでは X キー。',
+      '出始めに攻撃を避けられる。連続では使えないので、少し待とう。']},
   art:{flag:'tutArt', title:'技を閃いた',
     lines:()=>['戦ううちに技を閃いた。',
       '右の技ボタンの一番上（武器技）で撃てる。',
@@ -24716,14 +24735,17 @@ const TUTS={
         '撃つと約'+(u?Math.round(ultCooldown(u)):26)+'秒は撃てない。外周が満ちたら再び撃てる。']; }},
 };
 let _tutPend=null, _tutWait=0, _tutOpen=null;
+const _tutQueue=[];
 function queueTut(id){
   const t=TUTS[id];
-  if(!t || S[t.flag] || _tutPend===id) return;
+  if(!t || S[t.flag] || _tutPend===id || _tutQueue.includes(id)) return;
+  if(_tutPend){ _tutQueue.push(id); return; }
   _tutPend=id; _tutWait=0.6;
 }
 function tickTut(dt){
+  if(!_tutPend && _tutQueue.length){ _tutPend=_tutQueue.shift(); _tutWait=0.6; }
   if(!_tutPend) return;
-  if(!S.run || !S.hero){ _tutPend=null; return; }
+  if(!S.run || !S.hero){ _tutPend=null; _tutQueue.length=0; return; }
   /* 他の窓・演出・帯が出ているあいだは待つ（重ねて出さない） */
   if(_artNamePend || _feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
   _tutWait-=dt;
@@ -24733,6 +24755,7 @@ function tickTut(dt){
 function openTut(id){
   const t=TUTS[id]; if(!t || S[t.flag]) return;
   S[t.flag]=true;
+  if(id==='art') S.tutArtEquipPending=true;
   if(window.ABYSS_SAVE) window.ABYSS_SAVE.request();
   _tutOpen=id;
   el('tut-title').textContent=t.title;
@@ -24742,10 +24765,11 @@ function openTut(id){
 }
 function closeTut(){
   if(!_tutOpen) return;
-  _tutOpen=null;
+  const was=_tutOpen; _tutOpen=null;
   el('m-tut').classList.remove('on');
   pauseGame(false);
   last=performance.now();
+  if(was==='art') tickArtRename(0);
 }
 bindTap(el('tut-ok'), closeTut);
 bindTap(el('an-ok'),    ()=>commitArtRename(false));
@@ -25716,6 +25740,8 @@ function closeBag(){
    装備を替えたいときに能力値の壁を毎回スクロールさせない。 */
 function openStat(){
   if(!S.run || !S.hero) return;
+  if(S.tutArtEquipPending){ S.tutArtEquipSeen=true; S.tutArtEquipPending=false; window.ABYSS_SAVE?.request(); }
+  el('statbtn').classList.remove('art-guide');
   S.screen='stat';
   el('hud').classList.remove('on');
   renderBag();                       // 中身の組み立ては持ち物と共通
@@ -26625,7 +26651,7 @@ bindTap(el('dbg-reset'), ()=>{
   S.stash=[];S.legendStash=[];S.gold=0;S.deepest=1;S.bossClear=0;S.deaths=0;S.deathPressure={};S.deathStreak=null;S.starterAllyGiven=false;S.upg={};S.shop=[];S.startDepth=1;S.grave=null;
   S.lastDepth=1; S.deepestBack=0; S.cleared=0; S.bld={stash:1}; S.legacyBoons=[]; S.shards=0; S.shardsRun=0; S.ore={};
   S.fallen=[]; S.deathAdBonus=0; S.beacons=[];
-  S.greatKills=0; S.ult=null; S.ultLv={}; S.tutArt=false; S.tutUlt=false; S.curses=[]; S.curseWeek=-1;
+  S.greatKills=0; S.ult=null; S.ultLv={}; S.tutArt=false; S.tutUlt=false; S.tutDash=false; S.tutArtEquipPending=false; S.tutArtEquipSeen=false; _tutQueue.length=0; S.curses=[]; S.curseWeek=-1;
   S.carry=[];S.gachaDay='';refreshGacha();
   /* 名前も消してタイトルへ戻す。「全消去」と言っておいて名前だけ残るのは、
      消えたのかどうかが分からない一番よくない形。 */
@@ -26955,7 +26981,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261130-break9"></script>
+<script src="game-feel.js?v=20261202-corpses"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261126-weakflash"></script>

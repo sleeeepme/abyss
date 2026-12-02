@@ -73,10 +73,7 @@ R.artTut = await pg.evaluate(async ()=>{
   tryFlashArt('sword'); RNG=RNG0;
   const o={};
   stepSim(0.5); o.notYet=!document.getElementById('m-tut').classList.contains('on');
-  stepSim(1.6); o.nameOpen=document.getElementById('m-artname').classList.contains('on') && !document.getElementById('m-tut').classList.contains('on');
-  closeArtRename();
-  stepSim(0.5); o.waitsForBanner=true;
-  stepSim(2.5,{draw:true});
+  stepSim(1.6); o.beforeName=!el('m-artname').classList.contains('on');
   o.shown=document.getElementById('m-tut').classList.contains('on') && S.tutArt===true;
   o.paused=gamePaused()===true;
   o.text=document.getElementById('tut-body').textContent.split('\n').length>=2 && document.getElementById('tut-body').textContent.split('\n').length<=3;
@@ -85,8 +82,12 @@ R.artTut = await pg.evaluate(async ()=>{
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-art.png'}); }
 R.artTutClose = await pg.evaluate(()=>{
-  const x0=P.x; closeTut();
-  return {closed:!document.getElementById('m-tut').classList.contains('on'), resumed:gamePaused()===false};
+  closeTut();
+  const nameAfter=el('m-artname').classList.contains('on');
+  closeArtRename(); updateHUD();
+  const guide=el('statbtn').classList.contains('art-guide');
+  openStat(); const guideDismissed=!S.tutArtEquipPending && S.tutArtEquipSeen; closeStat();
+  return {nameAfter,guide,guideDismissed,closed:!document.getElementById('m-tut').classList.contains('on'), resumed:gamePaused()===false};
 });
 R.artTutOnce = await pg.evaluate(()=>{
   S.arts={}; const RNG0=RNG; RNG=()=>0; tryFlashArt('sword'); RNG=RNG0;

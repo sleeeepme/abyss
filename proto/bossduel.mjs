@@ -26,14 +26,14 @@ R.fill = await run(5, `
   const max0=boss.brkMax;
   let n=0; while(!(boss.broken>0) && n<200){ hitEnemy(boss, st0, 1); n++; }
   return {max0, hits:n, broken:boss.broken, brkN:boss.brkN, max1:boss.brkMax,
-    ok: max0===30 && n>=15 && n<=30 && boss.broken===3.0 && Math.abs(boss.brkMax-36)<1e-6};
+    ok: max0===30 && n===43 && boss.broken===3.0 && Math.abs(boss.brkMax-36)<1e-6};
 `);
 R.vuln = await run(5, `
   const dmg=()=>{ RNG=mulberry32(7); const h=boss.hp; hitEnemy(boss, st0, 1); return h-boss.hp; };
   const d0=dmg(); boss.recover=1; const dr=dmg(); boss.recover=0;
   boss.broken=2; const db=dmg(); boss.broken=0;
   return {d0, dr, db, rr:+(dr/d0).toFixed(2), rb:+(db/d0).toFixed(2),
-    ok: Math.abs(dr/d0-1.2)<0.06 && Math.abs(db/d0-1.3)<0.06};
+    ok: Math.abs(dr/d0-1.2)<0.06 && Math.abs(db/d0-1.5)<0.06};
 `);
 R.hurt = await run(5, `
   boss.brk=10; S.hero.hpNow=stats(S.hero).maxHp; FEEL.just=0; P.invuln=0;
@@ -52,7 +52,7 @@ R.blunt = await run(5, `
   const g=boss.brk-b0;
   boss.brk=0; addStatus(boss,'stagger',1);
   return {blunt:g, stagger:boss.brk, staggerImmune: !hasStatus(boss,'stagger'),
-    ok: g>=1.5 && boss.brk===3 && !hasStatus(boss,'stagger')};
+    ok: Math.abs(g-1.05)<1e-6 && Math.abs(boss.brk-2.1)<1e-6 && !hasStatus(boss,'stagger')};
 `);
 
 /* ============ 2. 妨害 ============ */
@@ -71,7 +71,7 @@ R.interrupt = await run(5, `
   r.waveBlocked=!boss.cast.intr;
   duelCtx={kind:'ult', hit:[]}; hitEnemy(boss, st0, 1); duelCtx=null;
   r.waveStill=!!boss.cast;
-  r.ok = intr0 && r.cast===null && r.recover===1.2 && r.noIntr==='slam' && r.brk===17
+  r.ok = intr0 && r.cast===null && r.recover===1.2 && r.noIntr==='slam' && Math.abs(r.brk-11.9)<1e-6
       && r.againBlocked && r.thirdIntr && r.waveBlocked && r.waveStill;
   return r;
 `);
@@ -100,13 +100,13 @@ const mikiri = (leaveAt) => run(5, `
 {
   const late=await mikiri(0.15), early=await mikiri(0.6);
   R.mikiri={late, early,
-    ok: late.mikiri>0 && late.gain===8 && late.after===0 && late.d1>late.d2*1.5
+    ok: late.mikiri>0 && Math.abs(late.gain-5.6)<1e-6 && late.after===0 && late.d1>late.d2*1.5
      && !(early.mikiri>0) && early.gain===0};
 }
 R.mikiriDash = await run(5, `
   FEEL.just=0.2; FEEL.justUsed=false;
   const hp=S.hero.hpNow; hitPlayer(boss, 50);
-  return {mikiri:P.mikiri, brk:boss.brk, hpSame:S.hero.hpNow===hp, ok: P.mikiri>0 && boss.brk===8 && S.hero.hpNow===hp};
+  return {mikiri:P.mikiri, brk:boss.brk, hpSame:S.hero.hpNow===hp, ok: P.mikiri>0 && Math.abs(boss.brk-5.6)<1e-6 && S.hero.hpNow===hp};
 `);
 
 /* ============ 4. 隙・連携・段階 ============ */
@@ -180,7 +180,7 @@ R.hud = await run(5, `
   boss.brk=0; boss.broken=1.5; boss.brkT=3; updateHUD();
   const w2=el('bossbrk').style.width, down=el('bossbk').className, nm=el('bossname').textContent;
   return {hidden, w1, hot, w2, down, nm,
-    ok: hidden && parseFloat(w1)===90 && hot.includes('hot') && parseFloat(w2)===50 && down.includes('down') && nm.includes('ブレイク')};
+    ok: hidden && parseFloat(w1)===90 && hot.includes('hot') && parseFloat(w2)===50 && down.includes('down') && nm===boss.name};
 `);
 
 /* ============ 7. 仲間もボスの予兆を見て避ける ============ */

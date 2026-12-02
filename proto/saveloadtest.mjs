@@ -33,6 +33,22 @@ await check('old saves receive the initial warehouse and keep upgraded levels',a
     assert.deepEqual(await page.evaluate(()=>[bldLv('stash'),hubUnlocked('stash'),bldLv('forge')]),[expected,true,2]);
   }
 });
+await check('tutorial flags, status guidance and undead corpses survive reload',async()=>{
+  await page.evaluate(()=>{
+    S.hero=newHero();S.upg={};startRun(4);P.invuln=999;
+    const e=W.enemies.find(e=>!e.boss&&!e.uniq&&!e.undying);
+    e.fam=FAMILY.find(f=>f.id==='undead');e.aff=[];
+    W.enemies=[e];killEnemy(e);
+    S.tutDash=true;S.tutArt=true;S.tutArtEquipPending=true;S.tutArtEquipSeen=false;
+    setScreen('none');
+  });
+  await flush();await reload();await resume();
+  assert.deepEqual(await page.evaluate(()=>{
+    setScreen('none');const r=W.risen[0];
+    return {dash:S.tutDash,art:S.tutArt,pending:S.tutArtEquipPending,seen:S.tutArtEquipSeen,
+      corpse:!!r?.e.dead,timer:r?.t>55&&r.t<=60};
+  }),{dash:true,art:true,pending:true,seen:false,corpse:true,timer:true});
+});
 await check('trial relic drop survives reload and becomes permanent only on pickup',async()=>{
   const before=await page.evaluate(()=>{
     S.hero=newHero();S.hero.party=[];S.relics=[];S.relicEq=[];S.upg={};

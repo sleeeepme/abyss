@@ -164,10 +164,10 @@ R.undeadRises = await pg.evaluate(()=>{
   for(let i=0;i<40 && e.dead;i++){ TH.step(1); waited+=1; }
   const up = !e.dead && W.enemies.includes(e);
   const full = e.hp===e.maxHp;
-  // 二度目は何も出さない
+  // 復活後も経験値だけを得る
   const xp1=S.hero.xp, gold1=S.run.gold, drops1=W.drops.length;
   e.hp=1; killEnemy(e);
-  const secondReward = S.hero.xp>xp1 || S.run.gold>gold1 || W.drops.length>drops1;
+  const secondReward = S.hero.xp>xp1 && S.run.gold===gold1 && W.drops.length===drops1;
   /* 起き上がるのは倒れた場所。ただし立ってからは歩き出すので、
      ぴったり同じ座標では見ない——「その辺から起きた」かどうかで見る。 */
   /* 立った場所そのものは、時間を進めずに確かめる。
@@ -191,9 +191,9 @@ R.undeadRises = await pg.evaluate(()=>{
           waitsAMinute: stillDown,
           risesAfter: up && full,
           renamed: /^甦った/.test(e.name),
-          noSecondPayout: !secondReward,
+          secondXpOnly: secondReward,
           ok: goneAtOnce && gotReward && stillDown && up && full
-              && /^甦った/.test(e.name) && !secondReward};
+              && /^甦った/.test(e.name) && secondReward};
 });
 
 // 2-b. 起き上がるのは亡者だけ。主も分身も戻らない。階を出れば忘れる。

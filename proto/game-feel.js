@@ -37,6 +37,37 @@ function feelEntityOffset(e){
   return {x:m.recoilX*recoil,y:m.recoilY*recoil};
 }
 /* 眷属は主人公の後、照明の前に描く。攻撃・追従の座標は本編のまま。 */
+/* 復活待ちの亡者。床に横たわる骨と衣を残し、目の灯りで再生中と伝える。 */
+function drawFeelUndeadCorpses(camX,camY){
+  const grid=[
+    '....................',
+    '..HHH...............',
+    '.HBBBH..CCCC..CC....',
+    '.HBEHHCCBBBCCCC.....',
+    '..HHH..BBBBBB..CC...',
+    '.....CC.CBC..CCCC...',
+    '....CC..CBC.....CC..',
+    '....................'];
+  const colors={H:'#55584d',B:'#a3a18b',C:'#4f5954',E:'#a6dfb0'};
+  for(const r of W.risen||[]){
+    const e=r.e;
+    if(!e?.dead || !tileSeen(e.x,e.y) || enemyLit(e)==='hidden') continue;
+    const x=e.x*TS-camX,y=e.y*TS-camY;
+    if(x<-80||y<-80||x>innerWidth+80||y>innerHeight+80) continue;
+    const q=Math.max(1,Math.round(TS/20)), ox=Math.round(x-10*q), oy=Math.round(y-2*q);
+    ctx.save();
+    drawFeelGroundShadow(x,y+q*3,TS*.8,.65);
+    for(let j=0;j<grid.length;j++) for(let i=0;i<grid[j].length;i++){
+      const c=grid[j][i];if(c==='.')continue;
+      ctx.fillStyle=colors[c];ctx.fillRect(ox+i*q,oy+j*q,q,q);
+    }
+    const pulse=.35+.3*Math.sin(performance.now()/(r.t<5?100:500));
+    ctx.globalAlpha=pulse;ctx.fillStyle='#bcffce';ctx.fillRect(ox+3*q,oy+3*q,q,q);
+    ctx.globalAlpha=1;
+    if(Math.hypot(e.x-P.x,e.y-P.y)<3.2) label(r.t<5?'起き上がりそうだ':'再生中',x,y-TS*.35,'#a6c6ad',.75);
+    ctx.restore();
+  }
+}
 function drawFeelKins(camX,camY){
   [S.hero, ...livingParty()].forEach(h=>{
     if(!h || h.dead) return;
