@@ -16301,8 +16301,7 @@ function marethHandDraw(e, sx, sy){
   const wind = H.st==='wind' ? 1-H.t/MARETH.handWind : 0;
   if(H.st==='wind'){                                           // 叩く所の予兆（当たる円そのもの）
     const tx=H.tx*TS-(e.x*TS-sx), ty=H.ty*TS-(e.y*TS-sy), rad=MARETH.handR*TS;
-    ctx.fillStyle='rgba(255,90,70,'+(0.10+wind*0.22)+')'; ctx.beginPath(); ctx.arc(tx,ty,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba(255,90,70,'+(0.55+wind*0.45)+')'; ctx.lineWidth=2+wind*2; ctx.beginPath(); ctx.arc(tx,ty,rad,0,7); ctx.stroke();
+    teleOpen(); teleCircle(tx,ty,rad,teleWo(0.10+wind*0.22,0.55+wind*0.45)); teleFlush();
   }
   marethHandSprite(sx, sy, k, wind, H.hold, e.hit>0, H.lean||0, Math.max(0,(H.slap||0)/0.22), Math.round(H.sx*7+H.sy*3)%9);
   if(e.confT>0){ ctx.fillStyle='#c9a0e8'; ctx.font='bold '+Math.round(TS*0.4)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('?', sx, sy-TS*0.9+Math.sin(nowSec()*8)*2); }
@@ -16343,9 +16342,7 @@ function drawMarethGround(camX, camY){
   for(const f of (W.mlights||[])){
     if(f.done || f.t==null) continue;
     const sx=f.x*TS-camX, sy=f.y*TS-camY, p=1-f.t/MARETH.lightTele, rad=MARETH.lightR*TS;
-    ctx.fillStyle='rgba(255,90,70,'+(0.10+p*0.22)+')'; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba(255,90,70,'+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx,sy,rad*p,0,7); ctx.stroke();
+    teleOpen(); teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45)); teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5)); teleFlush();
   }
 }
 /* 上に重ねる物：降る光・輪・服数・混乱・砂時計の数字 */
@@ -16400,27 +16397,28 @@ function drawMarethOver(camX, camY){
 }
 /* マレットの技の予兆（drawBossCast から） */
 function marethDrawCast(e, sx, sy, R, m, p){
-  const c=e.cast, id=c.id, ox=e.x*TS-sx, oy=e.y*TS-sy, warn='255,90,70';
+  const c=e.cast, id=c.id, ox=e.x*TS-sx, oy=e.y*TS-sy;
   if(id==='offer' || id==='hands'){                           // 当たらない：白い破線の小さな輪
-    ctx.setLineDash([4,4]); ctx.strokeStyle='rgba(240,232,210,'+(0.4+p*0.5)+')'; ctx.lineWidth=2;
-    (c.spots||[]).forEach(sp=>{ ctx.beginPath(); ctx.arc(sp.x*TS-ox, sp.y*TS-oy, TS*(id==='hands'?0.55:0.4), 0, 7); ctx.stroke(); });
-    ctx.setLineDash([]);
+    teleOpen();
+    (c.spots||[]).forEach(sp=>{ teleCircle(sp.x*TS-ox, sp.y*TS-oy, TS*(id==='hands'?0.55:0.4), {col:{r:240,g:232,b:210},edge:0.4+p*0.5,dash:true}); });
+    teleFlush();
   }else if(id==='reach'){
+    teleOpen();
     (c.spots||[]).forEach(sp=>{
       const x=sp.x*TS-ox, y=sp.y*TS-oy, rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')'; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,rad*p,0,7); ctx.stroke();
-      marethHandSprite(x, y+TS*0.2, p*0.45, 0, null, false, 0, 0, 5);   // 指先が床から覗く
+      teleCircle(x,y,rad,teleWo(0.10+p*0.22,0.55+p*0.45));
+      teleCircle(x,y,rad*p,teleProg(0.25+p*0.5));
     });
+    teleFlush();
+    (c.spots||[]).forEach(sp=>{ marethHandSprite(sp.x*TS-ox, sp.y*TS-oy+TS*0.2, p*0.45, 0, null, false, 0, 0, 5); });   // 指先が床から覗く
   }else if(id==='lightfall'){                                 // 頭上へ光が昇る（落ちる所は1本ずつ別に出る）
     ctx.fillStyle='rgba(255,224,150,'+(0.2+p*0.5)+')'; ctx.fillRect(Math.round(sx-2), 0, 4, Math.round(sy-R));
   }else if(id==='confuse' || id==='giveall'){
-    const col=id==='confuse'?'180,138,224':'232,168,58', rad=(e.r+1.2)*TS;
-    ctx.fillStyle='rgba('+col+','+(0.10+p*0.22)+')'; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.fill();
-    if(id==='confuse') ctx.setLineDash([TS*0.5, TS*0.3]);
-    ctx.strokeStyle='rgba('+col+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx,sy,rad*p,0,7); ctx.stroke();
+    const col=id==='confuse'?{r:180,g:138,b:224}:{r:232,g:168,b:58}, rad=(e.r+1.2)*TS;
+    teleOpen();
+    teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45,{col,dash:id==='confuse'}));
+    teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5));
+    teleFlush();
   }else if(id==='hourglass'){                                 // 頭上の砂時計：上の砂が落ちきったら返る
     const u=Math.max(2, Math.round(TS/8)), x=sx, y=sy-R-TS*0.9;
     ctx.fillStyle='#1a1014'; ctx.fillRect(x-4*u, y-5*u, 8*u, u); ctx.fillRect(x-4*u, y+4*u, 8*u, u);
@@ -19628,7 +19626,7 @@ function draw(){
     // まだ開いていないタイルの上にいる相手は描かない（床と足並みを揃える）
     if(stoneTell && !engulfed && (tileSeen(e.x,e.y) || tileSeen(stoneTell.x,stoneTell.y))){
       const m=stoneMoveFor(e);
-      if(m) uiLater(()=>drawFeelStoneMove(m,stoneTell,camX,camY,1-e.tele/m.wind,false));
+      if(m) uiLater(()=>drawStoneMoveDots(m,stoneTell,camX,camY,1-e.tele/m.wind,false));
     }
     if(!tileSeen(e.x, e.y)) return;
     /* 暗幕のあいだは、明かりの外にいる相手も見えない。
@@ -19641,8 +19639,7 @@ function draw(){
     if(blinded && !e.boss && !e.dead && Math.hypot(e.x-P.x, e.y-P.y) >= BLIND_DARK){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
-        ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        drawEnemyTeleRing(sx,sy,p,0.05);
       }
       return;
     }
@@ -19654,8 +19651,7 @@ function draw(){
       if(Math.hypot(e.x-P.x, e.y-P.y) > e.lurk){
         if(e.tele>0 && !stoneTell){
           const p=1-e.tele/e.arch.tele;
-          ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-          ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+          drawEnemyTeleRing(sx,sy,p,0.05);
         }
         return;
       }
@@ -19667,8 +19663,7 @@ function draw(){
     if(litSt==='hidden'){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
-        ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        drawEnemyTeleRing(sx,sy,p,0.05);
       }
       return;
     }
@@ -19696,8 +19691,7 @@ function draw(){
     if(e.tele>0 && !e.boss && !engulfed && !stoneTell){
       const p=1-e.tele/e.arch.tele;
       uiLater(()=>{
-        ctx.strokeStyle='rgba(255,110,80,'+(0.4+p*0.55)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        drawEnemyTeleRing(sx,sy,p,0.15);
       });
     }
     /* 絵があるならそちらを出す。**無ければ今までの図形のまま。**
@@ -20445,7 +20439,7 @@ function draw(){
       ctx.strokeStyle='rgba(127,224,192,'+(1-p)+')'; ctx.lineWidth=3;
       ctx.beginPath(); ctx.arc(f.x*TS-camX,f.y*TS-camY,TS*(0.4+p*2.2),0,7); ctx.stroke();
     }
-    if(f.t==='stoneImpact') drawFeelStoneMove(f.move,f,camX,camY,f.life/f.max,true);
+    if(f.t==='stoneImpact') drawStoneMoveDots(f.move,f,camX,camY,f.life/f.max,true);
     if(f.t==='shock'){          // ボスの叩きつけ（着弾）・咆哮・変身・部位破壊の輪
       /* 2026-11-05 ユーザー指定「発生する円形の衝撃波は消えるまでの尺はそのままで拡がりながら消えていくようにして」：
          前は出た瞬間から半径 r いっぱいの円で、その場で薄れて消えていた。
@@ -25421,6 +25415,148 @@ bindRowTap(el('m-wear'), '[data-wear]', n=>{
 bindTap(el('wear-cancel'), closeWearPick);
 
 /* ---------- 操作説明 / 凡例 ---------- */
+/* ---------- 予兆をドットで描く ----------
+   予兆の図形（当たり判定と同じ形）を、ゲームの絵と同じ1ドット（TS/16）の粒で描く。
+   形の判定は画面座標の式をそのまま使い、ドットのマス目（世界に固定。画面が動いても粒は動かない）の
+   中心がその図形の中にあるかで塗る。縁は「図形の中で、隣のマスが外にある粒」＝縁取りは1ドット。
+   塗りは4x4のBayer網掛け、満ちていく進みは白い網掛け／白い縁。
+   粒は小さな四角として1回の fill にまとめて描く（裏画用紙へ書いて拡大する方式は、
+   putImageData＋drawImage の往復が1図形ごとに掛かって旧canvas版の3〜5倍遅かったので採らなかった）。
+   作業用の配列は使い回しで、毎フレームの確保は無い。 */
+const TELE_BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const TELE_WARN={r:255,g:90,b:70}, TELE_WHITE={r:255,g:255,b:255};
+const TELE={w:0,h:0,mask:null,cov:null,D:1,i0:0,j0:0,ox:0,oy:0,open:false,rE:[],rF:[],
+  lx0:1e9,ly0:1e9,lx1:-1,ly1:-1};
+function teleOpen(){
+  const T=TELE;
+  const D=TS/16, w=Math.ceil(innerWidth/D)+3, h=Math.ceil(innerHeight/D)+3;
+  if(T.w!==w || T.h!==h){ T.mask=new Uint8Array(w*h); T.cov=new Uint8Array(w*h); T.w=w; T.h=h; T.lx1=-1; }
+  for(let j=T.ly0;j<=T.ly1;j++) T.cov.fill(0, j*w+T.lx0, j*w+T.lx1+1);   // 前回の検証用の記録を消す
+  T.lx0=1e9; T.ly0=1e9; T.lx1=-1; T.ly1=-1;
+  const camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2;
+  T.D=D; T.i0=Math.floor(camX/D); T.j0=Math.floor(camY/D); T.ox=T.i0*D-camX; T.oy=T.j0*D-camY;
+  T.open=true;
+}
+function teleFlush(){ TELE.open=false; }
+/* 溜めた粒（x,y,w,h の並び）を色と濃さを決めて1回で塗る。位置は端末の1画素に丸める */
+function telePaint(list,col,a){
+  if(!list.length || !(a>0)) return;
+  const k=_dpr||1;
+  ctx.fillStyle='rgba('+col.r+','+col.g+','+col.b+','+Math.min(1,a).toFixed(3)+')';
+  ctx.beginPath();
+  for(let n=0;n<list.length;n+=4){
+    const x0=Math.round(list[n]*k)/k, y0=Math.round(list[n+1]*k)/k, x1=Math.round((list[n]+list[n+2])*k)/k, y1=Math.round((list[n+1]+list[n+3])*k)/k;
+    ctx.rect(x0,y0,x1-x0,y1-y0);
+  }
+  ctx.fill(); list.length=0;
+}
+/* 1ドットの線（放射状の線など）。dash＝2粒ごとに抜く */
+function teleLine(x1,y1,x2,y2,col,a,dash){
+  const T=TELE, D=T.D, L=Math.hypot(x2-x1,y2-y1), n=Math.max(1,Math.ceil(L/(D*0.5))), seen=new Set(), r=T.rE;
+  for(let s=0;s<=n;s++){
+    const x=x1+(x2-x1)*s/n, y=y1+(y2-y1)*s/n, i=Math.floor((x-T.ox)/D), j=Math.floor((y-T.oy)/D), key=i*65536+j;
+    if(seen.has(key)) continue; seen.add(key);
+    if(dash && ((seen.size-1)&3)>=2) continue;          // 線に沿って2粒描いて2粒空ける
+    r.push(i*D+T.ox, j*D+T.oy, D, D);
+  }
+  telePaint(r,col,a);
+}
+/* 図形1つ。test(x,y)＝画面座標の点が図形の中か。bb＝画面座標の外接の四角。
+   o: col(色)・fill(網掛けの濃さ 0..1)・edge(縁の濃さ 0..1)・dash・ph(破線の位相)・hit(当たりの記録に残す) */
+function teleArea(bx0,by0,bx1,by1,test,o){
+  const T=TELE, D=T.D, W=T.w, H=T.h;
+  let ci0=Math.floor((bx0-T.ox)/D)-1, ci1=Math.ceil((bx1-T.ox)/D)+1, cj0=Math.floor((by0-T.oy)/D)-1, cj1=Math.ceil((by1-T.oy)/D)+1;
+  if(ci1<0||cj1<0||ci0>=W||cj0>=H) return;
+  ci0=Math.max(0,ci0); cj0=Math.max(0,cj0); ci1=Math.min(W-1,ci1); cj1=Math.min(H-1,cj1);
+  const M=T.mask;
+  for(let j=cj0;j<=cj1;j++){ const y=(j+0.5)*D+T.oy, row=j*W;
+    for(let i=ci0;i<=ci1;i++) M[row+i]=test((i+0.5)*D+T.ox, y)?1:0; }
+  const col=o.col||TELE_WARN, fa=o.fa==null?0.62:o.fa, thr=(o.fill||0)*16, ea=o.edge||0, dash=!!o.dash, ph=o.ph|0, hit=!!o.hit;
+  const rE=T.rE, rF=T.rF;
+  for(let j=cj0;j<=cj1;j++){ const row=j*W, gj=T.j0+j, yy=j*D+T.oy;
+    let run=-1;                                       // 縁の連なりは横にまとめて1つの四角にする
+    for(let i=ci0;i<=ci1+1;i++){
+      let isEdge=false;
+      if(i<=ci1 && M[row+i]){
+        if(hit) T.cov[row+i]=1;
+        const gi=T.i0+i;
+        const edge = i===ci0||i===ci1||j===cj0||j===cj1 || !M[row+i-1] || !M[row+i+1] || !M[row+i-W] || !M[row+i+W];
+        if(edge){ isEdge = ea>0 && !(dash && (((gi+gj+ph)&3)>=2)); }
+        else if(thr>0 && TELE_BAYER[(gi&3)|((gj&3)<<2)]<thr) rF.push(i*D+T.ox, yy, D, D);
+      }
+      if(isEdge){ if(run<0) run=i; }
+      else if(run>=0){ rE.push(run*D+T.ox, yy, (i-run)*D, D); run=-1; }
+    }
+  }
+  if(hit){ if(ci0<T.lx0)T.lx0=ci0; if(cj0<T.ly0)T.ly0=cj0; if(ci1>T.lx1)T.lx1=ci1; if(cj1>T.ly1)T.ly1=cj1; }
+  telePaint(rF,col,fa); telePaint(rE,col,ea);
+}
+function teleCircle(cx,cy,r,o){
+  if(!(r>0)) return; const r2=r*r;
+  teleArea(cx-r,cy-r,cx+r,cy+r,(x,y)=>{ const dx=x-cx, dy=y-cy; return dx*dx+dy*dy<=r2; },o);
+}
+function teleRing(cx,cy,r0,r1,o){          // 内側 r0・外側 r1 の輪（内側が穴）
+  const a=r0*r0, b=r1*r1;
+  teleArea(cx-r1,cy-r1,cx+r1,cy+r1,(x,y)=>{ const dx=x-cx, dy=y-cy, d=dx*dx+dy*dy; return d<=b && d>=a; },o);
+}
+function teleSector(cx,cy,r,a,half,o,core){      // 扇（中心から半径 r・向き a±half）。core＝向きによらず当たる中心の円の半径
+  if(!(r>0)) return; const r2=r*r, c2=(core||0)*(core||0), ca=Math.cos(a), sa=Math.sin(a), ch=Math.cos(Math.min(Math.PI,half));
+  teleArea(cx-r,cy-r,cx+r,cy+r,(x,y)=>{ const dx=x-cx, dy=y-cy, d2=dx*dx+dy*dy; if(d2>r2) return false;
+    return half>=Math.PI || d2<=c2 || d2===0 || (dx*ca+dy*sa)>=Math.sqrt(d2)*ch; },o);
+}
+function teleBand(ox,oy,a,x0,x1,w,o){        // 向き a の帯。始点 (ox,oy)・長さ方向 x0..x1・半幅 w（中心線から両側）
+  const ca=Math.cos(a), sa=Math.sin(a), xs=[], ys=[];
+  [[x0,-w],[x0,w],[x1,-w],[x1,w]].forEach(q=>{ xs.push(ox+q[0]*ca-q[1]*sa); ys.push(oy+q[0]*sa+q[1]*ca); });
+  teleArea(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),(x,y)=>{
+    const dx=x-ox, dy=y-oy, u=dx*ca+dy*sa, v=-dx*sa+dy*ca; return u>=x0 && u<=x1 && v>=-w && v<=w; },o);
+}
+function teleCapsule(ox,oy,a,len,w,o){      // 両端が丸い帯（始点から len まで、半径 w）
+  const ca=Math.cos(a), sa=Math.sin(a), ex=ox+ca*len, ey=oy+sa*len, w2=w*w;
+  teleArea(Math.min(ox,ex)-w,Math.min(oy,ey)-w,Math.max(ox,ex)+w,Math.max(oy,ey)+w,(x,y)=>{
+    const dx=x-ox, dy=y-oy, u=Math.max(0,Math.min(len,dx*ca+dy*sa)), v=-dx*sa+dy*ca, du=dx*ca+dy*sa-u; return du*du+v*v<=w2; },o);
+}
+/* 検証用：直前に描いた図形（hit:true のもの）が、画面の点 (x,y) のマスを塗っているか */
+function teleCovAt(x,y){
+  const T=TELE; if(!T.cov) return false;
+  const i=Math.floor((x-T.ox)/T.D), j=Math.floor((y-T.oy)/T.D);
+  return i>=0&&j>=0&&i<T.w&&j<T.h && T.cov[j*T.w+i]===1;
+}
+/* 警告の赤。fa/ea＝旧canvas版の塗り・縁の不透明度（そのまま渡せる）。塗りは網掛けの濃さに直す */
+function teleWo(fa,ea,x){ return Object.assign({col:TELE_WARN,fill:Math.min(1,fa*1.4),fa:0.5,edge:Math.min(1,ea),hit:true},x||null); }
+function teleProg(ea,x){ return Object.assign({col:TELE_WHITE,fill:0,edge:Math.min(1,ea)},x||null); }
+/* 雑魚の予兆リング（攻撃が来る合図。広がる輪）。a0＝始めの濃さ */
+function drawEnemyTeleRing(sx,sy,p,a0){
+  teleOpen();
+  teleCircle(sx,sy,TS*(0.5+p*0.4),{col:{r:255,g:110,b:80},edge:Math.min(1,a0+p*0.45+0.25)});
+  teleFlush();
+}
+/* 石の層の固有技の床の印（旧 drawFeelStoneMove と同じ形・向き・濃さの意味。ドットで描く） */
+function drawStoneMoveDots(m,c,camX,camY,progress,impact){
+  const p=Math.max(0,Math.min(1,progress));
+  const col = impact ? (m.linger?{r:166,g:201,b:117}:{r:255,g:206,b:145}) : {r:255,g:152,b:110};
+  const ea = impact ? .36+.55*p : .55+.40*p, fa = impact ? .12+.22*p : .065+.10*p;
+  const ox=c.x*TS-camX, oy=c.y*TS-camY, a=c.angle, ca=Math.cos(a), sa=Math.sin(a);
+  const o={col,fill:Math.min(1,fa*1.4),fa:0.5,edge:Math.min(1,ea),hit:true};
+  teleOpen();
+  if(m.kind==='shots'){
+    for(const off of m.angles){
+      const b=a+off, cb=Math.cos(b), sb=Math.sin(b);
+      teleLine(ox+cb*.38*TS, oy+sb*.38*TS, ox+cb*m.reach*TS, oy+sb*m.reach*TS, col, Math.min(1,ea), true);
+    }
+  }else if(m.kind==='charge'){
+    teleCapsule(ox,oy,a,c.length*TS,m.width*TS,o);
+    const tip=Math.max(.28,c.length-.15), q=(u,v)=>[ox+(u*ca-v*sa)*TS, oy+(u*sa+v*ca)*TS];
+    const A=q(tip-.26,-.18), B=q(tip,0), C=q(tip-.26,.18);
+    teleLine(A[0],A[1],B[0],B[1],col,Math.min(1,ea)); teleLine(B[0],B[1],C[0],C[1],col,Math.min(1,ea));
+  }else if(m.kind==='sweep'){
+    teleSector(ox,oy,m.radius*TS,a,m.arc,o);
+  }else{
+    if(m.inner) teleRing(ox,oy,m.inner*TS,m.radius*TS,o); else teleCircle(ox,oy,m.radius*TS,o);
+    if(m.kind==='mark' && !impact) teleCircle(ox,oy,(.10+.42*(1-p))*TS,{col,edge:Math.min(1,ea)});
+  }
+  teleFlush();
+}
+
 /* ---------- ボスの範囲攻撃の予兆 ----------
    予兆で描く図形＝実際に当たる範囲、を厳守する。
    ここがズレた瞬間に「避けたのに当たった」が生まれ、
@@ -25434,39 +25570,30 @@ function drawBossCast(e, sx, sy, R){
   if(e.cast.follow) return;                          // 相方の技の構え：図形は相方の側が描く
   const m = e.cast.m || BOSS_MOVES[e.cast.id];
   const p = 1 - e.cast.t/e.cast.max;          // 0 → 1 で着弾
-  const warn = '255,90,70';
   ctx.save();
   if(MARETH_MOVES[e.cast.id]){ marethDrawCast(e, sx, sy, R, m, p); ctx.restore(); return; }
+  /* 図形はすべてドット（teleArea など）。形は当たり判定と同じ式のまま、描き方だけ粒にしてある。
+     fa／ea の数字は旧版の塗り・縁の不透明度で、意味（近づくほど濃く）はそのまま。 */
+  teleOpen();
+  const cam0x=P.x*TS-innerWidth/2, cam0y=P.y*TS-innerHeight/2;
+  const wx=x=>x*TS-cam0x, wy=y=>y*TS-cam0y;
 
   if(e.cast.id==='slam' || e.cast.id==='wave'){
     const rad = (e.cast.id==='slam' ? m.rad + e.r : m.rad*0.45) * TS;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')';
-    ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3;
-    ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke();
-    // 内側から満ちる輪で「あと何秒か」を出す
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.arc(sx,sy,rad*p,0,7); ctx.stroke();
+    teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45));
+    teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5));            // 内側から満ちる輪で「あと何秒か」を出す
 
   }else if(e.cast.id==='cleave'){
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    teleSector(sx,sy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4));
+    teleSector(sx,sy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='burst'){
     // 放射状の線が伸びて「全方位に来る」を予告する
     const n=8;
-    ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2;
     for(let i=0;i<n;i++){
-      const ang=i/n*Math.PI*2;
-      ctx.beginPath();
-      ctx.moveTo(sx+Math.cos(ang)*R, sy+Math.sin(ang)*R);
-      ctx.lineTo(sx+Math.cos(ang)*(R+TS*2.2*p), sy+Math.sin(ang)*(R+TS*2.2*p));
-      ctx.stroke();
+      const ang=i/n*Math.PI*2, c=Math.cos(ang), s=Math.sin(ang);
+      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.2*p), sy+s*(R+TS*2.2*p), TELE_WARN, 0.45+p*0.45);
     }
 
   }else if(e.cast.id==='charge' || e.cast.id==='beam'){
@@ -25474,188 +25601,115 @@ function drawBossCast(e, sx, sy, R){
        ここが実際の判定とずれた瞬間に「避けたのに当たった」が生まれ、
        回避ボタンの無いこのゲームでは即座に理不尽になる。 */
     const a=e.cast.dir, L=(e.cast.id==='beam'?coverReach(e.x,e.y,a,m.len):m.len)*TS, Wd=m.wide*TS;   // 貫きの予兆も柱で止まる（判定と同じ）
-    ctx.save();
-    ctx.translate(sx,sy); ctx.rotate(a);
-    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')';
-    ctx.fillRect(0, -Wd, L, Wd*2);
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.strokeRect(0, -Wd, L, Wd*2);
-    // 内側から満ちる帯で「あと何秒か」を出す（円の予兆と同じ読み方にそろえる）
-    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';
-    ctx.fillRect(0, -Wd, L*p, Wd*2);
-    ctx.restore();
+    teleBand(sx,sy,a,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));   // 判定は始点の0.4マス後ろから（bandHits と同じ）
+    teleBand(sx,sy,a,-0.4*TS,-0.4*TS+(L+0.4*TS)*p,Wd,teleProg(0,{fill:(0.14+p*0.22)*1.4}));   // 内側から満ちる帯
 
   }else if(e.cast.id==='venom' || e.cast.id==='boulder'){
     /* ヒルの帯。口（cast.ox,oy）から。毒吐きは瓦礫で止まる長さ（判定と同じ leechBandLen） */
-    const c=e.cast, ox=c.ox*TS-(P.x*TS-innerWidth/2), oy=c.oy*TS-(P.y*TS-innerHeight/2), Wd=m.wide*TS;
+    const c=e.cast, ox=wx(c.ox), oy=wy(c.oy), Wd=m.wide*TS;
     (c.id==='venom' ? leechVenomDirs(c, m) : [c.dir]).forEach(a=>{
       const L=(c.id==='venom' ? leechBandLen(c.ox, c.oy, a, m.len, m.wide) : m.len)*TS;
-      ctx.save(); ctx.translate(ox,oy); ctx.rotate(a);
-      ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, (L+0.4*TS)*p, Wd*2);
-      ctx.restore();
+      teleBand(ox,oy,a,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+      teleBand(ox,oy,a,-0.4*TS,-0.4*TS+(L+0.4*TS)*p,Wd,teleProg(0,{fill:(0.14+p*0.22)*1.4}));
     });
 
   }else if(e.cast.id==='gulp'){
     /* 吸い込み。広い扇は「引かれる範囲」（当たらない）＝白い破線。当たるのは口元の赤い扇だけ */
-    const c=e.cast, ox=c.ox*TS-(P.x*TS-innerWidth/2), oy=c.oy*TS-(P.y*TS-innerHeight/2), half=m.arc*Math.PI/180, a=c.dir;
+    const c=e.cast, ox=wx(c.ox), oy=wy(c.oy), half=m.arc*Math.PI/180, a=c.dir;
     const big=m.len*TS, rad=m.rad*TS;
-    ctx.fillStyle='rgba(200,230,225,0.06)';
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,big,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.setLineDash([8,8]); ctx.lineDashOffset=nowSec()*40;
-    ctx.strokeStyle='rgba(215,235,230,0.55)'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,big,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    teleSector(ox,oy,big,a,half,{col:{r:215,g:235,b:230},fill:0.05,fa:0.35,edge:0.55,dash:true,ph:(nowSec()*8)|0});
+    teleSector(ox,oy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4),0.5*TS);   // 口のごく近く（0.5マス）は向きによらず当たる
+    teleSector(ox,oy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='spawn'){
     // 卵の落ちる所。当たらないので赤くしない（白い破線の小さな輪）
     (e.cast.spots||[]).forEach(sp=>{
-      const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
-      ctx.setLineDash([5,5]); ctx.strokeStyle='rgba(230,235,220,'+(0.4+p*0.4)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(px2,py2,m.rad*TS,0,7); ctx.stroke(); ctx.setLineDash([]);
+      teleCircle(wx(sp.x),wy(sp.y),m.rad*TS,{col:{r:230,g:235,b:220},edge:0.4+p*0.4,dash:true});
     });
 
   }else if(e.cast.id==='stomp'){
     /* 地団駄。予兆が出ている回の円（当たり＝stompVisible と同じ）。着地へ向けて内側から満ちる */
-    const c=e.cast, el=c.max-c.t, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    const c=e.cast, el=c.max-c.t;
     stompVisible(e, c).forEach(st=>{
-      const q=Math.max(0, Math.min(1, (el-(st.T-st.lead))/st.lead)), px2=st.x*TS-ox0, py2=st.y*TS-oy0, rad=st.r*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+q*0.24)+')'; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+q*0.45)+')'; ctx.lineWidth=2+q*2.5; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+q*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*q),0,7); ctx.stroke();
+      const q=Math.max(0, Math.min(1, (el-(st.T-st.lead))/st.lead)), px2=wx(st.x), py2=wy(st.y), rad=st.r*TS;
+      teleCircle(px2,py2,rad,teleWo(0.10+q*0.24,0.55+q*0.45));
+      teleCircle(px2,py2,Math.max(0,rad*q),teleProg(0.25+q*0.5));
     });
 
   }else if(e.cast.id==='scuttle'){
     /* 横走り。走る帯そのもの（柱で止まる所まで＋体の半分）。走る向きの側から白が満ちる */
-    const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    const c=e.cast;
     const lo=Math.min(c.x0,c.x1)-m.hx, hi=Math.max(c.x0,c.x1)+m.hx, Wd=m.wide*TS;
-    const bx=lo*TS-ox0, L=(hi-lo)*TS, by=c.lane*TS-oy0-Wd;
-    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(bx, by, L, Wd*2);
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(bx, by, L, Wd*2);
-    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';
-    if(c.sx>0) ctx.fillRect(bx, by, L*p, Wd*2); else ctx.fillRect(bx+L-L*p, by, L*p, Wd*2);
+    const bx=wx(lo), L=(hi-lo)*TS, cy=wy(c.lane);
+    teleBand(bx,cy,0,0,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+    const fo=teleProg(0,{fill:(0.14+p*0.22)*1.4});
+    if(c.sx>0) teleBand(bx,cy,0,0,L*p,Wd,fo); else teleBand(bx,cy,0,L-L*p,L,Wd,fo);
 
   }else if(e.cast.id==='cage'){
     /* 礫の檻。落ちる岩8つ（当たる）と、中心の棘の円。輪の切れ目＝空き */
-    const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
-    c.spots.forEach(sp=>{
-      const px2=sp.x*TS-ox0, py2=sp.y*TS-oy0, rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')'; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
-    });
-    const cx2=c.cx*TS-ox0, cy2=c.cy*TS-oy0, rs=m.spike*TS;
-    ctx.fillStyle='rgba('+warn+','+(0.06+p*0.14)+')'; ctx.beginPath(); ctx.arc(cx2,cy2,rs,0,7); ctx.fill();
-    ctx.setLineDash([5,5]); ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx2,cy2,rs,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx2,cy2,Math.max(0,rs*p),0,7); ctx.stroke();
+    const c=e.cast;
+    c.spots.forEach(sp=>{ teleCircle(wx(sp.x),wy(sp.y),m.rad*TS,teleWo(0.10+p*0.24,0.55+p*0.45)); });
+    const cx2=wx(c.cx), cy2=wy(c.cy), rs=m.spike*TS;
+    teleCircle(cx2,cy2,rs,teleWo(0.06+p*0.14,0.45+p*0.45,{dash:true}));
+    teleCircle(cx2,cy2,Math.max(0,rs*p),teleProg(0.25+p*0.5));
 
-  }else if(e.cast.id==='pillars' || e.cast.id==='gravel' ){
-    // 落ちる場所を全部見せる。逃げ先を選ばせるのがこの技の本体なので。
+  }else if(e.cast.id==='pillars' || e.cast.id==='gravel' || e.cast.id==='ink'){
+    // 落ちる場所を全部見せる。逃げ先を選ばせるのがこの技の本体なので。（墨も落石と同じ読み方）
     (e.cast.spots||[]).forEach(sp=>{
-      const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
-      const rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+      const px2=wx(sp.x), py2=wy(sp.y), rad=m.rad*TS;
+      teleCircle(px2,py2,rad,teleWo(0.10+p*0.24,0.55+p*0.45));
+      teleCircle(px2,py2,Math.max(0,rad*p),teleProg(0.25+p*0.5));
     });
 
   }else if(e.cast.id==='anvil'){
     /* 打ち合わせ。2体を結ぶ帯（bossMoveHits と同じ） */
-    const c=e.cast, ox=c.x1*TS-(P.x*TS-innerWidth/2), oy=c.y1*TS-(P.y*TS-innerHeight/2);
+    const c=e.cast, ox=wx(c.x1), oy=wy(c.y1);
     const a=Math.atan2(c.y2-c.y1, c.x2-c.x1), L=Math.hypot(c.x2-c.x1, c.y2-c.y1)*TS, Wd=m.wide*TS;
-    ctx.save(); ctx.translate(ox,oy); ctx.rotate(a);
-    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(0, -Wd, L, Wd*2);
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(0, -Wd, L, Wd*2);
-    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';                 // 両端から真ん中へ満ちる
-    ctx.fillRect(0, -Wd, L*p/2, Wd*2); ctx.fillRect(L-L*p/2, -Wd, L*p/2, Wd*2);
-    ctx.restore();
+    teleBand(ox,oy,a,0,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+    const fo=teleProg(0,{fill:(0.14+p*0.22)*1.4});                       // 両端から真ん中へ満ちる
+    teleBand(ox,oy,a,0,L*p/2,Wd,fo); teleBand(ox,oy,a,L-L*p/2,L,Wd,fo);
 
   }else if(e.cast.id==='throw' || e.cast.id==='splitslam'){
-    const sp=e.cast.spot, px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2), rad=m.rad*TS;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+    const sp=e.cast.spot, px2=wx(sp.x), py2=wy(sp.y), rad=m.rad*TS;
+    teleCircle(px2,py2,rad,teleWo(0.10+p*0.24,0.55+p*0.45));
+    teleCircle(px2,py2,Math.max(0,rad*p),teleProg(0.25+p*0.5));
 
   }else if(e.cast.id==='inout'){
     /* 内と外。鋏の扇（近く）と触手の帯3本（遠く）を同時に見せる */
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir, L=m.len*TS, Wd=m.wide*TS;
-    tentacleDirs(a, m).forEach(b2=>{
-      ctx.save(); ctx.translate(sx,sy); ctx.rotate(b2);
-      ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.restore();
-    });
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    tentacleDirs(a, m).forEach(b2=>{ teleBand(sx,sy,b2,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45)); });
+    teleSector(sx,sy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4));
+    teleSector(sx,sy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='tentacle' || e.cast.id==='grab' || e.cast.id==='roll' || e.cast.id==='spinroll'){
     /* 帯（触手は扇に3本）。当たる範囲そのもの（bossMoveHits の bandHits と同じ形） */
     const dirs = e.cast.id==='tentacle' ? tentacleDirs(e.cast.dir, m) : [e.cast.dir];
     const L=m.len*TS, Wd=m.wide*TS;
     dirs.forEach(a=>{
-      ctx.save(); ctx.translate(sx,sy); ctx.rotate(a);
-      ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, (L+0.4*TS)*p, Wd*2);
-      ctx.restore();
+      teleBand(sx,sy,a,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+      teleBand(sx,sy,a,-0.4*TS,-0.4*TS+(L+0.4*TS)*p,Wd,teleProg(0,{fill:(0.14+p*0.22)*1.4}));
     });
 
   }else if(e.cast.id==='pinch'){
     /* 鋏。扇を真ん中の線で左右に分けて見せる（左→右の順に挟む） */
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx+Math.cos(a)*rad, sy+Math.sin(a)*rad); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
-
-  }else if(e.cast.id==='ink'){
-    // 墨の落ちる場所を全部見せる（落石と同じ読み方）
-    (e.cast.spots||[]).forEach(sp=>{
-      const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2), rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
-    });
+    teleSector(sx,sy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4));
+    teleLine(sx,sy,sx+Math.cos(a)*rad,sy+Math.sin(a)*rad,TELE_WARN,0.6+p*0.4);
+    teleSector(sx,sy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='bubble' || e.cast.id==='inkbubble'){
     // 泡。狙った向きの扇に短い線を伸ばして「こちらへ来る」を予告する
     const f=m.fan*Math.PI/180, n=5;
-    ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2;
     for(let i=0;i<n;i++){
-      const ang=e.cast.dir-f/2+f*i/(n-1);
-      ctx.beginPath();
-      ctx.moveTo(sx+Math.cos(ang)*R, sy+Math.sin(ang)*R);
-      ctx.lineTo(sx+Math.cos(ang)*(R+TS*2.0*p), sy+Math.sin(ang)*(R+TS*2.0*p));
-      ctx.stroke();
+      const ang=e.cast.dir-f/2+f*i/(n-1), c=Math.cos(ang), s=Math.sin(ang);
+      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.0*p), sy+s*(R+TS*2.0*p), TELE_WARN, 0.45+p*0.45);
     }
 
   }else if(e.cast.id==='summon'){
     // 呼び出しは当たり判定が無い。だから輪だけを出して「何か来る」と伝える。
-    ctx.strokeStyle='rgba(200,138,223,'+(0.35+p*0.5)+')'; ctx.lineWidth=2+p*2;
-    ctx.beginPath(); ctx.arc(sx,sy,R+TS*(0.6+p*1.6),0,7); ctx.stroke();
+    teleCircle(sx,sy,R+TS*(0.6+p*1.6),{col:{r:200,g:138,b:223},edge:0.35+p*0.5});
   }
+  teleFlush();
   /* 技名は頭上に出さない（2026-12-01 作者判断：ボス戦では技名など説明の文字を出さない。全ボス）。
      何が来るかは予兆の形と構えで読ませる。 */
   /* 潰せる溜めか。金の「!」＝武器技・大技を当てれば潰せる、灰の「◆」＝潰せない。
