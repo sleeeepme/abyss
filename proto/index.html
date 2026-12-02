@@ -391,7 +391,8 @@
     mask:linear-gradient(#000 0 0) left top/2px 2px no-repeat,linear-gradient(#000 0 0) right top/2px 2px no-repeat,linear-gradient(#000 0 0) left bottom/2px 2px no-repeat,linear-gradient(#000 0 0) right bottom/2px 2px no-repeat}
   .item .stl{display:inline-flex;flex-wrap:wrap;gap:0 10px}
   .item .cv{color:#e8ecf4}   /* 装備の札の値（白） */
-  .item .cvi .cv{color:inherit}   /* 潜在の行は丸ごと緑のまま */
+  .item .cvi .cv{color:inherit}
+  .item .durl{display:inline-block;margin-bottom:6px}   /* 耐久の行の下だけ空ける */   /* 潜在の行は丸ごと緑のまま */
   /* 攻撃属性・状態異常のアイコン（技のアイコンと同じ白1色・15×15）。1ドットを1pxで */
   .eli{display:inline-block;width:15px;height:15px;vertical-align:-3px;background-size:15px 15px;
     background-repeat:no-repeat;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -3323,6 +3324,8 @@ function affLines(it){
      攻撃属性と状態異常は Lv. の横に白1色のアイコン（itemTagIcons）。 */
   /* 値は白（項目名は薄いまま）。攻撃力・防御力は「攻撃」「防御」に揃える（2026-12-02 作者指定） */
   const V=v=>`<span class="cv">${v}</span>`;
+  /* 耐久はどの装備も一番上（Lv のすぐ下）に置き、下に少し空けて他の値と分ける（2026-12-02 作者指定：耐久を目立たせる） */
+  if(it.durMax) L.push(`<span class="durl">${durIcon(it)}</span>`);
   if(it.atk){
     L.push(`<span class="stl"><span>攻撃 ${V(it.atk)}</span><span>速度 ${V(it.spd.toFixed(2))}</span>`
       +`<span>射程 ${V((b.reach||1.45).toFixed(2))}</span>`
@@ -3330,10 +3333,7 @@ function affLines(it){
   }
   /* 盾は 防御・耐久 を ガード軽減 より上に（2026-12-02 作者指定） */
   const shieldTop = it.slot==='shield' && it.block;
-  if(shieldTop){
-    if(it.def) L.push(`防御 ${V(it.def)}`);
-    if(it.durMax) L.push(durIcon(it));
-  }
+  if(shieldTop && it.def) L.push(`防御 ${V(it.def)}`);
   if(it.block) L.push(`<span class="stl"><span>ガード軽減 ${V(it.block+'%')}</span><span>パリイ受付 ${V((b.parry||0.2).toFixed(2)+'秒')}</span></span>`);
   if(it.def && !shieldTop) L.push(`防御 ${V(it.def)}`);
   it.aff.forEach(a=>{
@@ -3352,8 +3352,7 @@ function affLines(it){
     L.push(`<span style="color:${RARCOL[LEGEND_RAR]}">★ ${LG.desc}</span>`);
     L.push('<span style="color:var(--dim);font-size:12px">壊れない／死んでも失わない／玉鋼で鍛える</span>');
   }
-  if(it.durMax && !shieldTop) L.push(durIcon(it));
-  // 潜在は耐久のすぐ下（レジェンドは付帯しないのでここには来ない）
+  // 潜在は付帯のあと（レジェンドは付帯しないのでここには来ない）
   const pot=potentialOf(it);
   if(pot) L.push(`<span class="cvi" style="color:#6cc24a">${cardStat(pot.stat, pot.v)}</span>`);   // 色は potentialLine と同じ緑
   const trt=traitOf(it);
