@@ -1,5 +1,12 @@
 # 見た目・アニメーションの担当範囲
 
+## 2026-12-02 予兆はすべてドットで描く
+
+- 敵・ボスの攻撃の予兆（赤い図形）を、canvas の滑らかな図形から、ゲームの絵と同じ1ドット（TS/16）の粒に変更。形は当たり判定と同じ式のまま、描き方だけ変えた。縁は1ドット、塗りは4x4 Bayer の網掛け、満ちていく進みは白い縁／白い網掛け。粒は世界のマス目に固定で、画面が動いても流れない。
+- 実装は `proto/index.html` の `teleOpen/teleArea/teleCircle/teleSector/teleBand/teleCapsule/teleLine`。`drawBossCast`・`marethDrawCast`・マレットの手と光の予兆・雑魚の予兆リング（`drawEnemyTeleRing`）・石の層の固有技の床の印（`drawStoneMoveDots`）がこれを使う。`game-feel.js` の `drawFeelStoneMove` は呼ばれなくなった（未削除）。
+- 炎・攻撃の当たった後の輪（ultring・マレットの広がる輪）、主人公の射程の輪、プレイヤー側の技の範囲は予兆ではないので対象外。
+- 回帰確認は `node proto/teledottest.mjs`（予兆の図形と bossMoveHits を画面の全点で突き合わせ、境目から1ドット以上ずれた点が0）。
+
 ## 2026-12-02 石の層の雑魚の固有行動
 
 1〜9Fの通常敵12種と苔玉が、通常攻撃の合間に次の固有技を使う。5Fは道中の雑魚が対象。10Fはボス専用。距離の単位はマス。
