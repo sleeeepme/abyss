@@ -73,10 +73,15 @@ R.artTut = await pg.evaluate(async ()=>{
   tryFlashArt('sword'); RNG=RNG0;
   const o={};
   stepSim(0.5); o.notYet=!document.getElementById('m-tut').classList.contains('on');
+  const weapon=S.hero.equip.weapon;
+  S.hero.equip.weapon=null; updateHUD();
+  stepSim(2);
+  o.waitsForButton=!el('artbtn').classList.contains('on') && !S.tutArt && !el('m-tut').classList.contains('on');
+  S.hero.equip.weapon=weapon; updateHUD();
   stepSim(1.6); o.beforeName=!el('m-artname').classList.contains('on');
   o.shown=document.getElementById('m-tut').classList.contains('on') && S.tutArt===true;
   o.paused=gamePaused()===true;
-  o.text=document.getElementById('tut-body').textContent.split('\n').length>=2 && document.getElementById('tut-body').textContent.split('\n').length<=3;
+  o.text=el('tut-body').textContent==='このボタンで武器技を使う。';
   o.title=document.getElementById('tut-title').textContent==='技を閃いた';
   return o;
 });
@@ -105,7 +110,8 @@ R.ultTut = await pg.evaluate(()=>{
   o.shown=document.getElementById('m-tut').classList.contains('on') && S.tutUlt===true;
   o.paused=gamePaused()===true;
   const t=document.getElementById('tut-body').textContent;
-  o.text=t.split('\n').length===3 && t.includes(ultDef(S.ult).nm) && /\d+秒/.test(t);
+  o.text=t==='このボタンで大技を使う。';
+  o.buttonVisible=el('ultbtn').getBoundingClientRect().width>0;
   return o;
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-ult.png'}); }

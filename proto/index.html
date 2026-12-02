@@ -682,13 +682,20 @@
   /* 初回アクション案内。入力はモーダルで止め、盤面は透かして見せる。 */
   #m-tut{background:none;justify-content:flex-start;
     padding:max(12px,calc(50dvh - 230px)) 16px 24px}
-  #m-tut .tut-bubble{position:relative;width:min(100%,350px);padding:14px 16px;
-    border:2px solid #ffd06a;background:#202735;color:#fff3c0;text-align:left;
-    box-shadow:0 4px 12px #0009}
-  #m-tut .tut-bubble::after{content:'';position:absolute;top:100%;left:calc(50% - 10px);
-    border:10px solid transparent;border-top-color:#ffd06a;pointer-events:none}
+  #m-tut .tut-bubble{position:relative;width:min(100%,260px);padding:12px 14px;
+    color:#fff3c0;text-align:left;isolation:isolate;filter:drop-shadow(0 4px 0 #0008)}
+  #m-tut .tut-bubble::before{content:'';position:absolute;inset:0;z-index:-1;
+    background:#ffd06a;clip-path:var(--pxr3)}
+  #m-tut .tut-bubble::after{content:'';position:absolute;inset:2px;z-index:-1;
+    background:#202735;clip-path:var(--pxr2)}
+  #m-tut .tut-tail{position:absolute;top:100%;left:calc(50% - 8px);width:16px;height:8px;
+    background:#ffd06a;clip-path:polygon(0 0,100% 0,100% 25%,75% 25%,75% 50%,62.5% 50%,62.5% 100%,37.5% 100%,37.5% 50%,25% 50%,25% 25%,0 25%)}
+  #m-tut[data-target] .tut-bubble{position:absolute;right:var(--tut-right);top:var(--tut-top);
+    width:min(260px,calc(100% - var(--tut-right) - 12px))}
+  #m-tut[data-target] .tut-tail{top:var(--tut-tail);left:100%;width:8px;height:16px;
+    clip-path:polygon(0 0,25% 0,25% 25%,50% 25%,50% 37.5%,100% 37.5%,100% 62.5%,50% 62.5%,50% 75%,25% 75%,25% 100%,0 100%)}
   #tut-title{margin:0;font-size:16px}
-  #tut-body{margin:8px 0 12px;white-space:pre-line;font-size:12px;line-height:1.65}
+  #tut-body{margin:6px 0 8px;font-size:12px;line-height:1.65}
   #tut-ok{display:block;width:auto;min-height:44px;margin:0 0 0 auto;padding:8px 14px}
   /* ---------- 街での短い知らせ ----------
      showBanner はキャンバスに描く物なので、**街の画面では一切見えない**
@@ -1485,6 +1492,7 @@
   <h1 id="tut-title"></h1>
   <p id="tut-body"></p>
   <button class="primary" id="tut-ok">わかった</button>
+  <span class="tut-tail" aria-hidden="true"></span>
 </div></div>
 
 <div class="modal" id="m-help"><div class="box" style="text-align:left;max-height:88vh;overflow-y:auto">
@@ -5688,7 +5696,6 @@ function tryFlashArt(baseId){
      やめる／決定のどちらでも閉じて戦いに戻る。あとから
      ステータス画面の技欄の ✎ で変えることもできる。 */
   queueArtRename(def.id);
-  queueTut('art');                 // 初回は閃きの演出→案内→命名の順
   return def;
 }
 function tryFlashArtAlly(a, baseId){
@@ -24701,7 +24708,6 @@ function tickArtRename(dt){
   if(_artNamePend.t > 0) return;
   if(document.querySelector('.modal.on')) return;
   if(!S.tutArt){
-    if(_tutPend==='art') _tutPend=null;
     openTut('art'); return;
   }
   const id=_artNamePend.id; _artNamePend=null;
@@ -24763,20 +24769,32 @@ function commitArtRename(reset){
    出す時機は「他の窓・帯・知らせが片付いてから」——閃きなら名前の窓より前、
    大技なら習得の帯のあと。出したらすぐ S の旗を立てる（セーブに残る＝二度目は出ない）。 */
 const TUTS={
-  dash:{flag:'tutDash', title:'瞬歩を使ってみよう',
-    lines:()=>['移動中に画面を短くタップすると、その方向へ瞬歩する。',
-      '止まっているときは、タップした方向へ踏み込む。PCでは X キー。',
-      '出始めに攻撃を避けられる。連続では使えないので、少し待とう。']},
-  art:{flag:'tutArt', title:'技を閃いた',
-    lines:()=>['戦ううちに技を閃いた。',
-      '右の技ボタンの一番上（武器技）で撃てる。',
-      '撃ったあとは外周が満ちるまで待つ（'+ART_CD[0]+'〜'+ART_CD[ART_CD.length-1]+'秒）。']},
-  ult:{flag:'tutUlt', title:'大技を覚えた',
-    lines:()=>{ const u=ultEquipped()||unlockedUlts()[0];
-      return [(u?'大技「'+u.nm+'」':'大技')+'を覚えた。',
-        '右の技ボタンの一番下（大技）で撃てる。狙いは不要。',
-        '撃つと約'+(u?Math.round(ultCooldown(u)):26)+'秒は撃てない。外周が満ちたら再び撃てる。']; }},
+  dash:{flag:'tutDash', title:'瞬歩を覚えた', text:'画面をタップして瞬歩（PC：Xキー）。'},
+  art:{flag:'tutArt', title:'技を閃いた', text:'このボタンで武器技を使う。', target:'artbtn'},
+  ult:{flag:'tutUlt', title:'大技を覚えた', text:'このボタンで大技を使う。', target:'ultbtn'},
 };
+function tutorialButton(id){
+  const target=TUTS[id]?.target;
+  if(S.screen!=='game' || !target) return null;
+  const button=el(target);
+  const rect=button.getBoundingClientRect();
+  return button.classList.contains('on') && rect.width>0 && rect.height>0 ? rect : null;
+}
+function positionTut(rect){
+  const modal=el('m-tut');
+  const bubble=modal.querySelector('.tut-bubble');
+  modal.style.setProperty('--tut-right', Math.round(innerWidth-rect.left+12)+'px');
+  const height=bubble.offsetHeight;
+  const y=rect.top+rect.height/2;
+  const top=clamp(Math.round(y-height/2), 12, Math.max(12,innerHeight-height-12));
+  modal.style.setProperty('--tut-top', top+'px');
+  modal.style.setProperty('--tut-tail', clamp(Math.round(y-top-8), 6, height-22)+'px');
+}
+addEventListener('resize',()=>{
+  if(!el('m-tut').classList.contains('on')) return;
+  const rect=tutorialButton(_tutOpen);
+  if(rect) positionTut(rect);
+});
 let _tutPend=null, _tutWait=0, _tutOpen=null;
 const _tutQueue=[];
 function queueTut(id){
@@ -24790,21 +24808,27 @@ function tickTut(dt){
   if(!_tutPend) return;
   if(!S.run || !S.hero){ _tutPend=null; _tutQueue.length=0; return; }
   /* 他の窓・演出・帯が出ているあいだは待つ（重ねて出さない） */
-  if(_artNamePend || _feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
+  if((_artNamePend && tutorialButton('art')) || _feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
   _tutWait-=dt;
   if(_tutWait>0) return;
-  const id=_tutPend; _tutPend=null; openTut(id);
+  if(openTut(_tutPend)) _tutPend=null;
 }
 function openTut(id){
-  const t=TUTS[id]; if(!t || S[t.flag]) return;
+  const t=TUTS[id]; if(!t || S[t.flag]) return true;
+  const rect=tutorialButton(id);
+  if(t.target && !rect) return false;
   S[t.flag]=true;
   if(id==='art') S.tutArtEquipPending=true;
   if(window.ABYSS_SAVE) window.ABYSS_SAVE.request();
   _tutOpen=id;
   el('tut-title').textContent=t.title;
-  el('tut-body').textContent=t.lines().join('\n');
-  el('m-tut').classList.add('on');
+  el('tut-body').textContent=t.text;
+  const modal=el('m-tut');
+  modal.toggleAttribute('data-target',!!rect);
+  modal.classList.add('on');
+  if(rect) positionTut(rect);
   pauseGame(true);
+  return true;
 }
 function closeTut(){
   if(!_tutOpen) return;
