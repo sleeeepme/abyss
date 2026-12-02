@@ -114,10 +114,10 @@ R.inspect = await pg.evaluate(()=>{
   const txt=document.getElementById('ally-stats').textContent
           + document.getElementById('ally-skill').textContent;
   const skillShown = txt.includes(jobDef(W.npc.job).sk.nm);
-  const cmpShown = /あなた比/.test(txt);
+  const noCmp = !/あなた比/.test(txt);   // 「あなた比」は出さない（2026-12-02 作者指定）
   passAlly();
   const closed=!document.getElementById('m-ally').classList.contains('on');
-  return {promptShown, modalOn, skillShown, cmpShown, closedOnPass:closed,
+  return {promptShown, modalOn, skillShown, noCmp, closedOnPass:closed,
           stillThere: !!W.npc};   // 見送っても消えない（気が変わったら戻れる）
 });
 
