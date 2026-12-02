@@ -1302,7 +1302,7 @@
   <h2 id="ae-charmhead">護符 <span style="color:var(--dim);font-weight:400;font-size:12px">タップで持ち主を移す</span></h2>
   <div class="grid" id="ae-charms"></div>
   <h2 id="ae-srchead">渡せる物</h2>
-  <p class="sub" id="ae-note"></p>
+  <p class="sub" id="ae-note" style="display:none"></p>
   <div class="grid" id="ae-src"></div>
   <div style="height:12px"></div>
   <button class="ghost" id="ae-close">閉じる</button>
@@ -3365,7 +3365,9 @@ function itemSubLine(it){
   /* 内部名は ilvl（item level）だが、画面では他のレベル表記と同じ「Lv.」で出す。
      プレイヤーから見れば「その装備のレベル」でしかなく、略語を1つ覚えさせる意味がない。 */
   /* レア度の文字は出さない（札の色で分かる。2026-10-12 ユーザー要望）。空いた所に攻撃属性と状態異常のアイコン */
-  return it.ident ? ((it.slot==='weapon'?itemTypeName(it)+' / ':'')+'Lv.'+it.ilvl+itemTagIcons(it))
+  /* 種別は武器と同じく、防具・盾・装飾品も元の形の名前（革鎧・大盾・指輪…）を出す。Lv の値は白（2026-12-02 作者指定） */
+  const typeNm = it.slot==='weapon' ? itemTypeName(it) : (baseOf(it).nm || '');
+  return it.ident ? ((typeNm?typeNm+' / ':'')+'Lv.<span class="cv">'+it.ilvl+'</span>'+itemTagIcons(it))
                   : '未鑑定';   // レベルも伏せる（強さのヒントになる）
 }
 
@@ -23832,8 +23834,7 @@ function renderAllyEquip(){
   };
   const src=aeSource().filter(it=>allyCanEquip(a,it)).sort(byRarity);
   el('ae-srchead').textContent = S.run ? '渡せる物（持ち物から）' : '渡せる物（倉庫から）';
-  el('ae-note').innerHTML = `武器は<b>${(BASES.find(b=>b.id===j.weapon)||{}).nm}</b>のみ。防具と装飾品は自由。`
-    + '<span style="color:var(--dim)">　未鑑定・破損した物は渡せない</span>';
+  el('ae-note').innerHTML = '';   // 渡せる物の説明文は出さない（2026-12-02 作者指定）
   el('ae-src').innerHTML = src.length
     ? src.map(it=>`<div class="item rc" data-aeon="${it.uid}" style="--rc:${RARCOL[it.rar]}">
         <div class="nm" style="color:${RARCOL[it.rar]}">${itemName(it)}</div>
