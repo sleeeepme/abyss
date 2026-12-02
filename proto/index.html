@@ -679,6 +679,17 @@
     touch-action:pan-y;
     align-items:center;justify-content:center;padding:24px;text-align:center}
   .modal.on{display:flex}
+  /* 初回アクション案内。入力はモーダルで止め、盤面は透かして見せる。 */
+  #m-tut{background:none;justify-content:flex-start;
+    padding:max(12px,calc(50dvh - 230px)) 16px 24px}
+  #m-tut .tut-bubble{position:relative;width:min(100%,350px);padding:14px 16px;
+    border:2px solid #ffd06a;background:#202735;color:#fff3c0;text-align:left;
+    box-shadow:0 4px 12px #0009}
+  #m-tut .tut-bubble::after{content:'';position:absolute;top:100%;left:calc(50% - 10px);
+    border:10px solid transparent;border-top-color:#ffd06a;pointer-events:none}
+  #tut-title{margin:0;font-size:16px}
+  #tut-body{margin:8px 0 12px;white-space:pre-line;font-size:12px;line-height:1.65}
+  #tut-ok{display:block;width:auto;min-height:44px;margin:0 0 0 auto;padding:8px 14px}
   /* ---------- 街での短い知らせ ----------
      showBanner はキャンバスに描く物なので、**街の画面では一切見えない**
      （.screen が不透明にキャンバスを覆っている）。
@@ -1470,9 +1481,9 @@
   <button class="ghost" id="an-close">やめる</button>
 </div></div>
 
-<div class="modal" id="m-tut"><div class="box">
+<div class="modal" id="m-tut"><div class="tut-bubble" role="dialog" aria-modal="true" aria-labelledby="tut-title" aria-describedby="tut-body">
   <h1 id="tut-title"></h1>
-  <p class="sub" id="tut-body" style="white-space:pre-line;text-align:left"></p>
+  <p id="tut-body"></p>
   <button class="primary" id="tut-ok">わかった</button>
 </div></div>
 
@@ -24746,8 +24757,8 @@ function commitArtRename(reset){
      ✎ から開いたときだけ、下の一覧を新しい名前で描き直す。 */
   if(from!=='game' && S.screen==='char') renderKeepScroll('scr-char', renderChar);
 }
-/* ---------- 初めてだけ出す短い案内（閃き・大技） ----------
-   初めて閃いたとき／初めて大技を覚えたときに1回だけ、窓で2〜3行。戦っている最中に出るので、
+/* ---------- 初めてだけ出す短い案内（武器技・瞬歩・大技） ----------
+   初めて使えるようになったときに1回だけ、探索画面に吹き出しを重ねる。戦っている最中に出るので、
    開いているあいだは盤面を止め、閉じたら続きから戻す（名前の窓と同じ作法）。
    出す時機は「他の窓・帯・知らせが片付いてから」——閃きなら名前の窓より前、
    大技なら習得の帯のあと。出したらすぐ S の旗を立てる（セーブに残る＝二度目は出ない）。 */
