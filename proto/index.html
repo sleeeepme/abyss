@@ -2599,7 +2599,8 @@ function traitVal(a){ const d=traitDef(a.id); return d && d.div ? +(a.v/d.div).t
 function traitText(a){
   const d=traitDef(a.id); if(!d) return '';
   const star = a.q===2 ? '★' : '';
-  const t = d.d(`<b style="color:${a.q===2?'#ff8ad8':'#ffd27a'}">${star}${traitVal(a)}</b>`, a);
+  const t = d.d(`<b style="color:${a.q===2?'#ff8ad8':'#ffd27a'}">${star}${traitVal(a)}</b>`, a)
+    .replace(/([+\-])<b style="([^"]*)">/, '<b style="$2">$1');   // 前に付いた符号も値と同じ色に
   /* 癖（q:1）は「良い所、悪い所」の順で書いてある。最後の「、」から後ろ（悪い所）の数値は赤（2026-12-02 作者指定：デバフの値は赤） */
   if(!d.q) return t;
   const i=t.lastIndexOf('、'); if(i<0) return t;
@@ -3297,7 +3298,8 @@ const CARD_STATNM={
   resFire:'{fire}耐性 +%v%', resShock:'{shock}耐性 +%v%', resFrost:'{frost}耐性 +%v%'};
 function cardStat(stat, v){
   // 値は白。マイナス（下げる付帯）は赤（2026-12-02 作者指定：デバフの値は赤）
-  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace('%v', `<span class="cv"${(+v)<0?' style="color:#e0705a"':''}>${v}</span>`);
+  // 符号（+/-）も値と同じ色にする（2026-12-02 作者指定）
+  const t=(CARD_STATNM[stat]||STATNM[stat]||'%v').replace(/([+\-]?)%v/, (m,sg)=>`<span class="cv"${(+v)<0?' style="color:#e0705a"':''}>${sg}${v}</span>`);
   return t.replace(/\{(fire|shock|frost)\}/g, (m,k)=>elIc(k, DTYPE[k].nm));
 }
 function durIcon(it){
