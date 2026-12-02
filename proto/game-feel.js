@@ -269,9 +269,9 @@ function feelWeaponArtStart(ent,def,x,y,angle){
   if(PIXEL_ART_FX){
     if(!FEEL_PERSISTENT_ARTS.includes(def.id))
       FEEL.weaponArts.push({id:def.id,x,y,angle,age:0,max:PIXEL_ART_FX.span(def.id)||1.45,
-        range:def.r||def.len||def.dist||3,life:def.t,ent,
-        // 居合は踏み込む前の位置、ドラグーンは跳んだ位置に残す（着地は狙いの座標で描く）
-        follow:def.k!=='dash'&&def.k!=='dragoon'});
+        range:def.r||def.len||def.dist||3,life:def.t,ent,o:{hits:def.hits},   // 回数の増える技（多段斬り・乱斬り）は振りの数を絵に渡す
+        // 居合は踏み込む前の位置、ドラグーンは跳んだ位置に残す（着地は狙いの座標で描く）。残影は斬った位置に残す
+        follow:def.k!=='dash'&&def.k!=='dragoon'&&def.k!=='backstep'});
   }else if(!['stflame','stbolt','dgdance','bwrain'].includes(def.id))
     FEEL.weaponArts.push({id:def.id,x,y,angle,age:0,max:1.45,range:def.r||def.len||def.dist||3,
       element:feelElement(def.dt),ent,follow:def.k!=='dash'});
@@ -306,6 +306,9 @@ function feelPersistentPixel(f){
   if(id==='stflame'||id==='stbolt')return{id,age:f.max-f.t,life:f.max,angle:f.a||0,range:f.r};
   if(id==='dgdance')return{id,age:f.max-f.t,life:f.max,orbitA:f.a||0,range:f.r};
   if(f.kind==='arrow'&&(f.artId==='bwrain'||f.artId==='a_rain'))return{id:'bwrain_arrow',age:0,fall:f.t>(f.fall||.45)?-1:clamp(1-f.t/(f.fall||.45),0,1)};
+  /* 武器技 lv4・lv5（2026-12-02）。剣の雨の落ちてくる剣・サモンの眷属 */
+  if(f.kind==='arrow'&&f.artId==='dgrain')return{id:'dgrain_blade',age:0,fall:f.t>(f.fall||.32)?-1:clamp(1-f.t/(f.fall||.32),0,1)};
+  if(f.kind==='artsummon')return{id:'stsummon_live',age:f.max-f.t,life:f.max,o:{a:f.a||0,n:f.n||3}};
   if(f.kind==='field')return{id:'a_field',age:f.max-f.t,life:f.max,range:f.r};
   if(f.kind==='sanct')return{id:'a_sanct',age:f.max-f.t,life:f.max,range:f.r};
   if(f.kind==='collapse')return{skip:true};
@@ -331,9 +334,28 @@ function feelDrawPersistentPixel(layer,camX,camY){
     if(sx<-200||sy<-200||sx>innerWidth+200||sy>innerHeight+200)continue;
     PIXEL_ART_FX.renderEffect(ctx,{...p,x:sx,y:sy,scale:feelArtScale(),layer});
   }
+  /* 武器技 lv4・lv5（2026-12-02）：効いている間の印。味方は武器の属性・頭の上の短剣・足元の速さ、敵は頭の上の割れた盾・折れた剣 */
+  if(layer==='air'&&S.hero){
+    for(const h of [S.hero,...(typeof livingParty==='function'?livingParty():[])]){
+      const b=h&&h.artBuff;if(!b)continue;
+      const ent=h===S.hero?P:h,sx=ent.x*TS-camX,sy=ent.y*TS-camY;
+      if(sx<-80||sy<-80||sx>innerWidth+80||sy>innerHeight+80)continue;
+      if(b.elem&&b.elem.t>0)PIXEL_ART_FX.renderEffect(ctx,{id:'artenchant',age:(b.elem.max||b.elem.t)-b.elem.t,life:b.elem.max||b.elem.t,elem:b.elem.dt,x:sx,y:sy,scale:feelArtScale(),layer,angle:Math.atan2(ent.diry||0,ent.dirx||1)});
+      if(b.shot&&b.shot.t>0)PIXEL_ART_FX.renderEffect(ctx,{id:'dgshot_on',age:(b.shot.max||b.shot.t)-b.shot.t,life:b.shot.max||b.shot.t,x:sx,y:sy,scale:feelArtScale(),layer});
+      if(b.quick&&b.quick.t>0)PIXEL_ART_FX.renderEffect(ctx,{id:'stquick_on',age:(b.quick.max||b.quick.t)-b.quick.t,life:b.quick.max||b.quick.t,x:sx,y:sy,scale:feelArtScale(),layer});
+    }
+  }
   /* スキル技が敵に残す物：凍結の氷・呪印の印（どちらも体より上に描く） */
   if(layer!=='air'||!W.enemies)return;
   for(const e of W.enemies){
+    if(!e.dead&&(e.artDefDown>0||e.artAtkDown>0)){
+      const sx=e.x*TS-camX,sy=e.y*TS-camY;
+      if(sx>-80&&sy>-80&&sx<innerWidth+80&&sy<innerHeight+80){
+        const top=(e._vis&&e._vis.top!=null)?e._vis.top:-(e.r||0.34)*TS*1.6;
+        if(e.artDefDown>0)PIXEL_ART_FX.renderEffect(ctx,{id:'gtguard_mark',age:FEEL.time,life:e.artDefDown,x:sx-(e.artAtkDown>0?TS*0.22:0),y:sy+top,scale:feelArtScale(),layer});
+        if(e.artAtkDown>0)PIXEL_ART_FX.renderEffect(ctx,{id:'mcarm_mark',age:FEEL.time,life:e.artAtkDown,x:sx+(e.artDefDown>0?TS*0.22:0),y:sy+top,scale:feelArtScale(),layer});
+      }
+    }
     if(e.dead||!(e.frz>0||e.markT>0))continue;
     const sx=e.x*TS-camX,sy=e.y*TS-camY;
     if(sx<-80||sy<-80||sx>innerWidth+80||sy>innerHeight+80)continue;

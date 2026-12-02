@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abyss 武器技 lv1〜lv5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冒険の手帳。落ち着いた暗さに、技ごとの色だけが灯る
+   IDEA: 武器ごとの「技の巻物」— 段（lv1〜5）が横に並ぶ一巻
+   PICTURE: 実際のドット演出（weapon-art-pixel.js の見本シーン）がそのまま動く
+   COLOUR and TYPE: 洞窟の黒緑 #0f1412、灯りの琥珀 #e8b45a、新しい技に若葉 #9fe8a0／DotGothic16 + Zen Kaku Gothic New
+   LAYOUT: 上に武器の切り替え、下に5段の札。狭い画面では1列 */
+:root{color-scheme:dark;--bg:#0f1412;--panel:#161d1a;--panel2:#1c2521;--line:#2a3631;--ink:#ece8dc;--mute:#a8b2a8;--dim:#6f7c73;--amber:#e8b45a;--new:#9fe8a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:400 clamp(30px,5vw,46px)/1.1 "DotGothic16",monospace;margin:0 0 10px;text-wrap:balance;color:var(--ink)}
+.lede{color:var(--mute);margin:0;max-width:66ch}
+.lede b{color:var(--amber);font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0;position:sticky;top:0;z-index:3;background:linear-gradient(var(--bg) 75%,transparent);padding:10px 0}
+.tab{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--mute);font:16px "DotGothic16",monospace;padding:10px 16px;min-height:44px;border-radius:10px;cursor:pointer}
+.tab[aria-selected=true]{color:var(--bg);background:var(--amber);border-color:var(--amber)}
+.tab:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:16px;margin-top:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid}
+.card.new{border-color:#3d5a3e}
+.cv{display:block;width:100%;aspect-ratio:160/112;image-rendering:pixelated;background:#0d0c12}
+.meta{padding:12px 14px 14px;display:grid;gap:6px}
+.top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.lv{font:15px "DotGothic16",monospace;color:var(--bg);background:var(--c,#e8e2c8);border-radius:6px;padding:1px 8px}
+.nm{font:20px "DotGothic16",monospace}
+.badge{font-size:13px;color:var(--new);border:1px solid #3d5a3e;border-radius:999px;padding:0 8px}
+.badge.ch{color:var(--amber);border-color:#5a4a2a}
+.cd{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.desc{color:var(--mute);font-size:15px;margin:0}
+.note{color:var(--dim);font-size:13px;margin:16px 0 0}
+table{border-collapse:collapse;margin-top:12px;font-size:15px}
+td,th{padding:6px 12px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:400}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){.cv{animation:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>武器技 lv1〜lv5</h1>
+<p class="lede">武器種ごとに5つ。<b>段が上がっても強くなるわけではない</b>——lv4・lv5 は「退く・止める・付ける・呼ぶ」といった戦い方の幅を足す技。下の絵は実機と同じドット演出（weapon-art-pixel.js）を見本の場面で動かしている。</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="grid" id="grid"></div>
+<p class="note">若葉の札＝今回足した技。琥珀の札＝中身や段を変えた技。リキャストは主人公の値（仲間は×1.35）。</p>
+<div class="scroll"><table>
+<thead><tr><th>閃きの目安（同じ武器種で当てた数）</th><th>lv1</th><th>lv2</th><th>lv3</th><th>lv4</th><th>lv5</th></tr></thead>
+<tbody><tr><td>その段までの平均（累計）</td><td>約110</td><td>約560</td><td>約1,600</td><td>約4,000</td><td>約8,000</td></tr>
+<tr><td>想定の到達</td><td>1〜2F</td><td>5〜8F</td><td>15F前後</td><td>25〜30F</td><td>40F前後</td></tr></tbody>
+</table></div>
+<p class="note">熟練が上がるほど閃きやすい（熟練1段 +12%）。平均より遅れると、遅れた分だけ閃きやすくなる（平均の2倍で3倍）。</p>
+</div></div>
+<script src="weapon-art-pixel.js"></script>
+<script>
+{
+const ARTS = [{"b": "sword", "nm": "剣", "arts": [{"id": "iai", "nm": "居合", "desc": "前方へ踏み込み、通り道の敵を斬る", "cd": 8, "lv": 1, "col": "#e8e2c8", "isNew": false, "ch": ""}, {"id": "swspin", "nm": "回転斬り", "desc": "周囲を薙ぐ。当たった敵をノックバック", "cd": 12, "lv": 2, "col": "#e8e2c8", "isNew": false, "ch": ""}, {"id": "swzanzo", "nm": "残像剣", "desc": "画面に映っているすべての敵を、残像が一斉に斬る", "cd": 17, "lv": 3, "col": "#e8e2c8", "isNew": true, "ch": ""}, {"id": "swzanei", "nm": "残影", "desc": "前を斬りながら後ろへ跳んで間合いを取る。跳ぶあいだは無敵", "cd": 5, "lv": 4, "col": "#e8e2c8", "isNew": true, "ch": ""}, {"id": "swmulti", "nm": "多段斬り", "desc": "前方を3回続けて斬る", "cd": 10, "lv": 5, "col": "#e8e2c8", "isNew": false, "ch": "lv3→lv5"}]}, {"b": "great", "nm": "大剣", "arts": [{"id": "gtspin", "nm": "大回転斬り", "desc": "周囲を2度薙ぐ。ノックバック付き", "cd": 8, "lv": 1, "col": "#c8d8e8", "isNew": false, "ch": ""}, {"id": "gtquake", "nm": "地走り", "desc": "扇状に地を走る衝撃。ノックバック付き", "cd": 12, "lv": 2, "col": "#c8d8e8", "isNew": false, "ch": ""}, {"id": "gtupper", "nm": "レイジングアッパー", "desc": "前方の敵1体を打ち上げる。強ノックバック", "cd": 17, "lv": 3, "col": "#c8d8e8", "isNew": false, "ch": ""}, {"id": "gtbear", "nm": "ベアクラッシュ", "desc": "無敵のまま前へ歩き、触れた敵を押しのけながら1度ずつ打つ", "cd": 14, "lv": 4, "col": "#c8d8e8", "isNew": true, "ch": ""}, {"id": "gtguard", "nm": "ガードブレイク", "desc": "前方を打ち、当たった敵の防御を10秒間25%下げる", "cd": 15, "lv": 5, "col": "#e8b070", "isNew": true, "ch": ""}]}, {"b": "dagger", "nm": "短剣", "arts": [{"id": "dgslash", "nm": "乱斬り", "desc": "前方を素早く3回斬る", "cd": 8, "lv": 1, "col": "#c8ced9", "isNew": false, "ch": ""}, {"id": "dgdance", "nm": "ダンシングソード", "desc": "6秒間、周囲を回る刃が出る", "cd": 12, "lv": 2, "col": "#c8ced9", "isNew": false, "ch": ""}, {"id": "dgmirage", "nm": "ミラージュ", "desc": "5秒のあいだ、あらゆる攻撃を受けない", "cd": 17, "lv": 3, "col": "#c8ced9", "isNew": false, "ch": "5秒に延長"}, {"id": "dgrain", "nm": "剣の雨", "desc": "狙った辺りへ剣を10本降らせる（落ちる場所はばらつく）", "cd": 14, "lv": 4, "col": "#c8ced9", "isNew": true, "ch": ""}, {"id": "dgshot", "nm": "ショットダガー", "desc": "10秒間、通常攻撃が弓と同じ間合いで飛ぶ短剣になる", "cd": 22, "lv": 5, "col": "#c8ced9", "isNew": true, "ch": ""}]}, {"b": "axe", "nm": "斧", "arts": [{"id": "axtoma", "nm": "トマホーク", "desc": "直線上を貫いて飛ぶ斧", "cd": 8, "lv": 1, "col": "#d8c0a0", "isNew": false, "ch": ""}, {"id": "axspin", "nm": "スピンアクス", "desc": "周囲を薙ぐ。ノックバック付き", "cd": 12, "lv": 2, "col": "#d8c0a0", "isNew": false, "ch": ""}, {"id": "axspiral", "nm": "スパイラルホーク", "desc": "直線上を3回打つ（貫通なし）。ノックバック付き", "cd": 17, "lv": 3, "col": "#d8c0a0", "isNew": false, "ch": ""}, {"id": "axflare", "nm": "フレアエッジ", "desc": "炎で前方を打ち、そのあと10秒間、通常攻撃に炎属性が付く", "cd": 16, "lv": 4, "col": "#ff8a4a", "isNew": true, "ch": ""}, {"id": "axgiant", "nm": "巨人狩り", "desc": "前方の敵1体へ叩き込む。大きい敵（ボス・精鋭・大型）にはダメージ+50%", "cd": 12, "lv": 5, "col": "#d8c0a0", "isNew": true, "ch": ""}]}, {"b": "spear", "nm": "槍", "arts": [{"id": "spswing", "nm": "スウィング", "desc": "穂先で周囲を2度払う", "cd": 8, "lv": 1, "col": "#c8d8e8", "isNew": false, "ch": ""}, {"id": "splance", "nm": "ショットランス", "desc": "直線上を貫く刺突", "cd": 12, "lv": 2, "col": "#c8d8e8", "isNew": false, "ch": ""}, {"id": "spdragoon", "nm": "ドラグーン", "desc": "姿を消し、1秒後に範囲内の敵1体へ跳びかかる", "cd": 17, "lv": 3, "col": "#c8d8e8", "isNew": false, "ch": ""}, {"id": "spthunder", "nm": "稲妻", "desc": "離れた敵1体へ雷を落として感電させ、そのあと5秒間、通常攻撃に雷属性が付く", "cd": 13, "lv": 4, "col": "#ffe066", "isNew": true, "ch": ""}, {"id": "spmusou", "nm": "無双三段", "desc": "前を3回突く。突き終わるまで無敵", "cd": 12, "lv": 5, "col": "#c8d8e8", "isNew": true, "ch": ""}]}, {"b": "bow", "nm": "弓", "arts": [{"id": "bwrain", "nm": "アローレイン", "desc": "狙った辺りへ矢が降る（本数はばらつく）", "cd": 8, "lv": 1, "col": "#7fc08a", "isNew": false, "ch": ""}, {"id": "bwrapid", "nm": "連射", "desc": "近くの敵へ5回続けて撃つ（1発は軽い）", "cd": 12, "lv": 2, "col": "#7fc08a", "isNew": false, "ch": ""}, {"id": "bwburst", "nm": "バーストショット", "desc": "直線上を貫く火の矢", "cd": 17, "lv": 3, "col": "#ff8a4a", "isNew": false, "ch": ""}, {"id": "bwthunder", "nm": "サンダーショット", "desc": "雷の矢を3回撃ち、そのあと5秒間、通常攻撃に雷属性が付く", "cd": 13, "lv": 4, "col": "#ffe066", "isNew": true, "ch": ""}, {"id": "bwnova", "nm": "フロストノヴァ", "desc": "前方の扇に冷気を放つ。当たった敵は1.5秒凍りつく（ボスは短く）", "cd": 16, "lv": 5, "col": "#7fd8ff", "isNew": true, "ch": ""}]}, {"b": "mace", "nm": "戦鎚", "arts": [{"id": "mcarm", "nm": "アームブレイク", "desc": "前方を打ち、当たった敵の攻撃を10秒間25%下げる", "cd": 8, "lv": 1, "col": "#d8c0a0", "isNew": true, "ch": ""}, {"id": "mcheal", "nm": "癒し打ち", "desc": "前方を打ち、周囲の味方を最大HPの9%回復する", "cd": 12, "lv": 2, "col": "#7fe0c0", "isNew": false, "ch": ""}, {"id": "mcshield", "nm": "ホーリーシールド", "desc": "味方全員に、攻撃を1回だけ完全に無効化する盾を張る", "cd": 17, "lv": 3, "col": "#e8d9a0", "isNew": false, "ch": "味方全員に"}, {"id": "mcquake", "nm": "地ならし", "desc": "武器の間合いの1.5倍の範囲を叩き、まわりの敵をノックバック", "cd": 12, "lv": 4, "col": "#d8c0a0", "isNew": true, "ch": ""}, {"id": "mcslam", "nm": "ぶちかまし", "desc": "目の前の敵1体を壁まで吹き飛ばす。壁に叩きつけると追加ダメージ（ボスは飛ばない）", "cd": 14, "lv": 5, "col": "#d8c0a0", "isNew": true, "ch": ""}]}, {"b": "staff", "nm": "杖", "arts": [{"id": "stflame", "nm": "フレイム", "desc": "前方の扇状に3秒間、燃え続ける炎を出す", "cd": 8, "lv": 1, "col": "#ff8a4a", "isNew": false, "ch": ""}, {"id": "sticicle", "nm": "アイシクルエッジ", "desc": "直線上を3回貫く氷。ノックバック付き", "cd": 12, "lv": 2, "col": "#7fd8ff", "isNew": false, "ch": ""}, {"id": "stbolt", "nm": "ライトニング", "desc": "周囲に3秒間、雷が落ち続ける", "cd": 17, "lv": 3, "col": "#ffe066", "isNew": false, "ch": ""}, {"id": "stquick", "nm": "クイック", "desc": "12秒間、味方全員の攻撃速度 +15%", "cd": 24, "lv": 4, "col": "#9fe8c8", "isNew": true, "ch": ""}, {"id": "stsummon", "nm": "サモン", "desc": "30秒間、眷属を3体呼ぶ。眷属は近くの敵を魔弾で撃つ", "cd": 45, "lv": 5, "col": "#c98adf", "isNew": true, "ch": ""}]}];
+const F = window.PixelArtFx;
+const tabs = document.getElementById('tabs'), grid = document.getElementById('grid');
+let cur = 0, cards = [];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+tabs.innerHTML = ARTS.map((g, i) => `<button class="tab" role="tab" id="t-${g.b}" aria-selected="${i===0}">${esc(g.nm)}</button>`).join('');
+function show(i){
+  cur = i;
+  [...tabs.children].forEach((b, k) => b.setAttribute('aria-selected', k === i));
+  const g = ARTS[i];
+  grid.innerHTML = g.arts.map(a => `<article class="card${a.isNew?' new':''}">
+    <canvas class="cv" width="320" height="224" data-id="${esc(a.id)}"></canvas>
+    <div class="meta"><div class="top"><span class="lv" style="--c:${esc(a.col)}">lv${a.lv}</span><span class="nm">${esc(a.nm)}</span>
+    ${a.isNew?'<span class="badge">新</span>':''}${a.ch?`<span class="badge ch">${esc(a.ch)}</span>`:''}
+    <span class="cd">リキャスト ${a.cd}秒</span></div>
+    <p class="desc">${esc(a.desc)}</p></div></article>`).join('');
+  cards = [...grid.querySelectorAll('canvas')].map(c => ({c, ctx: c.getContext('2d'), id: c.dataset.id, on: true}));
+  io && cards.forEach(k => io.observe(k.c));
+  try { history.replaceState(null, '', '#' + g.b); } catch(e) {}
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { const k = cards.find(x => x.c === e.target); if (k) k.on = e.isIntersecting; })) : null;
+tabs.addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) show([...tabs.children].indexOf(b)); });
+tabs.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = (cur + (e.key === 'ArrowRight' ? 1 : ARTS.length - 1)) % ARTS.length; show(n); tabs.children[n].focus(); } });
+const start = Math.max(0, ARTS.findIndex(g => '#' + g.b === location.hash));
+show(start);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const t0 = performance.now();
+function frame(now){
+  const age = reduce ? 0.6 : (now - t0) / 1000;
+  for (const k of cards) if (k.on && F && F.defs[k.id]) { try { F.scene(k.ctx, k.id, reduce ? F.defs[k.id].castAt + 0.15 : age); } catch(e) {} }
+  if (!reduce) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

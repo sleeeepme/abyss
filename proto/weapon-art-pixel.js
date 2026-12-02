@@ -779,10 +779,10 @@
     magicCircle(o.x, o.y + 1, t, 0.65, 'frost', 1, o.charge || 0);
     const L = o.R, ux = Math.cos(o.ang), uy = Math.sin(o.ang);
     // 床の照り返し（通った線に沿って）
-    const any = ICE_PASSES.some(tp => t >= tp && t < tp + 0.5);
+    const any = growTimes(ICE_PASSES, o, 0.2).some(tp => t >= tp && t < tp + 0.5);
     if (any) lightPool(o.x + ux * L * 0.5, o.y + uy * L * 0.5, L * 0.5, 0.3, 'frost');
     // 霜の跡
-    ICE_PASSES.forEach((tp, i) => {
+    growTimes(ICE_PASSES, o, 0.2).forEach((tp, i) => {
       for (let s = 4; s < L; s += 3) {
         const a = t - passTime(tp, s, L); if (a < 0 || a > 0.9) continue;
         const j = (hash(i * 97 + s, 81) * 2 - 1) * 4, x = o.x + ux * s - uy * j, y = o.y + uy * s + ux * j;
@@ -801,8 +801,8 @@
   }
   function iceAir(t, o) {
     const L = o.R, ux = Math.cos(o.ang), uy = Math.sin(o.ang), nx = -uy, ny = ux;
-    ICE_PASSES.forEach((tp, i) => {
-      const a = t - tp, big = i === 2;
+    growTimes(ICE_PASSES, o, 0.2).forEach((tp, i) => {
+      const a = t - tp, big = i === growTimes(ICE_PASSES, o, 0.2).length - 1;
       // 地面から生える氷（通った順に）
       const n = 7;
       for (let j = 0; j < n; j++) {
@@ -1006,17 +1006,22 @@
 
   /* ---------- 剣 lv3 多段斬り：向きを変えて3回 ---------- */
   const MULTI = [0, 0.16, 0.32];
-  function swmultiGround(t, o) { MULTI.forEach((d, i) => { const [ux, uy] = dirv(o); dust(o.x + ux * 4, o.y + uy * 4, t - d, 2, 30 + i, 5, 0.3); }); }
+  /* 回数は o.hits（鍛錬Lvで3〜5回。2026-12-02）。往復を繰り返し、最後の1回だけ大きく振り抜く */
+  const multiTimes = o => { const n = Math.max(1, o.hits || MULTI.length), a = []; for (let i = 0; i < n; i++) a.push(i * 0.16); return a; };
+  function swmultiGround(t, o) { multiTimes(o).forEach((d, i) => { const [ux, uy] = dirv(o); dust(o.x + ux * 4, o.y + uy * 4, t - d, 2, 30 + i, 5, 0.3); }); }
   function swmultiAir(t, o) {
     const [bx, by] = body(o), [ux, uy] = dirv(o), r = o.R * 0.75;
-    const arcs = [[-1.0, 0.95, 4], [1.0, -0.95, 4], [-1.25, 1.2, 6]];
-    MULTI.forEach((d, i) => slash(bx + ux * (2 + i * 2), by + uy * (2 + i * 2), r + i * 2, o.ang + arcs[i][0], o.ang + arcs[i][1], arcs[i][2], 0.78, STEEL, t - d, 0.19, 31 + i));
+    const arcs = [[-1.0, 0.95, 4], [1.0, -0.95, 4], [-1.25, 1.2, 6]], T = multiTimes(o), n = T.length;
+    T.forEach((d, i) => { const a = i === n - 1 ? arcs[2] : arcs[i & 1], k = Math.min(i, 2);
+      slash(bx + ux * (2 + k * 2), by + uy * (2 + k * 2), r + k * 2, o.ang + a[0], o.ang + a[1], a[2], 0.78, STEEL, t - d, 0.19, 31 + i); });
   }
 
   /* ---------- 大剣 lv1 大回転斬り：太い輪を2回、床を擦る ---------- */
   const GTSPIN = [0, 0.22];
+  /* 鍛錬Lvで回数が増える技（2026-12-02）。o.hits が基本の数より多ければ、同じ間隔で時刻を足す */
+  function growTimes(base, o, step) { const n = Math.max(1, o.hits || base.length), a = base.slice(0, n); while (a.length < n) a.push(a[a.length - 1] + step); return a; }
   function gtspinGround(t, o) {
-    GTSPIN.forEach((d, i) => {
+    growTimes(GTSPIN, o, 0.22).forEach((d, i) => {
       groundRing(o.x, o.y, t - d - 0.06, o.R * 1.05, 0.36, RAMP.dust, 0.5);
       for (let k = 0; k < 10; k++) {               // 床を擦った跡の小石
         const a = k * TAU / 10 + i, b = t - d - 0.05 - k * 0.012; if (b < 0 || b > 0.45) continue;
@@ -1028,8 +1033,10 @@
   }
   function gtspinAir(t, o) {
     const [bx, by] = body(o), cols = [P.W, P.fr1, P.fl0];
-    slash(bx, by, o.R * 0.82, o.ang + 0.4, o.ang + 0.4 - TAU * 1.02, 8, 0.78, cols, t, 0.32, 41);
-    slash(bx, by, o.R * 0.74, o.ang + 1.2, o.ang + 1.2 - TAU * 1.02, 7, 0.78, cols, t - 0.22, 0.32, 42);
+    growTimes(GTSPIN, o, 0.22).forEach((d, i) => {
+      const odd = i & 1, a0 = o.ang + (odd ? 1.2 : 0.4) + (i >> 1) * 0.6;
+      slash(bx, by, o.R * (odd ? 0.74 : 0.82), a0, a0 - TAU * 1.02, odd ? 7 : 8, 0.78, cols, t - d, 0.32, 41 + i);
+    });
   }
 
   /* ---------- 大剣 lv2 地走り：扇に走る岩の波 ---------- */
@@ -1116,10 +1123,13 @@
   /* ---------- 短剣 lv1 乱斬り：細い斬り跡が交差する3回 ---------- */
   const DGS = [0, 0.12, 0.24];
   function dgslashGround(t, o) { const [ux, uy] = dirv(o); dust(o.x + ux * 3, o.y + uy * 3, t, 3, 70, 5, 0.3); }
+  /* 回数は o.hits（鍛錬Lvで3〜5回。2026-12-02）。交差を繰り返し、最後の1回が縦の一閃 */
   function dgslashAir(t, o) {
     const [bx, by] = body(o), [ux, uy] = dirv(o), cx = bx + ux * 13, cy = by + uy * 13;
-    const arcs = [[-2.3, 0.3], [2.3, -0.3], [-Math.PI / 2 - 0.2, Math.PI / 2 + 0.2]];
-    DGS.forEach((d, i) => {
+    const arcs0 = [[-2.3, 0.3], [2.3, -0.3], [-Math.PI / 2 - 0.2, Math.PI / 2 + 0.2]];
+    const n = Math.max(1, o.hits || DGS.length), T = [], arcs = [];
+    for (let i = 0; i < n; i++) { T.push(i * 0.12); arcs.push(i === n - 1 ? arcs0[2] : arcs0[i & 1]); }
+    T.forEach((d, i) => {
       slash(cx, cy, 15, o.ang + arcs[i][0], o.ang + arcs[i][1], 3, 0.8, [P.W, P.fr0, P.fl0], t - d, 0.14, 71 + i);
       const b = t - d - 0.05; if (b >= 0 && b < 0.08) { plus(cx + (i - 1) * 3, cy + (i === 1 ? -2 : 2), P.W, b < 0.04 ? 2 : 1); }   // 交差点の光
     });
@@ -1233,11 +1243,11 @@
 
   /* ---------- 斧 lv3 スパイラルホーク：小さな斧を3つ投げる ---------- */
   const SPIRAL = [0, 0.18, 0.36], SPIRAL_T = 0.3;
-  function axspiralGround(t, o) { SPIRAL.forEach((d, i) => { const [ux, uy] = dirv(o); dust(o.x + ux * 3, o.y + uy * 3, t - d, 2, 96 + i, 4, 0.25); }); }
+  function axspiralGround(t, o) { growTimes(SPIRAL, o, 0.18).forEach((d, i) => { const [ux, uy] = dirv(o); dust(o.x + ux * 3, o.y + uy * 3, t - d, 2, 96 + i, 4, 0.25); }); }
   function axspiralAir(t, o) {
-    SPIRAL.forEach((d, i) => {
+    growTimes(SPIRAL, o, 0.18).forEach((d, i) => {
       const a = t - d; if (a < 0 || a > SPIRAL_T + 0.12) return;
-      const oy = (i - 1) * 4, [x, y] = axeFlight(o, a, SPIRAL_T, o.R, oy), fade = a > SPIRAL_T ? 1 - (a - SPIRAL_T) / 0.12 : 1, spin = Math.floor(a * 24) * (Math.PI / 4) * (i === 1 ? -1 : 1);
+      const oy = ((i % 3) - 1) * 4, [x, y] = axeFlight(o, a, SPIRAL_T, o.R, oy), fade = a > SPIRAL_T ? 1 - (a - SPIRAL_T) / 0.12 : 1, spin = Math.floor(a * 24) * (Math.PI / 4) * (i === 1 ? -1 : 1);
       for (let k = 1; k <= 3; k++) { const tk = a - k * 0.03; if (tk < 0) break; const [xk, yk] = axeFlight(o, tk, SPIRAL_T, o.R, oy); px(xk, yk, P.wd1, fade * 0.7); }
       smear(x, y, 5, spin, 3 * (i === 1 ? -1 : 1), 2, 1, AXE, 0, 97 + i, fade);
       drawAxe(x, y, spin, fade);
@@ -1247,12 +1257,12 @@
 
   /* ---------- 槍 lv1 スウィング：穂先で輪を2度払う（細い弧＋柄） ---------- */
   const SWING = [0, 0.2];
-  function spswingGround(t, o) { SWING.forEach((d, i) => groundRing(o.x, o.y, t - d - 0.08, o.R * 0.9, 0.24, RAMP.dust, 0.5)); }
+  function spswingGround(t, o) { growTimes(SWING, o, 0.2).forEach((d, i) => groundRing(o.x, o.y, t - d - 0.08, o.R * 0.9, 0.24, RAMP.dust, 0.5)); }
   function spswingAir(t, o) {
     const [bx, by] = body(o), R = o.R * 0.9;
-    SWING.forEach((d, i) => {
+    growTimes(SWING, o, 0.2).forEach((d, i) => {
       const a = t - d, dur = 0.24; if (a < 0 || a > dur) return;
-      const sg = i ? -1 : 1, a0 = o.ang + 0.5 * sg, a1 = a0 - sg * TAU * 1.02;
+      const sg = (i & 1) ? -1 : 1, a0 = o.ang + 0.5 * sg, a1 = a0 - sg * TAU * 1.02;
       slash(bx, by, R, a0, a1, 2, 0.78, [P.W, P.fr0, P.fl0], a, dur, 100 + i);
       const p = q24(a) / dur; if (p > 0.5) return;                  // 回っている間だけ柄を見せる
       const lead = a0 + (a1 - a0) * easeOut(p / 0.45), lx = bx + Math.cos(lead) * R, ly = by + Math.sin(lead) * R * 0.78;
@@ -4134,6 +4144,506 @@
     }
   }
 
+
+  /* ============================================================
+     武器技 lv4・lv5 と、並びを変えた技（2026-12-02 ユーザー指定）
+     「lvが高い=強い技ではない」ので、絵も派手さで段を上げない。技の役割（退く・止める・付ける・呼ぶ）が読めることを優先。
+     o = {x,y: 足元, ang: 向き, R: 届く距離(ドット), life, tx,ty: 狙い(あれば)}。体の中心は足元から 6 ドット上。
+     見本（SCENE_MODE）では術者が動いても o.x は動かないので、動く技は自分で進んだ分を足す。
+     ============================================================ */
+  const GHOST = [P.W, P.fl0, P.fl1];                  // 残像の刃（青白い）
+  const FIRE3 = [P.fi0, P.fi2, P.fi4];
+  const FROST3 = [P.W, P.fr1, P.fr3];
+  const HOLY3 = [P.W, P.ho1, P.ho2];
+
+  /* ---------- 剣 lv3 残像剣：術者から残像が走り、映っている敵を一斉に斬る ---------- */
+  function zanzoHit(x, y, b, ang, seed) {
+    if (b < 0 || b > 0.4) return;
+    // 斬る直前：残像の輪郭が寄ってくる（点線の三日月）
+    if (b < 0.06) { for (let k = -3; k <= 3; k++) px(x - Math.cos(ang) * (10 - b * 120) + k * Math.sin(ang), y - 6 - Math.sin(ang) * (10 - b * 120) + k, (k & 1) ? P.fl0 : P.fl1); return; }
+    const bb = b - 0.06;
+    slash(x, y - 6, 12, ang - 1.15, ang + 1.0, 2, 0.78, GHOST, bb, 0.2, seed);
+    slash(x, y - 6, 11, ang + 1.3, ang - 0.9, 2, 0.78, GHOST, bb - 0.05, 0.2, seed + 1);
+    spark(x, y - 6, bb - 0.02, RAMP.steel, seed + 2, 6, 0.9);
+  }
+  function swzanzoGround(t, o) {
+    if (t >= 0 && t < 0.4) lightPool(o.x, o.y, 22, 0.35 * (1 - t / 0.4), 'steel');
+  }
+  function swzanzoAir(t, o) {
+    if (t < 0) return;
+    const [bx, by] = body(o);
+    // 刃を掲げた一瞬のきらめき → 残像が四方へ散る線
+    if (t < 0.1) { plus(bx + 4, by - 8, P.W, t < 0.05 ? 3 : 2); px(bx + 4, by - 8, P.ac0); }
+    if (t < 0.32) for (let i = 0; i < 10; i++) {
+      const a = i * TAU / 10 + 0.3, p = clamp((t - 0.04) / 0.26), r0 = 4 + p * 30, r1 = r0 + 6 * (1 - p);
+      if (p <= 0) continue;
+      line(bx + Math.cos(a) * r0, by + Math.sin(a) * r0 * 0.7, bx + Math.cos(a) * r1, by + Math.sin(a) * r1 * 0.7, (i & 1) ? P.fl0 : P.fr0, 1 - p * 0.5);
+    }
+    // 見本：映っている敵を順に斬る（実機は敵ごとの swzanzo_hit）
+    if (SCENE_MODE && o.targets) o.targets.forEach((e, i) => zanzoHit(e[0], e[1], t - 0.14 - i * 0.04, Math.atan2(e[1] - o.y, e[0] - o.x), 610 + i * 3));
+  }
+  function swzanzoHitAir(t, o) { zanzoHit(o.x, o.y, t, o.ang, 610); }
+
+  /* ---------- 剣 lv4 残影：前を薙いで、後ろへ跳ぶ。跳んだ跡に残像の筋 ---------- */
+  const ZANEI_BACK = 42;                             // 跳ぶ距離（ドット）。実機の 2.6 マス
+  function swzaneiGround(t, o) {
+    const [ux, uy] = dirv(o);
+    dust(o.x, o.y, t - 0.08, 5, 620, 8, 0.4);
+    dust(o.x - ux * ZANEI_BACK, o.y - uy * ZANEI_BACK, t - 0.22, 4, 621, 7, 0.35);
+  }
+  function swzaneiAir(t, o) {
+    const [bx, by] = body(o), [ux, uy] = dirv(o);
+    slash(bx + ux * 3, by + uy * 3, o.R * 0.7, o.ang - 1.05, o.ang + 1.05, 4, 0.78, STEEL, t, 0.2, 622);
+    // 退いた道筋：術者の影が3枚、間を空けて残る（点の輪郭）
+    if (t >= 0.08 && t < 0.5) {
+      const p = clamp((t - 0.08) / 0.14), fade = t < 0.3 ? 1 : 1 - (t - 0.3) / 0.2;
+      for (let k = 1; k <= 3; k++) {
+        const f = k / 4; if (f > p) continue;
+        const gx = bx - ux * ZANEI_BACK * f, gy = by - uy * ZANEI_BACK * f;
+        for (let j = -5; j <= 5; j += 2) px(gx + (j & 2 ? 2 : -2), gy + j, k === 3 ? P.fr0 : P.fl0, fade);
+        px(gx, gy - 7, P.fl1, fade);
+      }
+      speedLines(bx, by, bx - ux * ZANEI_BACK, by - uy * ZANEI_BACK, t - 0.08, 0.2, 5, 623, GHOST);
+    }
+  }
+
+  /* ---------- 大剣 lv4 ベアクラッシュ：肩から前へ押し出す力の壁。足元に土煙 ---------- */
+  const BEAR_T = 0.9;
+  function bearOff(o, t) { if (!SCENE_MODE) return [0, 0]; const [ux, uy] = dirv(o), d = o.R * clamp(t / BEAR_T); return [ux * d, uy * d]; }
+  function gtbearGround(t, o) {
+    if (t < 0) return;
+    const [dx, dy] = bearOff(o, t), [ux, uy] = dirv(o);
+    for (let k = 0; k < 6; k++) { const t0 = k * 0.15; dust(o.x + dx - ux * 4 + (k & 1 ? -3 : 3), o.y + dy - uy * 4, t - t0, 3, 630 + k, 5, 0.35); }
+    if (t < BEAR_T) lightPool(o.x + dx + ux * 10, o.y + dy + uy * 10, 14, 0.3, 'holy');
+  }
+  function gtbearAir(t, o) {
+    if (t < 0 || t > BEAR_T + 0.25) return;
+    const [dx, dy] = bearOff(o, t), [bx, by] = body(o), [ux, uy] = dirv(o), nx = -uy, ny = ux;
+    const cx = bx + dx + ux * 9, cy = by + dy + uy * 9, fr = Math.floor(t * 12), lv = t < BEAR_T ? 1 : 1 - (t - BEAR_T) / 0.25;
+    // 前に張り出す弧（押す面）。1コマおきに少し膨らむ
+    const r = 12 + (fr & 1);
+    for (let k = -10; k <= 10; k++) {
+      const a = k / 10 * 1.1, x = cx + ux * Math.cos(a) * 4 + nx * Math.sin(a) * r, y = cy + uy * Math.cos(a) * 4 + ny * Math.sin(a) * r * 0.9;
+      px(x, y, Math.abs(k) < 4 ? P.W : Math.abs(k) < 8 ? P.ho1 : P.ho2, lv);
+      px(x - ux, y - uy, Math.abs(k) < 6 ? P.ho1 : P.ho2, lv);
+      px(x - ux * 2, y - uy * 2, P.ho3, lv * 0.6);
+    }
+    speedLines(cx - ux * 20, cy - uy * 20, cx, cy, (t % 0.3), 0.3, 3, 632 + Math.floor(t / 0.3), [P.ho1, P.ho2, P.ho0]);
+    // 無敵の縁取り（体の輪郭の金の点）
+    if (t < BEAR_T) for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + fr * 0.4; px(bx + dx + Math.cos(a) * 7, by + dy + Math.sin(a) * 9, (i + fr) & 1 ? P.ho0 : P.ho2); }
+    // 押しのけた瞬間の火花
+    if (SCENE_MODE && o.targets) o.targets.forEach((e, i) => {
+      const s = (e[0] - o.x) * ux + (e[1] - o.y) * uy; if (s < 0 || s > o.R + 8) return;
+      spark(e[0], e[1] - 6, t - BEAR_T * clamp((s - 9) / o.R), RAMP.holy, 640 + i, 7, 1);
+    });
+  }
+  function gtbearHits(o, e) {
+    const [ux, uy] = dirv(o), s = (e[0] - o.x) * ux + (e[1] - o.y) * uy, off = Math.abs(-(e[0] - o.x) * uy + (e[1] - o.y) * ux);
+    if (s < 0 || s > o.R + 10 || off > 12) return [];
+    const t = BEAR_T * clamp((s - 9) / o.R);
+    return [{ t, k: 6 }, { t: t + 0.25, k: 4 }];
+  }
+
+  /* ---------- 大剣 lv5 ガードブレイク：重い振り下ろし → 当たった敵の頭に割れた盾 ---------- */
+  const CRACKED_SHIELD = ['.aaaaa.', 'abbcbba', 'abbcbba', 'abcbbba', '.abcba.', '..aca..', '...a...'];
+  function crackedShield(x, y, lv, col) {
+    CRACKED_SHIELD.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch !== '.') px(x - 3 + xx, y - 3 + yy, ch === 'a' ? P.st2 : ch === 'c' ? P.fi3 : col, lv); }));
+  }
+  function gtguardGround(t, o) {
+    const [ux, uy] = dirv(o), x = o.x + ux * 18, y = o.y + uy * 18;
+    cracks(x, y, t - 0.12, 6, 11, 650, 0.08, 0.8, P.W, P.ho2);
+    dust(x, y, t - 0.12, 6, 651, 10, 0.45);
+    groundRing(x, y, t - 0.12, 20, 0.3, RAMP.holy, 0.45);
+  }
+  function gtguardAir(t, o) {
+    const [bx, by] = body(o), [ux, uy] = dirv(o), x = o.x + ux * 18, y = o.y + uy * 18, sg = ux >= 0 ? 1 : -1;
+    slash(bx + sg * 3, by - 4, 16, -Math.PI / 2 - sg * 0.6, Math.atan2(y - 3 - by, x - bx), 8, 0.9, [P.W, P.fr1, P.fl0], t, 0.16, 652);
+    spark(x, y - 3, t - 0.12, RAMP.holy, 653, 10, 1.4);
+    // 見本：当たった敵の頭の上に割れた盾（実機は gtguard_mark）
+    if (SCENE_MODE && o.targets && t > 0.2) o.targets.forEach((e, i) => {
+      const d = Math.hypot(e[0] - o.x, e[1] - o.y), a = Math.abs(((Math.atan2(e[1] - o.y, e[0] - o.x) - o.ang + Math.PI * 3) % TAU) - Math.PI);
+      if (d <= o.R + 8 && a <= 1.1) crackedShield(e[0], e[1] - 22 - ((Math.floor(t * 4) & 1)), 1, P.ho1);
+    });
+  }
+  /* 頭の上の印（ガードブレイク：割れた盾、アームブレイク：折れた剣）。o.life＝残り秒。消える前の2秒は点滅 */
+  const BROKEN_BLADE = ['....a', '...ab', '..ab.', '.c...', 'ac...', 'aa...'];
+  function markBlink(o) { return !(o.life < 2 && (Math.floor(o.life * 6) & 1)); }
+  function gtguardMarkAir(t, o) { if (!markBlink(o)) return; crackedShield(o.x, o.y - 6 - (Math.floor(t * 2) & 1), 1, P.ho1); }
+  function mcarmMarkAir(t, o) {
+    if (!markBlink(o)) return;
+    const y0 = o.y - 8 - (Math.floor(t * 2) & 1);
+    BROKEN_BLADE.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch !== '.') px(o.x - 2 + xx, y0 + yy, ch === 'a' ? P.st2 : ch === 'c' ? P.fi3 : P.fr0); }));
+    px(o.x + 2, y0 + 3, P.fi3); px(o.x + 3, y0 + 4, P.fi4);          // 下向きの小さな矢印（攻撃ダウン）
+  }
+
+  /* ---------- 短剣 lv4 剣の雨：投げ上げたきらめき → 狙った辺りへ短剣が刺さる ---------- */
+  const DGRAIN_N = 10, DGRAIN_EVERY = 0.06, DGRAIN_FALL = 0.32;
+  function dgrainBlades(o) {
+    const out = [], cx = o.tx != null ? o.tx : o.x + Math.cos(o.ang) * 40, cy = o.ty != null ? o.ty : o.y + Math.sin(o.ang) * 30;
+    for (let i = 0; i < DGRAIN_N; i++) { const a = hash(i, 660) * TAU, r = Math.sqrt(hash(i, 661)) * 26; out.push([0.12 + i * DGRAIN_EVERY, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.75]); }
+    return out;
+  }
+  function dgrainFall(x, y, p, lv = 1) {       // p: 0 → 1 で落ちきる
+    if (p < 0) { if (p > -0.4) { const r = 3 - p * 4; ellRing(x, y, r, r * 0.45, P.fl1, 0.6); } return; }
+    const h = (1 - p) * 40;
+    drawDagger(x, y - h - 4, Math.PI / 2, lv);
+    if (p > 0.2) line(x, y - h - 12, x, y - h - 8, P.fl1, 0.5);
+    ellRing(x, y, 2 + 3 * (1 - p), (2 + 3 * (1 - p)) * 0.45, P.fl0, 0.7);
+  }
+  function dgrainHit(x, y, b) {
+    if (b < 0 || b > 0.6) return;
+    if (b < 0.35) { drawDagger(x, y - 4, Math.PI / 2, b < 0.25 ? 1 : 1 - (b - 0.25) / 0.1); }   // 刺さった短剣
+    spark(x, y - 3, b, RAMP.steel, 662, 5, 0.8);
+    dust(x, y, b, 3, 663, 5, 0.35);
+  }
+  function dgrainGround(t, o) {
+    if (!SCENE_MODE) return;
+    for (const [t0, x, y] of (o._blades || (o._blades = dgrainBlades(o)))) { const b = t - t0 - DGRAIN_FALL; if (b >= 0) dust(x, y, b, 3, 663, 5, 0.35); }
+  }
+  function dgrainAir(t, o) {
+    const [bx, by] = body(o);
+    // 投げ上げ：手元から上へ3本の光の筋
+    if (t >= 0 && t < 0.3) for (let k = 0; k < 3; k++) { const p = clamp((t - k * 0.04) / 0.18); if (p <= 0) continue; const x = bx + (k - 1) * 3, y = by - 4 - p * 30; line(x, y, x, y + 5, P.W, 1 - p * 0.5); px(x, y - 1, P.ac0); }
+    if (!SCENE_MODE) return;
+    for (const [t0, x, y] of (o._blades || (o._blades = dgrainBlades(o)))) {
+      const p = (t - t0) / DGRAIN_FALL;
+      if (p < 1) dgrainFall(x, y, p); else dgrainHit(x, y, t - t0 - DGRAIN_FALL);
+    }
+  }
+  function dgrainBladeAir(t, o) { dgrainFall(o.x, o.y, o.fall == null ? 0 : o.fall); }
+  function dgrainHitAir(t, o) { dgrainHit(o.x, o.y, t); }
+
+  /* ---------- 短剣 lv5 ショットダガー：短剣が手元を3回まわる → 10秒間、頭の上に短剣の印 ---------- */
+  function dgshotGround() {}
+  function dgshotAir(t, o) {
+    if (t < 0 || t > 0.8) return;
+    const [bx, by] = body(o), p = t / 0.8;
+    for (let k = 0; k < 3; k++) {
+      const a = t * 14 + k * TAU / 3, r = 9 - p * 4;
+      drawDagger(bx + Math.cos(a) * r, by + Math.sin(a) * r * 0.6, a + Math.PI / 2, 1 - Math.max(0, p - 0.7) / 0.3);
+    }
+    if (t < 0.08) plus(bx, by, P.W, 2);
+  }
+  function dgshotOnAir(t, o) {
+    if (t > o.life) return;
+    const [bx, by] = body(o), lv = o.life - t < 1.5 && (Math.floor(t * 6) & 1) ? 0.5 : 1;
+    const a = Math.PI * 0.25 + Math.sin(t * 3) * 0.15;
+    drawDagger(bx, by - 13 - (Math.floor(t * 3) & 1), a, lv);
+  }
+
+  /* ---------- 斧 lv4 フレアエッジ：炎の薙ぎ → 武器に炎が灯る ---------- */
+  function axflareGround(t, o) {
+    const [ux, uy] = dirv(o);
+    if (t >= 0 && t < 0.5) lightPool(o.x + ux * 14, o.y + uy * 14, 22, 0.45 * (1 - t / 0.5), 'fire');
+    for (let i = 0; i < 6; i++) {                               // 地面に残る火の舌
+      const a = o.ang + (i / 5 - 0.5) * 1.6, r = o.R * (0.55 + 0.3 * hash(i, 670)), b = t - 0.08 - i * 0.02;
+      if (b < 0 || b > 0.7) continue;
+      const x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r * 0.8, h = Math.round(5 * (1 - b / 0.7)) + ((Math.floor(t * 12) + i) & 1);
+      for (let k = 0; k < h; k++) px(x, y - k, k === 0 ? P.fi3 : k < h - 1 ? P.fi2 : P.fi1);
+    }
+  }
+  function axflareAir(t, o) {
+    const [bx, by] = body(o), [ux, uy] = dirv(o);
+    slash(bx + ux * 2, by + uy * 2, o.R * 0.75, o.ang - 1.0, o.ang + 1.0, 6, 0.78, FIRE3, t, 0.22, 671);
+    if (t >= 0.05 && t < 0.6) for (let i = 0; i < 9; i++) {      // 火の粉
+      const a = o.ang + (hash(i, 672) - 0.5) * 2, sp = 40 + hash(i, 673) * 40, b = t - 0.05;
+      px(bx + Math.cos(a) * sp * b, by + Math.sin(a) * sp * b * 0.7 - 30 * b * b * 4, rampAt(RAMP.fire, b / 0.55));
+    }
+    if (t > 0.3) enchantAt(bx, by, t - 0.3, 'fire', 1);
+  }
+  /* 武器に灯る属性（フレアエッジ：炎、稲妻・サンダーショット：雷）。手元のあたりで揺れる */
+  function enchantAt(bx, by, t, elem, lv) {
+    const fr = Math.floor(t * 12), hx = bx + 5, hy = by - 2;
+    if (elem === 'fire') {
+      for (let k = 0; k < 3; k++) { const x = hx + (k - 1), h = 2 + ((fr + k) % 3); for (let j = 0; j < h; j++) px(x, hy - j, j === 0 ? P.fi3 : j < h - 1 ? P.fi2 : P.fi1, lv); }
+      if (fr % 4 === 0) px(hx + ((fr >> 2) & 1 ? 2 : -2), hy - 6, P.fi1, lv);
+    } else if (elem === 'shock') {
+      const j = (fr & 1) ? 1 : -1;
+      line(hx - 2, hy - 4, hx, hy - 2 + j, P.sh1, lv); line(hx, hy - 2 + j, hx + 2, hy, P.sh0, lv);
+      if (fr % 3 === 0) { px(hx + 3, hy - 5, P.W, lv); px(hx - 3, hy + 1, P.sh2, lv); }
+    } else {
+      plus(hx, hy - 2, P.fr1, 1, lv);
+    }
+  }
+  function artEnchantAir(t, o) {
+    if (t > o.life) return;
+    const [bx, by] = body(o), lv = o.life - t < 1.5 && (Math.floor(t * 6) & 1) ? 0.5 : 1;
+    enchantAt(bx, by, t, o.elem, lv);
+  }
+
+  /* ---------- 斧 lv5 巨人狩り：上から叩き割る一撃。狙った1体の頭上に大きな三日月 ---------- */
+  function giantAt(o) { const [ux, uy] = dirv(o); return o.tx != null ? [o.tx, o.ty] : [o.x + ux * 20, o.y + uy * 20]; }
+  function axgiantGround(t, o) {
+    const [x, y] = giantAt(o), b = t - 0.14;
+    cracks(x, y, b, 7, 13, 680, 0.1, 0.9, P.W, P.fl1);
+    groundRing(x, y, b, 24, 0.32, RAMP.steel, 0.4);
+    dust(x, y, b, 8, 681, 12, 0.5);
+    if (b >= 0 && b < 0.2) lightPool(x, y, 22, b < 0.06 ? 0.8 : 0.3, 'steel');
+  }
+  function axgiantAir(t, o) {
+    const [x, y] = giantAt(o), [bx, by] = body(o);
+    // 振りかぶり：術者の上に斧のきらめき
+    if (t >= 0 && t < 0.12) { plus(bx, by - 12 - t * 40, P.W, 2); }
+    // 狙いの真上から、太い一筋が振り下ろされる（先が下りきったら根元から細って消える）
+    const b0 = t - 0.06;
+    if (b0 >= 0 && b0 < 0.3) {
+      const top = y - 46, head = top + (y - 6 - top) * easeOut(clamp(b0 / 0.08)), tail = b0 < 0.1 ? top : top + (y - 6 - top) * clamp((b0 - 0.1) / 0.2);
+      for (let yy = Math.round(tail); yy <= head; yy++) {
+        const w = yy > head - 6 ? 1 : 2;
+        px(x, yy, P.W); for (let k = 1; k <= w; k++) { px(x - k, yy, k === 1 ? P.fr0 : P.fl0); px(x + k, yy, k === 1 ? P.fr0 : P.fl0); }
+      }
+    }
+    if (t >= 0.14 && t < 0.2) { plus(x, y - 6, P.W, 4); disc(x, y - 6, 2, P.W); }
+    spark(x, y - 6, t - 0.14, RAMP.steel, 683, 12, 1.6);
+  }
+
+  /* ---------- 槍 lv4 稲妻：離れた1体へ空から雷 → 槍先に雷が灯る ---------- */
+  function thunderAt(o) { return o.tx != null ? [o.tx, o.ty] : [o.x + Math.cos(o.ang) * o.R * 0.8, o.y + Math.sin(o.ang) * o.R * 0.6]; }
+  function spthunderGround(t, o) {
+    const [x, y] = thunderAt(o), b = t - 0.12;
+    if (b >= 0 && b < 0.25) lightPool(x, y, 24, b < 0.06 ? 0.95 : 0.4, 'shock');
+    cracks(x, y, b, 5, 9, 690, 0.08, 0.7, P.W, P.sh2);
+  }
+  function spthunderAir(t, o) {
+    const [x, y] = thunderAt(o), [bx, by] = body(o), b = t - 0.12, topY = o.skyY != null ? o.skyY : 0;
+    // 槍を掲げた先の予兆
+    if (t >= 0 && t < 0.12 && (Math.floor(t * 24) & 1)) { plus(bx + 3, by - 12, P.sh0, 2); }
+    if (b >= -0.06 && b < 0) { if ((Math.floor(t * 24) & 1)) ellRing(x, y, 6, 3, P.sh1, 1); }
+    if (b >= 0 && b < 0.2) {
+      const seed = 691, phase = Math.floor(b * 24) & 1, core = b < 0.05 ? P.W : b < 0.1 ? P.sh0 : P.sh1;
+      boltPath(x, y - 2, topY, seed, phase, (a, c, d, e) => { line(a - 1, c, d - 1, e, P.sh2, 0.7); line(a + 1, c, d + 1, e, P.sh2, 0.7); });
+      boltPath(x, y - 2, topY, seed, phase, (a, c, d, e) => line(a, c, d, e, core));
+    }
+    if (b >= 0 && b < 0.08) { plus(x, y - 3, P.W, 3); disc(x, y - 3, 1, P.W); }
+    if (b >= 0 && b < 0.35) for (let k = 0; k < 8; k++) {
+      const va = k * TAU / 8 + 0.2, sp = 50 + hash(k, 692) * 30;
+      px(x + Math.cos(va) * sp * b, y - 3 + Math.sin(va) * sp * b * 0.7 + 60 * b * b, rampAt(RAMP.shock, b / 0.35));
+    }
+    if (t > 0.35) enchantAt(bx, by, t - 0.35, 'shock', 1);
+  }
+
+  /* ---------- 槍 lv5 無双三段：短い突きを3回。そのあいだ体に金の縁取り（無敵） ---------- */
+  const MUSOU = [0, 0.22, 0.44];
+  function thrust(bx, by, ux, uy, L, t, seed) {
+    if (t < 0 || t > 0.22) return;
+    const nx = -uy, ny = ux, ext = L * easeOut(clamp(q24(t) / 0.06)), cut = t < 0.08 ? 0 : clamp((t - 0.08) / 0.12) * L;
+    for (let s = Math.round(cut); s <= ext; s++) { px(bx + ux * s, by + uy * s, P.W); if (t < 0.1 && s < L * 0.7) { px(bx + ux * s + nx, by + uy * s + ny, P.fr0); px(bx + ux * s - nx, by + uy * s - ny, P.fl0); } }
+    if (ext > cut) plus(bx + ux * ext, by + uy * ext, P.W, t < 0.06 ? 2 : 1);
+    speedLines(bx, by + 2, bx + ux * L, by + uy * L + 2, t, 0.12, 2, seed, [P.fl0, P.fl1, P.fl0]);
+  }
+  function spmusouGround(t, o) { const [ux, uy] = dirv(o); MUSOU.forEach((d, i) => dust(o.x - ux * 3, o.y - uy * 3, t - d, 3, 700 + i, 5, 0.3)); }
+  function spmusouAir(t, o) {
+    const [bx, by] = body(o), [ux, uy] = dirv(o), nx = -uy, ny = ux;
+    MUSOU.forEach((d, i) => { const off = [0, -3, 3][i]; thrust(bx + nx * off, by + ny * off, ux, uy, o.R, t - d, 701 + i); });
+    if (t >= 0 && t < 0.66 + 0.15) {                                // 無敵の縁取り
+      const fr = Math.floor(t * 12);
+      for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + fr * 0.5; if ((i + fr) % 3 === 0) continue; px(bx + Math.cos(a) * 6, by + Math.sin(a) * 9, (i & 1) ? P.ho0 : P.ho1); }
+    }
+  }
+
+  /* ---------- 弓 lv4 サンダーショット：雷の矢を3本 → 弓に雷が灯る ---------- */
+  const THUNDER3 = [0, 0.16, 0.32];
+  function thunderShot(t, x0, y0, ang, L, seed) {
+    if (t < 0 || t > SHOT_T + 0.3) return;
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux, p = clamp(t / SHOT_T), d = L * p;
+    if (p < 1) {
+      drawArrow(x0 + ux * d, y0 + uy * d, ang);
+      for (let s = 0; s < Math.min(d, 26); s += 3) { const j = ((Math.floor(s / 3) + Math.floor(t * 24)) & 1) ? 1 : -1; px(x0 + ux * (d - 8 - s) + nx * j, y0 + uy * (d - 8 - s) + ny * j, s < 9 ? P.sh0 : P.sh2); }
+    } else {
+      const b = t - SHOT_T, x = x0 + ux * L, y = y0 + uy * L;
+      if (b < 0.06) { plus(x, y, P.W, 2); px(x, y, P.sh1); }
+      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + hash(k, seed) * 0.8, r = 3 + b * 40; if (b < 0.16) line(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, (k & 1) ? P.sh1 : P.sh0, 1 - b / 0.16); }
+    }
+  }
+  function bwthunderGround(t, o) {}
+  function bwthunderAir(t, o) {
+    const [bx, by] = body(o), tg = o.targets;
+    if (t >= -0.1 && t < 0.1 && (Math.floor(t * 24) & 1)) plus(bx + Math.cos(o.ang) * 5, by, P.sh0, 1);
+    if (SCENE_MODE) THUNDER3.forEach((d, i) => {
+      let ang = o.ang, L = o.R * 0.7;
+      if (tg && tg.length) { const e = tg[0]; ang = Math.atan2(e[1] - 6 - by, e[0] - bx); L = Math.hypot(e[0] - bx, e[1] - 6 - by); }
+      thunderShot(t - d, bx, by, ang, L, 710 + i);
+    });
+    if (t > 0.5) enchantAt(bx, by, t - 0.5, 'shock', 1);
+  }
+  function bwthunderShotAir(t, o) { const [bx, by] = body(o); thunderShot(t, bx, by, o.ang, o.R, 715); }
+
+  /* ---------- 弓 lv5 フロストノヴァ：扇に広がる冷気の波と、刺さる氷の欠片 ---------- */
+  function bwnovaGround(t, o) {
+    const half = (o.arc || 0.7), p = clamp((t - 0.04) / 0.3);
+    if (t < 0 || t > 1.1) return;
+    // 走った跡の霜（扇の中に点々と残る）
+    for (let i = 0; i < 26; i++) {
+      const a = o.ang + (hash(i, 720) * 2 - 1) * half, r = o.R * Math.sqrt(hash(i, 721));
+      if (r > o.R * p + 2) continue;
+      const lv = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.4;
+      px(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r * 0.85, (i % 3) ? P.fr1 : P.W, lv);
+    }
+    if (t < 0.4) lightPool(o.x + Math.cos(o.ang) * o.R * 0.5, o.y + Math.sin(o.ang) * o.R * 0.4, o.R * 0.5, 0.4 * (1 - t / 0.4), 'frost');
+  }
+  function bwnovaAir(t, o) {
+    if (t < 0 || t > 0.9) return;
+    const [bx, by] = body(o), half = (o.arc || 0.7), p = easeOut(clamp((t - 0.04) / 0.3));
+    // 冷気の前線：扇の縁に沿ってぎざぎざの線
+    if (t < 0.45) {
+      const r = 6 + (o.R - 6) * p, lv = t < 0.3 ? 1 : 1 - (t - 0.3) / 0.15;
+      for (let k = -12; k <= 12; k++) {
+        const a = o.ang + k / 12 * half, j = ((k + Math.floor(t * 24)) & 1) ? 2 : 0;
+        const x = bx + Math.cos(a) * (r + j), y = by + Math.sin(a) * (r + j) * 0.85;
+        px(x, y, j ? P.W : P.fr1, lv); px(x - Math.cos(a) * 2, y - Math.sin(a) * 2, P.fr2, lv * 0.7);
+      }
+    }
+    // 氷の欠片が前へ飛ぶ
+    for (let i = 0; i < 10; i++) {
+      const a = o.ang + (hash(i, 722) * 2 - 1) * half * 0.9, b = t - 0.03 - hash(i, 723) * 0.1;
+      if (b < 0 || b > 0.4) continue;
+      const r = 6 + (o.R - 4) * easeOut(b / 0.4), x = bx + Math.cos(a) * r, y = by + Math.sin(a) * r * 0.85;
+      px(x, y, P.W); px(x - Math.cos(a), y - Math.sin(a), P.fr1); px(x - Math.cos(a) * 2, y - Math.sin(a) * 2, P.fr3, 0.7);
+    }
+    if (t < 0.08) { plus(bx + Math.cos(o.ang) * 5, by, P.W, 2); }
+  }
+
+  /* ---------- 戦鎚 lv1 アームブレイク：腕を狙って打つ → 頭の上に折れた剣 ---------- */
+  function mcarmGround(t, o) { smashGround(t, o, 1); }
+  function mcarmAir(t, o) {
+    smashAir(t, o, 1);
+    if (SCENE_MODE && o.targets && t > 0.2) o.targets.forEach((e, i) => {
+      const [x, y] = smashPoint(o, 1);
+      if (Math.hypot(e[0] - x, e[1] - y) < 18) mcarmMarkAir(t, { x: e[0], y: e[1] - 14, life: 9 });
+    });
+  }
+
+  /* ---------- 戦鎚 lv4 地ならし：振り上げて足元を叩き、間合いの1.5倍まで地面が波打つ ---------- */
+  function mcquakeGround(t, o) {
+    const b = t - 0.14;
+    groundRing(o.x, o.y, b, o.R, 0.4, RAMP.dust, 0.5);
+    groundRing(o.x, o.y, b - 0.08, o.R * 0.75, 0.36, RAMP.holy, 0.5);
+    cracks(o.x, o.y, b, 8, o.R * 0.6, 730, 0.1, 0.9, P.W, P.ho2);
+    for (let i = 0; i < 12; i++) {                               // 押し出される石
+      const a = i * TAU / 12 + 0.2, bb = b - 0.02 - (i & 1) * 0.04; if (bb < 0 || bb > 0.5) continue;
+      const r = o.R * (0.5 + 0.5 * easeOut(bb / 0.5)), h = Math.max(0, 7 * Math.sin(bb / 0.5 * Math.PI));
+      px(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r * 0.5 - h, (i % 3) ? P.du0 : P.st0);
+    }
+    if (b >= 0 && b < 0.3) lightPool(o.x, o.y, o.R * 0.8, b < 0.08 ? 0.7 : 0.3, 'holy');
+  }
+  function mcquakeAir(t, o) {
+    const [bx, by] = body(o);
+    if (t >= 0 && t < 0.14) { const p = t / 0.14; plus(bx, by - 12 + p * 12, P.W, 2); }      // 振り下ろす鎚のきらめき
+    spark(o.x, o.y - 2, t - 0.14, RAMP.holy, 731, 12, 1.4);
+  }
+
+  /* ---------- 戦鎚 lv5 ぶちかまし：目の前の1体を打ち、壁まで飛ばす ---------- */
+  function slamAt(o) { const [ux, uy] = dirv(o); return o.tx != null ? [o.tx, o.ty] : [o.x + ux * 18, o.y + uy * 18]; }
+  const SLAM_FLY = 0.35;
+  function mcslamGround(t, o) {
+    const [x, y] = slamAt(o);
+    dust(x, y, t - 0.1, 5, 740, 8, 0.4);
+    if (SCENE_MODE) { const [ux, uy] = dirv(o), wx = SCENE_W - 18; const L = Math.max(0, (wx - x) / Math.max(0.3, ux)); dust(x + ux * L, y + uy * L, t - 0.1 - SLAM_FLY, 6, 741, 8, 0.45); }
+  }
+  function mcslamAir(t, o) {
+    const [x, y] = slamAt(o), [bx, by] = body(o), [ux, uy] = dirv(o);
+    slash(bx + ux * 4, by, 14, o.ang - 1.3, o.ang + 0.4, 7, 0.8, HOLY3, t, 0.14, 742);
+    if (t >= 0.08 && t < 0.14) { plus(x, y - 6, P.W, 4); disc(x, y - 6, 2, P.W); }
+    spark(x, y - 6, t - 0.08, RAMP.holy, 743, 10, 1.5);
+    // 飛んでいく向きの太い速さの線
+    speedLines(x, y - 6, x + ux * 60, y + uy * 60 - 6, t - 0.1, 0.3, 6, 744, HOLY3);
+    if (SCENE_MODE) { const wx = SCENE_W - 18, L = Math.max(0, (wx - x) / Math.max(0.3, ux)); slamWall(x + ux * L, y + uy * L, t - 0.1 - SLAM_FLY, o.ang); }
+  }
+  function slamWall(x, y, b, ang) {
+    if (b < 0 || b > 0.5) return;
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    if (b < 0.06) { plus(x, y - 6, P.W, 3); }
+    for (let k = -3; k <= 3; k++) line(x, y - 6 + k * 3, x - Math.cos(ang) * (4 + b * 30), y - 6 + k * 3 - Math.sin(ang) * (4 + b * 30), k & 1 ? P.ho1 : P.W, 1 - b / 0.5);
+    cracks(x, y - 6, b, 5, 8, 745, 0.08, 0.5, P.W, P.ho2);
+    spark(x, y - 6, b, RAMP.holy, 746, 8, 1.2);
+    void nx; void ny;
+  }
+  function mcslamWallAir(t, o) { slamWall(o.x, o.y, t, o.ang); }
+  function mcslamHits(o, e, i) {
+    if (i !== 0) return [];
+    const [ux] = dirv(o), wx = SCENE_W - 18, L = Math.max(0, (wx - e[0]) / Math.max(0.3, ux));
+    return [{ t: 0.1, k: L * 0.9 }, { t: 0.1 + SLAM_FLY, k: 2, z: 4, zt: 0.25 }];
+  }
+
+  /* ---------- 杖 lv4 クイック：杖から速さの光がほどけて、味方の足元に風の筋 ---------- */
+  function stquickGround(t, o) {
+    if (t >= 0 && t < 0.6) lightPool(o.x, o.y, 20, 0.4 * (1 - t / 0.6), 'heal');
+    if (SCENE_MODE && o.allies) o.allies.forEach(([ax, ay], i) => quickFeet(ax, ay, t - 0.2 - i * 0.06, 3, 750 + i));
+  }
+  function quickFeet(x, y, t, life, seed) {
+    if (t < 0 || t > life) return;
+    const fr = Math.floor(t * 12);
+    for (let k = 0; k < 3; k++) {
+      const p = ((t * 2.2 + hash(k, seed)) % 1), xx = x - 6 + k * 6 - p * 6, yy = y + 1 - (k & 1);
+      line(xx, yy, xx + 3, yy, (k + fr) & 1 ? P.hl1 : P.W, p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3);
+    }
+  }
+  function quickChevrons(bx, by, b, lv = 1) {
+    if (b < 0 || b > 0.7) return;
+    for (let k = 0; k < 2; k++) {
+      const p = clamp((b - k * 0.08) / 0.5); if (p <= 0 || p >= 1) continue;
+      const x = bx - 3 + k * 4, y = by - 12 - p * 10, l2 = lv * (p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3);
+      line(x, y - 3, x + 3, y, P.hl0, l2); line(x + 3, y, x, y + 3, P.hl0, l2);
+    }
+  }
+  function stquickAir(t, o) {
+    const [bx, by] = body(o);
+    if (t >= 0 && t < 0.45) for (let i = 0; i < 8; i++) {            // 杖から上へほどける光
+      const a = i * TAU / 8 + t * 6, r = 4 + t * 22;
+      px(o.gx != null ? o.gx + Math.cos(a) * r * 0.5 : bx + Math.cos(a) * r, (o.gy != null ? o.gy : by - 10) - t * 20 + Math.sin(a) * 2, (i & 1) ? P.hl0 : P.W, 1 - t / 0.45);
+    }
+    quickChevrons(bx, by, t - 0.15);
+    if (SCENE_MODE && o.allies) o.allies.forEach(([ax, ay], i) => quickChevrons(ax, ay - 6, t - 0.3 - i * 0.06));
+  }
+  function stquickOnGround(t, o) { if (t <= o.life) quickFeet(o.x, o.y, t % 3, 3, 755); }
+  function stquickOnAir(t, o) { if (t < 0.8) quickChevrons(o.x, o.y - 6, t); }
+
+  /* ---------- 杖 lv5 サモン：魔法陣から眷属が3体浮かび、術者のまわりを回る ---------- */
+  const SUMMON_R = 15;
+  function wisp(x, y, t, seed, lv = 1) {
+    const fr = Math.floor(t * 12), bob = (fr + seed) % 4 < 2 ? 0 : 1;
+    disc(x, y - bob, 1.5, P.ar2, lv);
+    px(x, y - bob, P.W, lv); px(x - 1, y - bob - 1, P.ar0, lv); px(x + 1, y - bob, P.ar1, lv);
+    px(x, y - bob + 2 + (fr & 1), P.ar2, lv * 0.7); px(x + ((fr >> 1) & 1 ? 1 : -1), y - bob + 4, P.ar3, lv * 0.5);   // 尾
+    if (fr % 6 === seed % 6) { px(x - 3, y - bob - 2, P.ar0, lv); }
+  }
+  function summonPos(o, t, k, n) {
+    const a = (o.a != null ? o.a : t * 1.6) + k * TAU / n;
+    return [o.x + Math.cos(a) * SUMMON_R, o.y - 8 + Math.sin(a) * SUMMON_R * 0.7];
+  }
+  function stsummonGround(t, o) { magicCircle(o.x, o.y + 1, t, 0.9, 'arcane', 1.1, o.charge || 0); }
+  function stsummonAir(t, o) {
+    if (t < 0) return;
+    for (let k = 0; k < 3; k++) {
+      const b = t - 0.2 - k * 0.12; if (b < 0) continue;
+      const rise = clamp(b / 0.3), [x, y] = summonPos({ x: o.x, y: o.y }, t, k, 3);
+      const yy = o.y + (y - o.y) * rise, xx = o.x + (x - o.x) * rise;
+      if (b < 0.1) plus(xx, yy, P.ar0, 2);
+      wisp(xx, yy, t, k);
+    }
+    // 見本：眷属が敵を撃つ
+    if (SCENE_MODE && o.targets && o.targets.length) for (let s = 0; s < 4; s++) {
+      const t0 = 0.8 + s * 0.45, b = t - t0; if (b < 0 || b > 0.3) continue;
+      const [x, y] = summonPos({ x: o.x, y: o.y }, t0, s % 3, 3), e = o.targets[s % o.targets.length];
+      summonShot(x, y, e[0], e[1] - 6, b);
+    }
+  }
+  function summonShot(x0, y0, x1, y1, b) {
+    if (b < 0 || b > 0.3) return;
+    const p = clamp(b / 0.12), x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p;
+    if (p < 1) { line(x0 + (x1 - x0) * Math.max(0, p - 0.3), y0 + (y1 - y0) * Math.max(0, p - 0.3), x, y, P.ar1); px(x, y, P.W); }
+    else { const bb = b - 0.12; if (bb < 0.05) plus(x1, y1, P.W, 2); ring(x1, y1, 2 + bb * 30, P.ar1, 1 - bb / 0.18); }
+  }
+  function stsummonLiveAir(t, o) {
+    const n = o.n || 3, end = o.life - t, lv = end < 2 && (Math.floor(t * 6) & 1) ? 0.5 : 1;
+    if (t > o.life) return;
+    for (let k = 0; k < n; k++) { const [x, y] = summonPos(o, t, k, n); wisp(x, y, t, k, lv); }
+  }
+  function stsummonShotAir(t, o) { summonShot(o.x, o.y, o.tx != null ? o.tx : o.x + 20, o.ty != null ? o.ty - 6 : o.y, t); }
+
+  /* ---------- ホーリーシールド（味方全員）：仲間それぞれに殻と盾の印 ---------- */
+  function mcshieldOnAir(t, o) { mcshieldAir(t, o); }
+
   const DEFS = {
     /* ---- 大魔導士 ---- */
     collapse: {
@@ -4161,7 +4671,7 @@
     },
     sticicle: {
       group: 'staff', label: 'アイシクルエッジ', who: '杖 lv2', caster: 'mage', ramp: 'frost', rimCol: P.fr1,
-      castAt: 0.6, span: 1.35, loop: 2.45, charge: 0.3, recover: [0.45, 0.9], pose: 'thrust',
+      castAt: 0.6, span: 1.8, loop: 2.45, charge: 0.3, recover: [0.45, 0.9], pose: 'thrust',
       cx: 22, cy: 74, ang: 0, R: T16(5.5), status: 'chill',
       enemies: [[68, 76], [102, 72]],
       hits: (o, e) => ICE_PASSES.map((tp, n) => ({ t: passTime(tp, e[0] - o.x, o.R), k: n === 2 ? 4 : 2 })),
@@ -4187,13 +4697,13 @@
       hits: H.ring([0], 0.3, 0.6, -1), ground: swspinGround, air: swspinAir
     },
     swmulti: {
-      group: 'sword', label: '多段斬り', who: '剣 lv3', caster: 'warrior', castAt: 0.35, span: 0.6, loop: 1.9, charge: 0.2, recover: [0.45, 0.75], pose: 'melee', swings: MULTI,
+      group: 'sword', label: '多段斬り', who: '剣 lv5（鍛錬Lvで3〜5回）', caster: 'warrior', castAt: 0.35, span: 0.95, loop: 1.9, charge: 0.2, recover: [0.45, 0.75], pose: 'melee', swings: MULTI,
       cx: 50, cy: 68, ang: 0, R: T16(2.0), enemies: [[76, 62], [80, 78]],
       hits: H.cone(MULTI, 0.05, 1.5), ground: swmultiGround, air: swmultiAir
     },
     /* ---- 大剣 ---- */
     gtspin: {
-      group: 'great', label: '大回転斬り', who: '大剣 lv1', caster: 'knight', castAt: 0.4, span: 0.7, loop: 2.1, charge: 0.25, recover: [0.55, 0.85], pose: 'spin', spinEnd: 0.54, shake: [[0.05, 1], [0.27, 1]],
+      group: 'great', label: '大回転斬り', who: '大剣 lv1', caster: 'knight', castAt: 0.4, span: 1.0, loop: 2.1, charge: 0.25, recover: [0.55, 0.85], pose: 'spin', spinEnd: 0.54, shake: [[0.05, 1], [0.27, 1]],
       cx: 80, cy: 62, ang: 0, R: T16(3.2), enemies: [[40, 58], [120, 56], [98, 96], [62, 32]],
       hits: (o, e) => [...H.ring([0], 0.32, 0.4, -1)(o, e), ...H.ring([0.22], 0.32, 1.2, -1)(o, e)].map(h => ({ ...h, k: 2.5 })),
       ground: gtspinGround, air: gtspinAir
@@ -4212,7 +4722,7 @@
     },
     /* ---- 短剣 ---- */
     dgslash: {
-      group: 'dagger', label: '乱斬り', who: '短剣 lv1', caster: 'rogue', castAt: 0.3, span: 0.5, loop: 1.6, charge: 0.15, recover: [0.35, 0.6], pose: 'melee', swings: DGS,
+      group: 'dagger', label: '乱斬り', who: '短剣 lv1（鍛錬Lvで3〜5回）', caster: 'rogue', castAt: 0.3, span: 0.8, loop: 1.6, charge: 0.15, recover: [0.35, 0.6], pose: 'melee', swings: DGS,
       cx: 56, cy: 66, ang: 0, R: T16(1.7), enemies: [[80, 62], [82, 74]],
       hits: H.cone(DGS, 0.04, 1), ground: dgslashGround, air: dgslashAir
     },
@@ -4225,7 +4735,7 @@
       ground: dgdanceGround, air: dgdanceAir
     },
     dgmirage: {
-      group: 'dagger', label: 'ミラージュ', who: '短剣 lv3', caster: 'rogue', castAt: 0.3, span: 2.8, loop: 3.3, charge: 0.15, recover: [2.6, 2.8], life: 2.6, pose: 'mirage',
+      group: 'dagger', label: 'ミラージュ', who: '短剣 lv3（実機は5秒）', caster: 'rogue', castAt: 0.3, span: 2.8, loop: 3.3, charge: 0.15, recover: [2.6, 2.8], life: 2.6, pose: 'mirage',
       cx: 80, cy: 66, ang: 0, R: T16(1), enemies: [[52, 62], [108, 70]],
       hits: () => [], ground: dgmirageGround, air: dgmirageAir
     },
@@ -4241,13 +4751,13 @@
       hits: (o, e) => H.ring([0], 0.3, -0.3, 1)(o, e).map(h => ({ ...h, k: 3 })), ground: axspinGround, air: axspinAir
     },
     axspiral: {
-      group: 'axe', label: 'スパイラルホーク', who: '斧 lv3', caster: 'warrior', castAt: 0.35, span: 0.8, loop: 2.0, charge: 0.2, recover: [0.4, 0.7], pose: 'melee', swings: SPIRAL,
+      group: 'axe', label: 'スパイラルホーク', who: '斧 lv3', caster: 'warrior', castAt: 0.35, span: 1.2, loop: 2.0, charge: 0.2, recover: [0.4, 0.7], pose: 'melee', swings: SPIRAL,
       cx: 20, cy: 70, ang: 0, R: T16(5.0), enemies: [[70, 68], [98, 72]],
       hits: H.line(SPIRAL, SPIRAL_T, false, 10, 2), ground: axspiralGround, air: axspiralAir
     },
     /* ---- 槍 ---- */
     spswing: {
-      group: 'spear', label: 'スウィング', who: '槍 lv1', caster: 'warrior', castAt: 0.35, span: 0.5, loop: 1.8, charge: 0.2, recover: [0.42, 0.6], pose: 'spin', spinEnd: 0.42,
+      group: 'spear', label: 'スウィング', who: '槍 lv1', caster: 'warrior', castAt: 0.35, span: 0.75, loop: 1.8, charge: 0.2, recover: [0.42, 0.6], pose: 'spin', spinEnd: 0.42,
       cx: 80, cy: 62, ang: 0, R: T16(2.9), enemies: [[42, 58], [118, 60], [84, 96], [86, 26]],
       hits: (o, e) => [...H.ring([0], 0.24, 0.5, -1)(o, e), ...H.ring([0.2], 0.24, -0.5, 1)(o, e)], ground: spswingGround, air: spswingAir
     },
@@ -4284,7 +4794,7 @@
     },
     /* ---- 戦鎚 ---- */
     mcdouble: {
-      group: 'mace', label: 'ダブルアタック', who: '戦鎚 lv1', caster: 'knight', castAt: 0.35, span: 0.8, loop: 1.9, charge: 0.2, recover: [0.35, 0.6], pose: 'melee', swings: DOUBLE, shake: [[0.07, 1], [0.27, 1]],
+      group: 'retired', label: 'ダブルアタック', who: '戦鎚（旧 lv1。2026-12-02 にアームブレイクへ差し替え）', caster: 'knight', castAt: 0.35, span: 0.8, loop: 1.9, charge: 0.2, recover: [0.35, 0.6], pose: 'melee', swings: DOUBLE, shake: [[0.07, 1], [0.27, 1]],
       cx: 54, cy: 66, ang: 0, R: T16(2.0), enemies: [[76, 58], [78, 76]],
       hits: (o, e) => DOUBLE.map((d, i) => { const [x, y] = smashPoint(o, i); return Math.hypot(e[0] - x, e[1] - y) < 16 ? { t: d + 0.07, k: 2, z: 3, zt: 0.2 } : null; }).filter(Boolean),
       ground: mcdoubleGround, air: mcdoubleAir
@@ -4296,10 +4806,118 @@
       ground: mchealGround, air: mchealAir
     },
     mcshield: {
-      group: 'mace', label: 'ホーリーシールド', who: '戦鎚 lv3', caster: 'knight', ramp: 'holy', castAt: 0.45, span: 1.45, loop: 2.4, charge: 0.3, recover: [0.25, 0.6], pose: 'high',
+      group: 'mace', label: 'ホーリーシールド', who: '戦鎚 lv3（味方全員）', caster: 'knight', ramp: 'holy', castAt: 0.45, span: 1.45, loop: 2.4, charge: 0.3, recover: [0.25, 0.6], pose: 'high',
       cx: 80, cy: 68, ang: 0, R: T16(1), enemies: [[112, 66]],
       hits: () => [], ground: mcshieldGround, air: mcshieldAir
     },
+    /* ==== 武器技 lv4・lv5 と並びを変えた技（2026-12-02） ==== */
+    swzanzo: {
+      group: 'sword', label: '残像剣', who: '剣 lv3（画面に映っている敵すべて）', caster: 'warrior', castAt: 0.35, span: 0.9, loop: 2.2, charge: 0.25, recover: [0.5, 0.8], pose: 'high',
+      cx: 80, cy: 64, ang: 0, R: T16(3), enemies: [[30, 40], [128, 46], [42, 92], [120, 90], [96, 70]], sky: 20,
+      hits: (o, e, i) => [{ t: 0.14 + i * 0.04 + 0.08, k: 2 }], ground: swzanzoGround, air: swzanzoAir
+    },
+    swzanzo_hit: { aux: true, span: 0.45, pad: 14, ext: 16, ground() {}, air: swzanzoHitAir },
+    swzanei: {
+      group: 'sword', label: '残影', who: '剣 lv4（跳ぶあいだ無敵。リキャスト5秒）', caster: 'warrior', castAt: 0.35, span: 0.6, loop: 1.9, charge: 0.15, recover: [0.25, 0.6], pose: 'back', backPx: ZANEI_BACK,
+      cx: 88, cy: 68, ang: 0, R: T16(2.0), enemies: [[112, 60], [114, 78]], ext: 50,
+      hits: H.cone([0], 0.05, 3), ground: swzaneiGround, air: swzaneiAir
+    },
+    gtbear: {
+      group: 'great', label: 'ベアクラッシュ', who: '大剣 lv4（歩くあいだ無敵）', caster: 'knight', castAt: 0.35, span: 1.2, loop: 2.6, charge: 0.25, recover: [0.9, 1.2], pose: 'walk', walkT: BEAR_T, shake: [[0.2, 1], [0.5, 1]],
+      cx: 26, cy: 70, ang: 0, R: T16(3.0), enemies: [[62, 66], [82, 76], [130, 56]],
+      hits: gtbearHits, ground: gtbearGround, air: gtbearAir
+    },
+    gtguard: {
+      group: 'great', label: 'ガードブレイク', who: '大剣 lv5（10秒間 防御 -25%）', caster: 'knight', castAt: 0.4, span: 0.8, loop: 2.4, charge: 0.25, recover: [0.3, 0.7], pose: 'melee', swings: [0.04], shake: [[0.12, 2]],
+      cx: 50, cy: 70, ang: 0, R: T16(2.4), enemies: [[78, 62], [80, 80]],
+      hits: (o, e) => H.cone([0.12], 0.02, 3)(o, e), ground: gtguardGround, air: gtguardAir
+    },
+    gtguard_mark: { aux: true, span: 1e9, pad: 8, ext: 8, sky: 4, ground() {}, air: gtguardMarkAir },
+    mcarm_mark: { aux: true, span: 1e9, pad: 8, ext: 8, sky: 4, ground() {}, air: mcarmMarkAir },
+    dgrain: {
+      group: 'dagger', label: '剣の雨', who: '短剣 lv4（10本）', caster: 'rogue', castAt: 0.3, span: 0.4, loop: 2.4, charge: 0.15, recover: [0.25, 0.5], pose: 'high', sky: 50,
+      cx: 30, cy: 76, ang: 0, R: T16(2.4), target: 0, enemies: [[104, 62], [92, 70], [118, 72], [104, 82]],
+      hits: (o, e) => (o._blades || (o._blades = dgrainBlades(o))).filter(a => Math.hypot(a[1] - e[0], a[2] - e[1]) < 11).map(a => ({ t: a[0] + DGRAIN_FALL, k: 1 })),
+      ground: dgrainGround, air: dgrainAir
+    },
+    dgrain_blade: { aux: true, span: 1e9, pad: 10, ext: 10, sky: 50, ground() {}, air: dgrainBladeAir },
+    dgrain_hit: { aux: true, span: 0.6, pad: 10, ext: 12, ground() {}, air: dgrainHitAir },
+    dgshot: {
+      group: 'dagger', label: 'ショットダガー', who: '短剣 lv5（10秒間 弓の間合い）', caster: 'rogue', castAt: 0.3, span: 0.9, loop: 2.4, charge: 0.15, recover: [0.6, 0.9], pose: 'high',
+      cx: 70, cy: 68, ang: 0, R: T16(1), enemies: [[132, 64]],
+      hits: () => [], ground: dgshotGround, air: (t, o) => { dgshotAir(t, o); if (t > 0.6) dgshotOnAir(t - 0.6, Object.assign({}, o, { life: 9 })); }
+    },
+    dgshot_on: { aux: true, span: 1e9, pad: 8, ext: 10, sky: 14, ground() {}, air: dgshotOnAir },
+    axflare: {
+      glow: { col: '#ff8a3a', a: 0.34, at: 'center', along: 0.45, rx: 0.5, ry: 0.3, dy: -4, puff: 0.05, fade: 0.3 },
+      group: 'axe', label: 'フレアエッジ', who: '斧 lv4（そのあと10秒 炎）', caster: 'warrior', castAt: 0.35, span: 1.4, loop: 2.4, charge: 0.2, recover: [0.4, 0.8], pose: 'melee', swings: [0], status: 'burn', sky: 30,
+      cx: 50, cy: 70, ang: 0, R: T16(2.4), enemies: [[78, 62], [82, 80]],
+      hits: H.cone([0], 0.05, 1.5), ground: axflareGround, air: axflareAir
+    },
+    artenchant: { aux: true, span: 1e9, pad: 8, ext: 10, sky: 10, ground() {}, air: artEnchantAir },
+    axgiant: {
+      group: 'axe', label: '巨人狩り', who: '斧 lv5（大きい敵に +50%）', caster: 'warrior', castAt: 0.4, span: 0.8, loop: 2.3, charge: 0.25, recover: [0.3, 0.7], pose: 'melee', swings: [0.1], shake: [[0.14, 2]], sky: 40,
+      cx: 46, cy: 72, ang: 0, R: T16(2.4), target: 0, enemies: [[80, 70], [120, 56]],
+      hits: (o, e, i) => i === 0 ? [{ t: 0.14, k: 3, z: 2, zt: 0.2 }] : [], ground: axgiantGround, air: axgiantAir
+    },
+    spthunder: {
+      glow: { col: '#ffe066', a: 0.3, at: 'center', along: 0.8, rx: 0.3, ry: 0.2, dy: -2, puff: 0.06, fade: 0.3 },
+      group: 'spear', label: '稲妻', who: '槍 lv4（離れた1体・感電・そのあと5秒 雷）', caster: 'warrior', castAt: 0.35, span: 1.4, loop: 2.4, charge: 0.25, recover: [0.4, 0.8], pose: 'high', status: 'shock', sky: 80,
+      cx: 26, cy: 76, ang: 0, R: T16(7.0), target: 0, enemies: [[118, 64], [60, 70]],
+      hits: (o, e, i) => i === 0 ? [{ t: 0.12, k: 2 }] : [], ground: spthunderGround, air: spthunderAir
+    },
+    spmusou: {
+      group: 'spear', label: '無双三段', who: '槍 lv5（突き終わるまで無敵）', caster: 'warrior', castAt: 0.35, span: 0.8, loop: 2.0, charge: 0.2, recover: [0.6, 0.85], pose: 'melee', swings: MUSOU,
+      cx: 40, cy: 70, ang: 0, R: T16(3.2), enemies: [[70, 70], [86, 68]],
+      hits: H.line(MUSOU, 0.05, true, 9, 1.5), ground: spmusouGround, air: spmusouAir
+    },
+    bwthunder: {
+      group: 'bow', label: 'サンダーショット', who: '弓 lv4（そのあと5秒 雷）', caster: 'hunter', castAt: 0.35, span: 1.3, loop: 2.4, charge: 0.25, recover: [0.5, 0.9], pose: 'melee', swings: THUNDER3, status: 'shock',
+      cx: 24, cy: 70, ang: 0, R: T16(6.0), enemies: [[110, 66], [124, 80]],
+      hits: (o, e, i) => i === 0 ? THUNDER3.map(d => ({ t: d + SHOT_T, k: 1 })) : [], ground: bwthunderGround, air: bwthunderAir
+    },
+    bwthunder_shot: { aux: true, span: 0.45, ground() {}, air: bwthunderShotAir },
+    bwnova: {
+      glow: { col: '#7fd8ff', a: 0.3, at: 'center', along: 0.5, rx: 0.5, ry: 0.35, dy: -3, puff: 0.04, fade: 0.4 },
+      group: 'bow', label: 'フロストノヴァ', who: '弓 lv5（雑魚は凍る・ボスは短く）', caster: 'hunter', castAt: 0.35, span: 1.1, loop: 2.4, charge: 0.25, recover: [0.4, 0.8], pose: 'melee', swings: [0], status: 'chill',
+      cx: 28, cy: 70, ang: 0, R: T16(4.0), arc: 40 * Math.PI / 180, enemies: [[70, 56], [84, 74], [64, 86]],
+      hits: (o, e) => { const d = Math.hypot(e[0] - o.x, e[1] - o.y), a = Math.abs(((Math.atan2(e[1] - o.y, e[0] - o.x) - o.ang + Math.PI * 3) % TAU) - Math.PI);
+        return d <= o.R + 8 && a <= o.arc + 0.1 ? [{ t: 0.04 + 0.3 * clamp(d / o.R), k: 1 }] : []; },
+      ground: bwnovaGround, air: bwnovaAir
+    },
+    mcarm: {
+      group: 'mace', label: 'アームブレイク', who: '戦鎚 lv1（10秒間 攻撃 -25%）', caster: 'knight', castAt: 0.35, span: 0.8, loop: 2.2, charge: 0.2, recover: [0.35, 0.65], pose: 'melee', swings: [0], shake: [[0.07, 1]],
+      cx: 56, cy: 66, ang: 0, R: T16(2.0), enemies: [[78, 72], [120, 60]],
+      hits: (o, e) => { const [x, y] = smashPoint(o, 1); return Math.hypot(e[0] - x, e[1] - y) < 18 ? [{ t: 0.07, k: 2, z: 3, zt: 0.2 }] : []; },
+      ground: mcarmGround, air: mcarmAir
+    },
+    mcquake: {
+      group: 'mace', label: '地ならし', who: '戦鎚 lv4（武器の間合いの1.5倍）', caster: 'knight', castAt: 0.4, span: 0.9, loop: 2.3, charge: 0.25, recover: [0.35, 0.7], pose: 'high', shake: [[0.14, 2]],
+      cx: 80, cy: 64, ang: 0, R: T16(2.6), enemies: [[44, 56], [118, 58], [104, 92], [58, 90]],
+      hits: (o, e) => { const d = Math.hypot(e[0] - o.x, (e[1] - o.y) / 0.6); return d <= o.R + 10 ? [{ t: 0.14 + 0.2 * clamp(d / o.R), k: 4 }] : []; },
+      ground: mcquakeGround, air: mcquakeAir
+    },
+    mcslam: {
+      group: 'mace', label: 'ぶちかまし', who: '戦鎚 lv5（壁まで吹き飛ばす）', caster: 'knight', castAt: 0.35, span: 0.9, loop: 2.4, charge: 0.25, recover: [0.4, 0.8], pose: 'melee', swings: [0], shake: [[0.08, 1], [0.45, 2]],
+      cx: 34, cy: 70, ang: 0, R: T16(2.2), target: 0, enemies: [[56, 70], [100, 56]],
+      hits: mcslamHits, ground: mcslamGround, air: mcslamAir
+    },
+    mcslam_wall: { aux: true, span: 0.55, pad: 14, ext: 18, ground() {}, air: mcslamWallAir },
+    mcshield_on: { aux: true, span: 1.45, pad: 8, ext: 14, sky: 20, ground() {}, air: mcshieldOnAir },
+    stquick: {
+      group: 'staff', label: 'クイック', who: '杖 lv4（12秒間 味方全員の攻撃速度 +15%）', caster: 'mage', ramp: 'heal', rimCol: P.hl1, castAt: 0.5, span: 1.2, loop: 2.6, charge: 0.3, recover: [0.5, 0.9], pose: 'high',
+      cx: 70, cy: 70, ang: 0, R: T16(1), enemies: [[132, 62]], allies: [['warrior', 104, 56], ['hunter', 40, 52]],
+      hits: () => [], ground: stquickGround, air: stquickAir
+    },
+    stquick_on: { aux: true, span: 1e9, pad: 10, ext: 12, sky: 20, ground: stquickOnGround, air: stquickOnAir },
+    stsummon: {
+      group: 'staff', label: 'サモン', who: '杖 lv5（30秒・眷属3体）', caster: 'mage', ramp: 'arcane', rimCol: P.ar1, castAt: 0.5, span: 3.0, loop: 3.4, charge: 0.3, recover: [0.5, 0.9], pose: 'high', sky: 20,
+      cx: 56, cy: 72, ang: 0, R: T16(5), enemies: [[118, 58], [128, 82]],
+      hits: (o, e, i) => [0, 1, 2, 3].filter(s => s % 2 === i).map(s => ({ t: 0.8 + s * 0.45 + 0.12, k: 1 })),
+      ground: stsummonGround, air: stsummonAir
+    },
+    stsummon_live: { aux: true, span: 1e9, pad: 10, ext: 22, sky: 14, ground() {}, air: stsummonLiveAir },
+    stsummon_shot: { aux: true, span: 0.35, pad: 10, ground() {}, air: stsummonShotAir },
     /* ==== 通常攻撃（武器7系統・属性5種） ==== */
     n_sword: nMelee('swordaxe', 'warrior', '剣・斧', 1.5, [[74, 64]]),
     n_great: nMelee('greatsword', 'knight', '大剣', 1.8, [[78, 60], [80, 74]]),
@@ -4608,7 +5226,8 @@
       if (t < 0.3) { pose.z = Math.round(3 * Math.sin(Math.PI * (t - 0.1) / 0.2)); pose.rim = 1; pose.rimCol = P.ho0; return pose; }
       pose.bob = Math.floor(tq * 4) & 1; return pose;
     }
-    if (tc < 0 || t > recE) { pose.bob = Math.floor(tq * 4) & 1; if ((d.pose === 'dash' || d.pose === 'blink') && t > recE) pose.dx = Math.round(o.R); return pose; }
+    if (tc < 0 || t > recE) { pose.bob = Math.floor(tq * 4) & 1; if ((d.pose === 'dash' || d.pose === 'blink') && t > recE) pose.dx = Math.round(o.R);
+      if (d.pose === 'back' && t > recE) pose.dx = -d.backPx; if (d.pose === 'walk' && t > recE) pose.dx = Math.round(o.R); return pose; }
     if (t < 0) {                                                         // 溜め
       const p = clamp(tc / d.charge);
       if (staff) { pose.lift = Math.round(3 * easeOut(p)); pose.rim = p; pose.gemFlash = (Math.floor(tq * ANIM_FPS) & 1) ? 2 : 1; }
@@ -4617,6 +5236,10 @@
     }
     if (d.pose === 'blink') { const p = clamp(t / d.dashT); pose.dx = Math.round(o.R * easeOut(p)); pose.ghost = p < 1 ? ((Math.floor(t * 24) & 1) ? 0.45 : 0.75) : 1; pose.sway = p < 1 ? -1 : 0; return pose; }
     if (d.pose === 'dash') { pose.dx = Math.round(o.R * clamp(t / 0.06)); pose.sway = t < 0.2 ? -1 : 0; if (t > recS) pose.bob = Math.floor(tq * 4) & 1; return pose; }
+    /* 残影：前を斬ってから後ろへ跳ぶ（跳ぶあいだは半透明） */
+    if (d.pose === 'back') { const p = clamp((t - 0.08) / 0.14); if (t < 0.08) { pose.dx = 2; pose.sway = -1; } else pose.dx = -Math.round(d.backPx * easeOut(p)); pose.ghost = p > 0 && p < 1 ? 0.6 : 1; pose.z = Math.round(3 * Math.sin(Math.PI * p)); return pose; }
+    /* ベアクラッシュ：前へ歩く（1歩ごとに上下） */
+    if (d.pose === 'walk') { pose.dx = Math.round(o.R * clamp(t / d.walkT)); pose.bob = t < d.walkT ? (Math.floor(t * 8) & 1) : 0; pose.sway = t < d.walkT ? -1 : 0; return pose; }
     if (d.pose === 'spin' && t < d.spinEnd) { pose.face = (Math.floor(t * 16) & 1) ? -1 : 1; pose.bob = 1; return pose; }
     if (d.pose === 'mirage') { pose.ghost = t < d.life ? ((Math.floor(t * 12) & 1) ? 0.45 : 0.7) : 1; return pose; }
     if (d.pose === 'dragoon') {

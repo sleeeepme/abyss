@@ -5460,14 +5460,26 @@ function rogueHasteBonus(){
    大技は「ここで切る」1回、武器技は「戦いの中で回す」手——格を時間で分けている。 */
 /* 武器技のリキャスト。段が上がるほど長い。
    全体に +1 秒したのは、技が回りすぎて「殴る時間」が消えていたため。 */
-const ART_CD = [8, 12, 17];
+const ART_CD = [8, 12, 17, 14, 14];
+/* lv4・lv5（2026-12-02 ユーザー指定「技にlv4と5を追加したい」「lvが高い=強い技ではないので戦略の幅を広げる手段」）。
+   段が上がっても強くはしない。リキャストは技ごとの def.cd で決め、段の表（上）は def.cd の無い技の既定にだけ使う。 */
 /* 1撃ごとの閃き率。上の段ほど遠い。
    目安（熟練0・中央値）: lv1 約75発 / lv2 約400発 / lv3 約870発。
    熟練が乗ると縮む（Lv.10 で 2.2倍 出やすい）。
 
    lv1 だけ倍にしてある。最初の1つが遠いと「閃くという仕組みがある」こと自体に
    気づかないまま序盤が終わる。**入口は早く、奥は遠く。** */
-const ART_FLASH_P      = [0.0092, 0.0017, 0.0008];
+const ART_FLASH_P      = [0.0092, 0.0017, 0.0008, 0.00025, 0.00013];
+/* lv4・lv5 の閃き（2026-12-02 ユーザー指定「大体40Fくらいまでに閃くような閃き確率の傾斜」）。
+   同じ武器種で当てた数の目安（平均）: lv1 約110 / lv2 +約450 / lv3 +約1000 / lv4 +約2500 / lv5 +約4000、合計 約8000発。
+   熟練が上がっていく途中（lv4 のころ熟練5前後、lv5 のころ8前後）の倍率を入れた値。
+   自動操縦で測った1階あたりの当て数（10F で1階 約30〜80発、ボス階はその数倍）から、
+   死んで潜り直す分も入れて「40F に届くころに5つ揃う」に合わせてある。
+
+   運の偏りを抑える「待ち」：前の閃きからの当てた数が平均を越えると、閃きやすさが上がっていく
+   （平均の2倍で3倍、3倍で5倍）。平均より早く閃く運は削らず、遅すぎる側だけ詰める。
+   数えた数は武器種ごとに S.artSince（仲間は a.artSince）に持つ。閃いたら0に戻す。 */
+const ART_FLASH_PITY  = 2;
 const ART_FLASH_MAST   = 0.12;   // 熟練1段ごとに閃きやすさ +12%
 /* 仲間はロストする。**同じ確率にすると、覚えた端から失われて何も残らない。**
    覚えやすくしておけば、拾ったばかりの仲間でも道中で1つは閃く。 */
@@ -5490,8 +5502,24 @@ function artGrowthLevel(def,src){
   const n=artUseCount(def,src);
   return ART_GROWTH_USES.reduce((lv,need,i)=>n>=need ? i+1 : lv,1);
 }
+/* 連続攻撃の技（多段斬り・乱斬り・連射）は、威力の代わりに**攻撃回数**が増える
+   （2026-12-02 ユーザー指定「連射系はlvが上がると攻撃回数を増やしたい」）。
+   def.growHits[Lv-1] がその Lv の回数。1発の威力は据え置き（Lv.5 で 3→5回＝+67%、連射は 5→8回＝+60%）。 */
+/* 回転する技（回転斬り・大回転斬り・スピンアクス・スウィング）は、威力の代わりに**届く範囲**が広がる
+   （2026-12-02 ユーザー指定「回転系の技はlvが上がる際に範囲が広がるように」）。def.growR＝1Lvごとの割合。
+   回数の増える技（growHits・growN）と両方を持つ技は、両方伸びて威力は据え置き。 */
+const ART_GROWTH_RANGE = 0.10;            // 回転系：1Lvごとに範囲 +10%（Lv.5 で +40%）
 function artGrowthDef(def,src){
-  const power=1+(artGrowthLevel(def,src)-1)*ART_GROWTH_POWER;
+  const lv=artGrowthLevel(def,src);
+  if(def.growHits || def.growN || def.growR){
+    if(lv===1) return def;
+    const g=Object.assign({},def);
+    if(def.growHits) g.hits=def.growHits[lv-1]||def.hits;
+    if(def.growN) g.n=def.growN[lv-1]||def.n;
+    if(def.growR) g.r=def.r*(1+(lv-1)*def.growR);
+    return g;
+  }
+  const power=1+(lv-1)*ART_GROWTH_POWER;
   if(power===1) return def;
   const grown=Object.assign({},def);
   if(def.mult) grown.mult=def.mult*power;
@@ -5514,7 +5542,10 @@ function artGrowthText(def,src){
 }
 function artGrowthBonusText(def,src){
   const steps=artGrowthLevel(def,src)-1, labels=[];
-  if(def.mult) labels.push('威力 +'+Math.round(steps*ART_GROWTH_POWER*100)+'%');
+  if(def.growHits) labels.push('攻撃回数 '+(def.growHits[steps]||def.hits)+'回');
+  if(def.growN) labels.push('本数 '+(def.growN[steps]||def.n)+'本');
+  if(def.growR) labels.push('範囲 +'+Math.round(steps*def.growR*100)+'%');
+  if(!def.growHits && !def.growN && !def.growR && def.mult) labels.push('威力 +'+Math.round(steps*ART_GROWTH_POWER*100)+'%');
   if(def.healPct) labels.push('回復量 +'+Math.round(steps*ART_GROWTH_POWER*100)+'%');
   labels.push('リキャスト -'+Math.round(steps*ART_GROWTH_CDR*100)+'%');
   return labels.join('　');
@@ -5525,71 +5556,128 @@ function artGrowthBonusText(def,src){
    段が上がると増えるのは主に届き方と付随効果で、倍率そのものではない——
    倍率で伸ばすと lv3 が出るまで武器技そのものが弱い、という時間が長くなる。 */
 const WEAPON_ARTS={
-  /* 剣。素直な近接の見本にしてある（踏み込む→薙ぐ→刻む）。 */
+  /* 剣。素直な近接の見本にしてある（踏み込む→薙ぐ→刻む）。
+     2026-12-02：lv3 に残像剣・lv4 に残影を足し、多段斬りは lv5 へ（ユーザー指定の並び）。 */
   sword:[
     {id:'iai',    nm:'居合',     icon:'↯', col:'#e8e2c8', k:'dash',
      dist:3.4, mult:2.2, desc:'前方へ踏み込み、通り道の敵を斬る'},
     {id:'swspin', nm:'回転斬り', icon:'✳', col:'#e8e2c8', k:'ring',
-     r:2.7, mult:2.7, knock:0.9, desc:'周囲を薙ぐ。当たった敵をノックバック'},
+     r:2.7, mult:2.7, knock:0.9, growR:ART_GROWTH_RANGE, desc:'周囲を薙ぐ。当たった敵をノックバック（鍛錬Lvで範囲が広がる）'},
+    /* 残像剣。届き方は一番広いが、1体あたりは軽い。数が多い部屋を一度に削る技 */
+    {id:'swzanzo',nm:'残像剣',   icon:'⁂', col:'#e8e2c8', k:'screen',
+     mult:1.3, cd:17, desc:'画面に映っているすべての敵を、残像が一斉に斬る'},
+    /* 残影。退きながら斬る。威力は控えめで、リキャストの短さで回す「逃げ」の技 */
+    {id:'swzanei',nm:'残影',     icon:'⇜', col:'#e8e2c8', k:'backstep',
+     r:2.0, arc:120, mult:1.4, dist:2.6, t:0.45, cd:5,
+     desc:'前を斬りながら後ろへ跳んで間合いを取る。跳ぶあいだは無敵'},
     {id:'swmulti',nm:'多段斬り', icon:'≡', col:'#e8e2c8', k:'cone',
-     r:2.0, arc:100, mult:0.78, hits:3, every:0.16, desc:'前方を3回続けて斬る'},
+     r:2.0, arc:100, mult:0.78, hits:3, growHits:[3,3,4,4,5], every:0.16, cd:10, desc:'前方を続けて斬る（鍛錬Lvで3〜5回）'},
   ],
   /* 大剣。全部「重い一撃で押し返す」方向で揃えてある。 */
   great:[
     {id:'gtspin', nm:'大回転斬り', icon:'✺', col:'#c8d8e8', k:'ring',
-     r:3.2, mult:0.95, hits:2, every:0.22, knock:1.1, desc:'周囲を2度薙ぐ。ノックバック付き'},
+     r:3.2, mult:0.95, hits:2, growHits:[2,2,3,3,4], growR:ART_GROWTH_RANGE, every:0.22, knock:1.1,
+     desc:'周囲を続けて薙ぐ。ノックバック付き（鍛錬Lvで2〜4回・範囲が広がる）'},
     {id:'gtquake',nm:'地走り',     icon:'⋔', col:'#c8d8e8', k:'cone',
      r:5.0, arc:70, mult:2.3, knock:1.2, desc:'扇状に地を走る衝撃。ノックバック付き'},
     {id:'gtupper',nm:'レイジングアッパー', icon:'↟', col:'#c8d8e8', k:'single',
      r:2.6, mult:3.0, knock:2.6, desc:'前方の敵1体を打ち上げる。強ノックバック'},
+    /* ベアクラッシュ。前へ出るための技。打つのは1度ずつで、押しのけて道を作る */
+    {id:'gtbear', nm:'ベアクラッシュ', icon:'⇶', col:'#c8d8e8', k:'charge',
+     dist:3.0, t:0.9, r:1.15, mult:1.8, knock:1.4, cd:14,
+     desc:'無敵のまま前へ歩き、触れた敵を押しのけながら1度ずつ打つ'},
+    /* ガードブレイク。それ自体は軽い。打ったあとの10秒で、味方全員の当たりが通るようになる */
+    {id:'gtguard',nm:'ガードブレイク', icon:'⊘', col:'#e8b070', k:'cone',
+     r:2.4, arc:110, mult:1.5, debuff:'def', debuffT:10, cd:15,
+     desc:'前方を打ち、当たった敵の防御を10秒間25%下げる'},
   ],
   /* 短剣。手数と、当たらないことそのものを技にしてある。 */
   dagger:[
     {id:'dgslash',nm:'乱斬り',   icon:'⁙', col:'#c8ced9', k:'cone',
-     r:1.7, arc:120, mult:0.75, hits:3, every:0.12, desc:'前方を素早く3回斬る'},
+     r:1.7, arc:120, mult:0.75, hits:3, growHits:[3,3,4,4,5], every:0.12, desc:'前方を素早く続けて斬る（鍛錬Lvで3〜5回）'},
     {id:'dgdance',nm:'ダンシングソード', icon:'❂', col:'#c8ced9', k:'orbit',
      t:6, r:1.9, mult:0.62, every:0.5, desc:'6秒間、周囲を回る刃が出る'},
     {id:'dgmirage',nm:'ミラージュ', icon:'◇', col:'#c8ced9', k:'invuln',
-     t:2.6, desc:'2.6秒のあいだ、あらゆる攻撃を受けない'},
+     t:5, desc:'5秒のあいだ、あらゆる攻撃を受けない'},
+    /* 剣の雨。狙った辺りに10本。1本は軽く、どこに落ちるかはばらつく */
+    {id:'dgrain', nm:'剣の雨',   icon:'⇣', col:'#c8ced9', k:'swordrain',
+     r:2.4, n:10, growN:[10,10,12,14,16], mult:0.55, cd:14, desc:'狙った辺りへ剣を降らせる（落ちる場所はばらつく。鍛錬Lvで10〜16本）'},
+    /* ショットダガー。間合いを変える技。弓の届き方を10秒だけ借りる（威力は短剣のまま） */
+    {id:'dgshot', nm:'ショットダガー', icon:'➵', col:'#c8ced9', k:'buff',
+     buff:'shot', t:10, cd:22, desc:'10秒間、通常攻撃が弓と同じ間合いで飛ぶ短剣になる'},
   ],
   /* 斧。線で薙ぐ形に寄せてある（貫くか、押し込むか）。 */
   axe:[
     {id:'axtoma', nm:'トマホーク', icon:'↣', col:'#d8c0a0', k:'line',
      len:6.0, wide:0.7, mult:2.2, pierce:true, desc:'直線上を貫いて飛ぶ斧'},
     {id:'axspin', nm:'スピンアクス', icon:'✸', col:'#d8c0a0', k:'ring',
-     r:3.0, mult:2.7, knock:1.0, desc:'周囲を薙ぐ。ノックバック付き'},
+     r:3.0, mult:2.7, knock:1.0, growR:ART_GROWTH_RANGE, desc:'周囲を薙ぐ。ノックバック付き（鍛錬Lvで範囲が広がる）'},
     {id:'axspiral',nm:'スパイラルホーク', icon:'➶', col:'#d8c0a0', k:'line',
-     len:5.0, wide:0.8, mult:1.0, hits:3, every:0.18, knock:0.8,
-     desc:'直線上を3回打つ（貫通なし）。ノックバック付き'},
+     len:5.0, wide:0.8, mult:1.0, hits:3, growHits:[3,3,4,4,5], every:0.18, knock:0.8,
+     desc:'直線上を続けて打つ（貫通なし）。ノックバック付き（鍛錬Lvで3〜5回）'},
+    /* フレアエッジ。打ったあとの10秒、通常攻撃が炎になる（炎に弱い相手への持ち替え） */
+    {id:'axflare',nm:'フレアエッジ', icon:'♆', col:'#ff8a4a', k:'cone',
+     r:2.4, arc:110, mult:1.6, dt:'fire', status:'burn', enchant:{dt:'fire', t:10}, cd:16,
+     desc:'炎で前方を打ち、そのあと10秒間、通常攻撃に炎属性が付く'},
+    /* 巨人狩り。相手を選ぶ一撃。小さな雑魚には並の当たり */
+    {id:'axgiant',nm:'巨人狩り',  icon:'⇩', col:'#d8c0a0', k:'single',
+     r:2.4, mult:2.2, bigMul:1.5, cd:12,
+     desc:'前方の敵1体へ叩き込む。大きい敵（ボス・精鋭・大型）にはダメージ+50%'},
   ],
   /* 槍。間合いの長さを技でも押し出す。 */
   spear:[
     {id:'spswing',nm:'スウィング', icon:'◠', col:'#c8d8e8', k:'ring',
-     r:2.9, mult:1.1, hits:2, every:0.2, desc:'穂先で周囲を2度払う'},
+     r:2.9, mult:1.1, hits:2, growHits:[2,2,3,3,4], growR:ART_GROWTH_RANGE, every:0.2,
+     desc:'穂先で周囲を続けて払う（鍛錬Lvで2〜4回・範囲が広がる）'},
     {id:'splance',nm:'ショットランス', icon:'⇥', col:'#c8d8e8', k:'line',
      len:7.0, wide:0.6, mult:2.7, pierce:true, desc:'直線上を貫く刺突'},
     {id:'spdragoon',nm:'ドラグーン', icon:'✜', col:'#c8d8e8', k:'dragoon',
      t:1.0, r:6.5, mult:3.0, desc:'姿を消し、1秒後に範囲内の敵1体へ跳びかかる'},
+    /* 稲妻。離れた相手を勝手に選ぶ。狙えない代わりに、感電で次の当たりを伸ばす */
+    {id:'spthunder',nm:'稲妻',    icon:'ϟ', col:'#ffe066', k:'thunder',
+     r:7.0, min:2.5, mult:1.8, dt:'shock', status:'shock', enchant:{dt:'shock', t:5}, cd:13,
+     desc:'離れた敵1体へ雷を落として感電させ、そのあと5秒間、通常攻撃に雷属性が付く'},
+    /* 無双三段。威力より「その間は殴られない」こと。囲まれたときの抜け道 */
+    {id:'spmusou',nm:'無双三段',  icon:'⫶', col:'#c8d8e8', k:'line',
+     len:3.2, wide:0.65, mult:0.9, hits:3, every:0.22, pierce:true, guard:true, cd:12,
+     desc:'前を3回突く。突き終わるまで無敵'},
   ],
   /* 弓。撃ち方そのものを変える3つ。 */
   bow:[
     {id:'bwrain', nm:'アローレイン', icon:'⇊', col:'#7fc08a', k:'rain',
      r:2.6, mult:0.60, min:6, max:10, desc:'狙った辺りへ矢が降る（本数はばらつく）'},
     {id:'bwrapid',nm:'連射',       icon:'⋮', col:'#7fc08a', k:'volley',
-     r:6.0, mult:0.55, hits:5, every:0.14, desc:'近くの敵へ5回続けて撃つ（1発は軽い）'},
+     r:6.0, mult:0.55, hits:5, growHits:[5,5,6,7,8], every:0.14, desc:'近くの敵へ続けて撃つ（1発は軽い。鍛錬Lvで5〜8回）'},
     {id:'bwburst',nm:'バーストショット', icon:'✹', col:'#ff8a4a', k:'line',
      len:7.5, wide:0.75, mult:2.1, pierce:true, dt:'fire', status:'burn',
      desc:'直線上を貫く火の矢'},
+    {id:'bwthunder',nm:'サンダーショット', icon:'↯', col:'#ffe066', k:'volley',
+     r:6.0, mult:0.8, hits:3, growHits:[3,3,4,4,5], every:0.16, dt:'shock', enchant:{dt:'shock', t:5}, cd:13,
+     desc:'雷の矢を続けて撃ち、そのあと5秒間、通常攻撃に雷属性が付く（鍛錬Lvで3〜5回）'},
+    /* フロストノヴァ。止める技。雑魚は凍って動けなくなり、ボスは鈍るだけ */
+    {id:'bwnova', nm:'フロストノヴァ', icon:'❄', col:'#7fd8ff', k:'cone',
+     r:4.0, arc:80, mult:1.4, dt:'frost', status:'chill', freeze:1.5, cd:16,
+     desc:'前方の扇に冷気を放つ。当たった敵は1.5秒凍りつく（ボスは短く）'},
   ],
-  /* 戦鎚。支える側へ倒してある（打つ／癒す／庇う）。 */
+  /* 戦鎚。支える側へ倒してある（打つ／癒す／庇う）。
+     2026-12-02：lv1 をダブルアタックからアームブレイクへ（ユーザー指定）。 */
   mace:[
-    {id:'mcdouble',nm:'ダブルアタック', icon:'⁝', col:'#d8c0a0', k:'cone',
-     r:2.0, arc:95, mult:1.1, hits:2, every:0.2, desc:'前方を2回続けて打つ'},
+    {id:'mcarm',  nm:'アームブレイク', icon:'⊗', col:'#d8c0a0', k:'cone',
+     r:2.0, arc:95, mult:1.6, debuff:'atk', debuffT:10,
+     desc:'前方を打ち、当たった敵の攻撃を10秒間25%下げる'},
     {id:'mcheal', nm:'癒し打ち',   icon:'✚', col:'#7fe0c0', k:'cone',
      r:2.2, arc:95, mult:2.0, healPct:9, healR:4.0,
      desc:'前方を打ち、周囲の味方を最大HPの9%回復する'},
-    {id:'mcshield',nm:'ホーリーシールド', icon:'▣', col:'#e8d9a0', k:'barrier',
-     desc:'攻撃を1回だけ完全に無効化する盾を張る'},
+    {id:'mcshield',nm:'ホーリーシールド', icon:'▣', col:'#e8d9a0', k:'barrier', party:true,
+     desc:'味方全員に、攻撃を1回だけ完全に無効化する盾を張る'},
+    /* 地ならし。届き方は武器の間合いの1.5倍（長い戦鎚ほど広い） */
+    {id:'mcquake',nm:'地ならし',   icon:'⩍', col:'#d8c0a0', k:'ring',
+     rMul:1.5, r:2.4, mult:1.5, knock:1.2, cd:12,
+     desc:'武器の間合いの1.5倍の範囲を叩き、まわりの敵をノックバック'},
+    /* ぶちかまし。目の前の1体を壁まで飛ばす。壁に当たれば、もう1度打撃が入る */
+    {id:'mcslam', nm:'ぶちかまし', icon:'⇨', col:'#d8c0a0', k:'slam',
+     r:2.2, mult:1.6, wallMul:1.0, cd:14,
+     desc:'目の前の敵1体を壁まで吹き飛ばす。壁に叩きつけると追加ダメージ（ボスは飛ばない）'},
   ],
   /* 杖。属性と「置いて燃やす」を担当。 */
   staff:[
@@ -5597,11 +5685,19 @@ const WEAPON_ARTS={
      t:2.5, r:3.6, arc:70, mult:0.15, every:0.4, dt:'fire', status:'burn',
      desc:'前方の扇状に3秒間、燃え続ける炎を出す'},
     {id:'sticicle',nm:'アイシクルエッジ', icon:'❆', col:'#7fd8ff', k:'line',
-     len:5.5, wide:0.7, mult:0.80, hits:3, every:0.2, knock:0.7, dt:'frost', status:'chill',
-     desc:'直線上を3回貫く氷。ノックバック付き'},
+     len:5.5, wide:0.7, mult:0.80, hits:3, growHits:[3,3,4,4,5], every:0.2, knock:0.7, dt:'frost', status:'chill',
+     desc:'直線上を続けて貫く氷。ノックバック付き（鍛錬Lvで3〜5回）'},
     {id:'stbolt', nm:'ライトニング', icon:'↯', col:'#ffe066', k:'field',
      t:3.0, r:3.2, mult:0.36, every:0.4, dt:'shock', status:'shock',
      desc:'周囲に3秒間、雷が落ち続ける'},
+    /* クイック。自分では打たない。味方全員の手数を増やす */
+    {id:'stquick',nm:'クイック',   icon:'»', col:'#9fe8c8', k:'buff',
+     buff:'quick', t:12, party:true, cd:24,
+     desc:'12秒間、味方全員の攻撃速度 +15%'},
+    /* サモン。30秒、眷属3体が本人のまわりを回り、近くの敵を撃つ。1発は軽い */
+    {id:'stsummon',nm:'サモン',    icon:'⚇', col:'#c98adf', k:'summon',
+     n:3, t:30, r:5.0, every:1.4, mult:0.35, dt:'arcane', cd:45,
+     desc:'30秒間、眷属を3体呼ぶ。眷属は近くの敵を魔弾で撃つ'},
   ],
 };
 /* 武器技を持つ武器種の一覧（BASES の並び順で見せる） */
@@ -5614,7 +5710,7 @@ function artDef(id){
   }
   return null;
 }
-/* その技が何段目か（1〜3）。リキャストと閃きやすさはここで決まる。 */
+/* その技が何段目か（1〜5）。閃きやすさはここで決まる（リキャストは技ごとの def.cd）。 */
 function artTier(def){
   for(const k in WEAPON_ARTS){
     const i=WEAPON_ARTS[k].findIndex(a=>a.id===def.id);
@@ -5623,7 +5719,7 @@ function artTier(def){
   return 1;
 }
 function artCooldown(def, isAlly, src){
-  const cd = ART_CD[artTier(def)-1] || ART_CD[0];
+  const cd = def.cd || ART_CD[artTier(def)-1] || ART_CD[0];
   const lv=isAlly && !src ? 1 : artGrowthLevel(def,src);
   return cd*(isAlly?ART_ALLY_CD_MUL:1)*(1-(lv-1)*ART_GROWTH_CDR);
 }
@@ -5663,17 +5759,28 @@ function allyArt(a){
 }
 /* 1撃ごとの閃き判定。**当てた時にだけ**引く（熟練と同じ条件に揃えてある——
    誰もいない場所で素振りして覚えられると、道中を歩く意味が反対になる）。 */
-function artFlashChance(baseId, tier, isAlly){
+function artFlashChance(baseId, tier, isAlly, since){
   const p = ART_FLASH_P[tier-1];
   if(!p) return 0;
-  return p * (1 + masteryOf(baseId)*ART_FLASH_MAST) * (isAlly ? ART_FLASH_ALLY : 1);
+  const q = p * (1 + masteryOf(baseId)*ART_FLASH_MAST) * (isAlly ? ART_FLASH_ALLY : 1);
+  const over = Math.max(0, (since||0)*q - 1);          // 平均を何倍ぶん越えたか
+  return q * (1 + over*ART_FLASH_PITY);
+}
+/* 前の閃きから当てた数（武器種ごと）。owner は S（主人公）か仲間 */
+function artSinceTick(owner, baseId){
+  owner.artSince = owner.artSince || {};
+  const n = (owner.artSince[baseId]||0) + 1;
+  owner.artSince[baseId] = n;
+  return n;
 }
 function tryFlashArt(baseId){
   if(!baseId || !S.hero) return null;
   const list=artsOf(baseId);
   const n=artsLearnedN(baseId);
   if(n>=list.length) return null;
-  if(rnd() >= artFlashChance(baseId, n+1, false)) return null;
+  const since=artSinceTick(S, baseId);
+  if(rnd() >= artFlashChance(baseId, n+1, false, since)) return null;
+  S.artSince[baseId] = 0;
   S.arts = S.arts || {};
   S.arts[baseId] = n+1;
   const def=list[n];
@@ -5701,7 +5808,9 @@ function tryFlashArtAlly(a, baseId){
   const list=artsOf(baseId);
   const n=allyArtsN(a, baseId);
   if(n>=list.length) return null;
-  if(rnd() >= artFlashChance(baseId, n+1, true)) return null;
+  const since=artSinceTick(a, baseId);
+  if(rnd() >= artFlashChance(baseId, n+1, true, since)) return null;
+  a.artSince[baseId] = 0;
   a.arts = a.arts || {};
   a.arts[baseId] = n+1;
   const def=list[n];
@@ -6108,7 +6217,7 @@ function tickArts(dt){
             W.fx.push({t:'ultline', artId:f.def.id, x:f.c.x, y:f.c.y, x2:tgt.x, y2:tgt.y,
                        life:0.14, maxLife:0.14, col:f.col});
             if(typeof feelPixelArt==='function')
-              feelPixelArt('bwshot', f.c.x, f.c.y, {angle:Math.atan2(tgt.y-f.c.y, tgt.x-f.c.x), range:Math.hypot(tgt.x-f.c.x, tgt.y-f.c.y)});
+              feelPixelArt(f.def.dt==='shock' ? 'bwthunder_shot' : 'bwshot', f.c.x, f.c.y, {angle:Math.atan2(tgt.y-f.c.y, tgt.x-f.c.x), range:Math.hypot(tgt.x-f.c.x, tgt.y-f.c.y)});
             artHit(f.c, f.def, tgt, f.def.mult);
           }
         }
@@ -6143,6 +6252,48 @@ function tickArts(dt){
           }
           artHit(f.c, f.def, e, f.def.mult);
         });
+      }
+    }else if(f.kind==='artcharge'){
+      /* ベアクラッシュの歩み。壁で止まる（dashStop）。触れた敵は同じだけ前へ押す */
+      if(!artSrcAlive(f.c)){ f.t=0; continue; }
+      const ent=f.c.isPlayer ? P : f.c.ally, step=f.v*dt;
+      const stop=dashStop(ent.x, ent.y, f.a, step, ent.r||0.32);
+      ent.x=stop.x; ent.y=stop.y; artNow(f.c);
+      nearEnemies(f.c.x, f.c.y, f.def.r+1).forEach(e=>{
+        if(e.dead || eSurf(e, f.c.x, f.c.y) > f.def.r) return;
+        if(!e.boss) moveEnt(e, Math.cos(f.a)*step*1.1, Math.sin(f.a)*step*1.1);
+        if(!f.hitIds.includes(e)){ f.hitIds.push(e); artHit(f.c, f.def, e, f.def.mult); }
+      });
+    }else if(f.kind==='artslam'){
+      /* ぶちかましで飛んでいる敵。動けなくなったら壁に当たったとみなす */
+      const e=f.e;
+      if(!e || e.dead){ f.t=0; continue; }
+      const step=Math.min(f.left, f.v*dt), x0=e.x, y0=e.y;
+      moveEnt(e, Math.cos(f.a)*step, Math.sin(f.a)*step);
+      f.left-=step;
+      if(Math.hypot(e.x-x0, e.y-y0) < step*0.5){
+        f.t=0;
+        if(typeof feelPixelArt==='function') feelPixelArt('mcslam_wall', e.x, e.y, {angle:f.a});
+        if(typeof feelKick==='function') feelKick(3.2, .2);
+        if(artSrcAlive(f.c)) artHit(f.c, Object.assign({}, f.def, {knock:0}), e, f.def.wallMul);
+        if(!e.dead) addStatus(e, 'stagger', f.c.ent.lv);
+      }else if(f.left<=0) f.t=0;
+    }else if(f.kind==='artsummon'){
+      /* サモンの眷属。本人のまわりを回り、順番に1体ずつ撃つ（1体あたり def.every 秒に1発） */
+      if(!artSrcAlive(f.c)){ f.t=0; continue; }
+      artNow(f.c); f.x=f.c.x; f.y=f.c.y;
+      f.a=(f.a||0)+dt*1.6;
+      f.tick-=dt;
+      if(f.tick<=0){
+        f.tick=f.def.every/f.n;
+        f.k=((f.k||0)+1)%f.n;
+        const oa=f.a+f.k*Math.PI*2/f.n, ox=f.x+Math.cos(oa)*SUMMON_ORBIT, oy=f.y+Math.sin(oa)*SUMMON_ORBIT*0.7;
+        const tgt=nearEnemies(ox, oy, f.def.r+1).filter(e=>!e.dead && eSurf(e, ox, oy)<=f.def.r && losClear(ox, oy, e.x, e.y))
+          .sort((a,b)=>Math.hypot(a.x-ox,a.y-oy)-Math.hypot(b.x-ox,b.y-oy))[0];
+        if(tgt){
+          if(typeof feelPixelArt==='function') feelPixelArt('stsummon_shot', ox, oy, {tx:tgt.x, ty:tgt.y});
+          artHit(f.c, f.def, tgt, f.def.mult);
+        }else f.tick=0.2;
       }
     }else if(f.kind==='artdragoon'){
       /* 消えている1秒。**予兆として着地点に輪を出す**——
@@ -7508,7 +7659,34 @@ function stats(h){
     // 大技のリキャスト短縮（装備＋恩寵）。仲間ぶんは ultCooldown 側で足す。
     ultCdr: a.ultCdr + B('ultcdr')
   };
-  return traitPost(h, __o, a);
+  return artBuffPost(h, traitPost(h, __o, a));
+}
+/* 武器技が残す一時の効果（2026-12-02）。h.artBuff = {elem:{dt,t}, shot:{t}, quick:{t}}。
+   elem … フレアエッジ（炎）・稲妻／サンダーショット（雷）：通常攻撃の属性を差し替える
+   shot … ショットダガー：通常攻撃が弓と同じ届き方の飛び道具になる
+   quick … クイック：攻撃速度 +15%（味方全員） */
+const ART_QUICK_ASPD = 0.15;
+function artBuffPost(h, st){
+  const b=h && h.artBuff; if(!b || !st) return st;
+  if(b.elem && b.elem.t>0) st.dmgType=b.elem.dt;
+  if(b.shot && b.shot.t>0 && !st.proj){
+    const bow=BASES.find(x=>x.id==='bow');
+    st.proj='arrow'; st.shotDagger=true; st.range=Math.max(st.range, bow ? bow.reach : 5.8);
+  }
+  if(b.quick && b.quick.t>0) st.aspd*=1+ART_QUICK_ASPD;
+  return st;
+}
+/* 効いている間の絵（武器に灯る属性・頭の上の短剣・足元の速さの線）は game-feel が h.artBuff を見て描く。max は絵の経過時間用 */
+function artBuffGive(h, kind, v){
+  if(!h || h.dead) return;
+  h.artBuff = h.artBuff || {};
+  h.artBuff[kind] = Object.assign({max:v.t}, v);
+}
+function tickArtBuffs(dt){
+  for(const h of [S.hero, ...livingParty()]){
+    const b=h && h.artBuff; if(!b) continue;
+    for(const k in b){ if(b[k] && b[k].t>0){ b[k].t-=dt; if(b[k].t<=0) delete b[k]; } else delete b[k]; }
+  }
 }
 
 /* ---------- 耐久 ---------- */
@@ -7673,6 +7851,8 @@ function hasStatus(target, id){ return !!(target.st && target.st[id] && target.s
 
 /* 状態異常の時間経過。DoT はここでまとめて入れる（毎フレームではなく蓄積式）。 */
 function tickStatus(target, dt, onDamage){
+  if(target.artDefDown>0) target.artDefDown-=dt;     // 武器技の弱体（ガードブレイク・アームブレイク）
+  if(target.artAtkDown>0) target.artAtkDown-=dt;
   if(!target.st) return;
   for(const id in target.st){
     const s=target.st[id];
@@ -7691,7 +7871,7 @@ function tickStatus(target, dt, onDamage){
    戻り値に「弱点だったか / 耐性で弾かれたか」を含め、UI で見せられるようにする。 */
 function resolveDamage(target, parts, srcLevel, opts){
   opts = opts||{};
-  const def = target.def||0;
+  const def = (target.def||0) * ((target.artDefDown||0) > 0 ? 1-ART_DEF_DOWN : 1);   // ガードブレイク
   const mitig = def/(def + 50 + 10*srcLevel);
   let total=0, mainType=null, mainAmt=-1, weak=false, resisted=false;
   const build = {};
@@ -11646,14 +11826,33 @@ function artHit(c, def, e, mult){
   if(c.isPlayer){
     /* 崩し・妨害は「1回の技につき1度」。多段の技でも、同じ相手には最初の1発だけ数える */
     const prev=duelCtx;
-    duelCtx={kind:'art', tier:artTier(def)||1, hit:(c._duelHit||(c._duelHit=[]))};
-    try{ hitEnemy(e, st, mult); } finally{ duelCtx=prev; }
+    duelCtx={kind:'art', tier:Math.min(3, artTier(def)||1), hit:(c._duelHit||(c._duelHit=[]))};
+    try{ hitEnemy(e, st, mult*(def.bigMul && artBigTarget(e) ? def.bigMul : 1)); } finally{ duelCtx=prev; }
   }
-  else           hitEnemyByAlly(c.ally, st, e, mult);
+  else           hitEnemyByAlly(c.ally, st, e, mult*(def.bigMul && artBigTarget(e) ? def.bigMul : 1));
   if(e.dead || e.hp<=0) return;
   if(def.status) addStatus(e, def.status, c.ent.lv);
+  if(def.freeze) artFreeze(e, c.ent.lv, def.freeze);
+  if(def.debuff) artDebuff(e, def.debuff, def.debuffT||10);
   // ノックバックはボスには効かない（他の技と同じ約束。既存の legend.knock に揃える）
   if(def.knock && !e.boss) knockBack(e, {x:c.x, y:c.y}, def.knock);
+}
+/* 大きい相手（巨人狩り）。ボス・精鋭・体の大きい雑魚 */
+function artBigTarget(e){ return !!e && (e.boss || e.elite || e.uniq || (e.r||0) >= 0.5); }
+/* 敵の弱体（ガードブレイク・アームブレイク）。秒数は敵ごとに持ち、重ねがけは時間だけ延ばす */
+const ART_DEF_DOWN = 0.25, ART_ATK_DOWN = 0.25;
+function artDebuff(e, kind, t){
+  if(!e || e.dead) return;
+  /* 印の絵（頭の上の割れた盾・折れた剣）は game-feel が e.artDefDown / e.artAtkDown を見て描く */
+  if(kind==='def') e.artDefDown = Math.max(e.artDefDown||0, t);
+  if(kind==='atk') e.artAtkDown = Math.max(e.artAtkDown||0, t);
+}
+/* 凍結（フロストノヴァ）。スキル技「凍結」と同じ e.frz を使う（止まる・氷の絵・被ダメージ増もそのまま）。
+   ボスは 35% の長さだけ（スキル技と同じ扱い） */
+function artFreeze(e, lv, t){
+  if(!e || e.dead) return;
+  const f = e.boss ? t*0.35 : t;
+  e.frz=Math.max(e.frz||0, f); e.frzMax=Math.max(e.frzMax||0, e.frz);
 }
 /* 形ごとの当たり判定。座標は「撃った本人の今の位置」を毎回取り直す——
    多段技の2発目以降が、動いた本人ではなく撃った場所に残ると絵と合わない。 */
@@ -11728,8 +11927,19 @@ function artTargetFor(c, r){
 }
 /* 空撃ちさせない技かどうか（相手がいなければ溜めたまま待つ）。 */
 function artNeedsTarget(def){
-  return def.k==='rain' || def.k==='volley' || def.k==='dragoon' || def.k==='single';
+  return def.k==='rain' || def.k==='volley' || def.k==='dragoon' || def.k==='single'
+      || def.k==='thunder' || def.k==='slam' || def.k==='swordrain' || def.k==='screen';
 }
+/* 画面に映っている敵（残像剣）。主人公の画面の四角に、体の大きさぶん足して数える */
+function artScreenTargets(){
+  if(typeof TS==='undefined' || !TS) return [];
+  const hw=innerWidth/TS/2, hh=innerHeight/TS/2;
+  return W.enemies.filter(e=>!e.dead && e.hp>0
+    && Math.abs(e.x-P.x) <= hw+(e.r||0.3) && Math.abs(e.y-P.y) <= hh+(e.r||0.3));
+}
+const DGRAIN_FALL = 0.32, DGRAIN_EVERY = 0.06, DGRAIN_HIT_R = 0.75;   // 剣の雨：落ちる秒・1本ずつの間・当たりの半径
+const MCSLAM_SPEED = 14, MCSLAM_MAX = 8;                              // ぶちかまし：飛ぶ速さ（マス/秒）・飛ぶ距離の上限
+const SUMMON_ORBIT = 0.95;                                            // サモン：眷属が回る半径（マス）
 /* 技を出す。src を省くと主人公。戻り値は出せたかどうか。 */
 function fireArt(def, src){
   if(!def || !S.run) return false;
@@ -11737,6 +11947,12 @@ function fireArt(def, src){
   if(!c.ent || c.ent.dead) return false;
   const grows=artGrowthOpen();
   def=artGrowthDef(def,src); // 発動時のLvを固定。多段・持続・保存再開でも途中で威力を変えない
+  if(def.rMul) def=Object.assign({}, def, {r:Math.max(def.r||0, c.st.range*def.rMul)});   // 地ならし：武器の間合いの倍
+  /* 無双三段：突き終わるまで無敵 */
+  if(def.guard){
+    const g=(def.hits||1)*(def.every||0)+0.15;
+    if(c.isPlayer) P.invuln=Math.max(P.invuln||0, g); else c.ally.iframe=Math.max(c.ally.iframe||0, g);
+  }
   const ang=Math.atan2(c.diry||0, c.dirx||1);
   sayArt(c.x, c.y, artName(def), def.col);
   if(c.isPlayer) feelUltimate(P, def.col); else feelUltimate(c.ally, def.col);
@@ -11771,7 +11987,13 @@ function fireArt(def, src){
     W.fx.push({t:'ultring', artId:def.id, x:c.x, y:c.y, r:0, max:1.8, life:0.45, maxLife:0.45, col:def.col});
 
   }else if(def.k==='barrier'){
-    c.ent.barrier = Math.max(c.ent.barrier||0, 1 + (c.ent.wardBar||0));   // 守護の盾のぶんは別に残す
+    /* ホーリーシールド。2026-12-02 から味方全員に張る（ユーザー指定） */
+    const who = def.party ? [S.hero, ...livingParty()].filter(Boolean) : [c.ent];
+    who.forEach(h=>{
+      h.barrier = Math.max(h.barrier||0, 1 + (h.wardBar||0));   // 守護の盾のぶんは別に残す
+      const ent = h===S.hero ? P : h;
+      if(h!==c.ent && typeof feelPixelArt==='function') feelPixelArt('mcshield_on', ent.x, ent.y, {ent, delay:0.25});
+    });
     W.fx.push({t:'ultring', artId:def.id, x:c.x, y:c.y, r:0, max:2.2, life:0.5, maxLife:0.5, col:def.col});
 
   }else if(def.k==='orbit'){
@@ -11812,6 +12034,70 @@ function fireArt(def, src){
     W.arts.push({kind:'artdragoon', x:c.x, y:c.y, t:def.t, max:def.t,
                  tgt, def, c, col:def.col, hit:false});
 
+  }else if(def.k==='screen'){
+    /* 残像剣。画面に映っている敵すべて。仲間が出しても主人公の画面で数える（見えている物だけを斬る） */
+    artScreenTargets().forEach((e,i)=>{
+      if(typeof feelPixelArt==='function') feelPixelArt('swzanzo_hit', e.x, e.y, {delay:0.14+i*0.04, angle:Math.atan2(e.y-c.y, e.x-c.x), ent:e});
+      artHit(c, def, e, def.mult);
+    });
+
+  }else if(def.k==='backstep'){
+    /* 残影。前を斬ってから、向きと逆へ跳ぶ。跳ぶあいだは無敵 */
+    artStrikeCone(c, def, ang);
+    const stop=dashStop(c.x, c.y, ang+Math.PI, def.dist, (c.ent&&c.ent.r)||0.32);
+    if(c.isPlayer){ P.invuln=Math.max(P.invuln||0, def.t); P.x=stop.x; P.y=stop.y; }
+    else { c.ally.iframe=Math.max(c.ally.iframe||0, def.t); c.ally.x=stop.x; c.ally.y=stop.y; }
+
+  }else if(def.k==='charge'){
+    /* ベアクラッシュ。def.t 秒かけて前へ歩く。そのあいだ無敵、触れた敵は前へ押し、1度ずつ打つ */
+    if(c.isPlayer) P.invuln=Math.max(P.invuln||0, def.t+0.1); else c.ally.iframe=Math.max(c.ally.iframe||0, def.t+0.1);
+    W.arts.push({kind:'artcharge', x:c.x, y:c.y, t:def.t, max:def.t, a:ang, v:def.dist/def.t, hitIds:[], def, c, col:def.col});
+
+  }else if(def.k==='swordrain'){
+    /* 剣の雨。アローレインと同じ予約式で、本数は固定（def.n）。少しずつ時間をずらして落とす */
+    const tgt=artTargetFor(c, def.r+3) || {x:c.x+Math.cos(ang)*2, y:c.y+Math.sin(ang)*2};
+    const st=artStats(c, def);
+    for(let i=0;i<def.n;i++){
+      const a2=rnd()*Math.PI*2, rad=Math.sqrt(rnd())*def.r;
+      W.arts.push({kind:'arrow', artId:def.id, x:tgt.x+Math.cos(a2)*rad, y:tgt.y+Math.sin(a2)*rad,
+                   t:DGRAIN_FALL+i*DGRAIN_EVERY, fall:DGRAIN_FALL, r:DGRAIN_HIT_R,
+                   dmg:Math.max(1, Math.round(st.atk*def.mult)), lv:c.ent.lv,
+                   src:c.isPlayer?S.hero:c.ally, col:def.col, hit:false});
+    }
+
+  }else if(def.k==='buff'){
+    /* ショットダガー（本人）・クイック（味方全員）。効いている間は artBuffPost が能力に乗せる */
+    const who = def.party ? [S.hero, ...livingParty()].filter(Boolean) : [c.isPlayer ? S.hero : c.ally];
+    who.forEach(h=>artBuffGive(h, def.buff, {t:def.t}));
+
+  }else if(def.k==='thunder'){
+    /* 稲妻。離れた敵（def.min マスより先）から1体を選ぶ。いなければ近い敵からでも選ぶ */
+    const list=nearEnemies(c.x, c.y, def.r+1).filter(e=>!e.dead && eSurf(e, c.x, c.y)<=def.r);
+    const far=list.filter(e=>Math.hypot(e.x-c.x, e.y-c.y)>=def.min);
+    const pool=far.length ? far : list;
+    const tgt=pool.length ? pool[Math.floor(rnd()*pool.length)] : null;
+    if(tgt){
+      if(typeof feelWeaponArtAim==='function') feelWeaponArtAim(c.isPlayer?P:c.ally, def.id, tgt.x, tgt.y);
+      artHit(c, def, tgt, def.mult);
+      if(!tgt.dead) addStatus(tgt, 'shock', c.ent.lv);
+    }
+
+  }else if(def.k==='slam'){
+    /* ぶちかまし。目の前の1体を打ち、壁に当たるまで飛ばす（artslam）。ボスは飛ばない */
+    const tgt=artTargetFor(c, def.r);
+    if(tgt){
+      if(typeof feelWeaponArtAim==='function') feelWeaponArtAim(c.isPlayer?P:c.ally, def.id, tgt.x, tgt.y);
+      artHit(c, Object.assign({}, def, {knock:0}), tgt, def.mult);
+      if(!tgt.dead && !tgt.boss)
+        W.arts.push({kind:'artslam', x:tgt.x, y:tgt.y, t:1.0, max:1.0, e:tgt, a:Math.atan2(tgt.y-c.y, tgt.x-c.x),
+                     v:MCSLAM_SPEED, left:MCSLAM_MAX, def, c, col:def.col});
+    }
+
+  }else if(def.k==='summon'){
+    /* サモン。呼び直したら前の眷属は帰る（重ねて6体にはしない） */
+    W.arts = W.arts.filter(f=>!(f.kind==='artsummon' && f.c && f.c.ent===c.ent));
+    W.arts.push({kind:'artsummon', x:c.x, y:c.y, t:def.t, max:def.t, a:0, tick:0.6, k:0, n:def.n, def, c, col:def.col});
+
   }else if(def.healPct){
     // 癒し打ち。打ってから配る（打てなくても回復はする——支える技なので）
     artStrike(c, def, ang);
@@ -11834,6 +12120,11 @@ function fireArt(def, src){
 
   }else{
     artStrike(c, def, ang);
+  }
+  /* 属性の付与（フレアエッジ・稲妻・サンダーショット）。撃ち終わってから def.enchant.t 秒残る */
+  if(def.enchant){
+    const h=c.isPlayer ? S.hero : c.ally;
+    artBuffGive(h, 'elem', {dt:def.enchant.dt, t:def.enchant.t + (def.hits ? def.hits*(def.every||0) : 0)});
   }
   if(c.isPlayer) feelKick(3.6, .2);
   if(grows) recordArtUse(def,src); // 多段や命中数ではなく、実際の発動1回につき1回
@@ -13450,6 +13741,7 @@ function allyAttack(a, st, tgt){
 const ALLY_BOSS_HIT_CAP = 0.30;
 function hitAlly(a, e, boltDmg, dmgType, boltLv, from){
   if(!a || a.dead) return;
+  if(e && (e.artAtkDown||0) > 0) boltDmg *= 1-ART_ATK_DOWN;   // アームブレイク
   const j = jobDef(a.job);
   // 回避。盗賊はここが本体で、薄い装備のまま前に出られる理由になっている。
   if(rnd()*100 < (j.evade||0) + allySkillSum(a).evade){
@@ -16868,6 +17160,7 @@ function veraEarlyCdMul(e){
 }
 function hitPlayer(e, boltDmg, dmgType, boltLv){
   if(!S.hero || !S.run) return true;   // 死亡した同フレームの後続ヒットを無視する
+  if(e && (e.artAtkDown||0) > 0) boltDmg *= 1-ART_ATK_DOWN;   // アームブレイク
   if(godMode()) return true;           // デバッグ。⟡ は出さない（毎発出ると読めない）
   if(feelJustDodge()){
     const bs = e || duelBoltSrc;
@@ -18510,6 +18803,7 @@ function update(dt){
   tickBoonTimers(S.hero, dt, true);
   livingParty().forEach(a=>tickBoonTimers(a, dt, false));
   tickArts(dt);                     // 焦土・聖域などの置き型
+  tickArtBuffs(dt);                 // 武器技の一時の効果（属性の付与・ショットダガー・クイック）
   const st=stats(S.hero);
   S.run.elapsed+=dt;
   linkGain(dt*LINK.perSec);         // 連携値は時間でも溜まる（探索の中だけ）
@@ -20221,8 +20515,8 @@ function draw(){
         ctx.globalAlpha=0.6; ctx.strokeStyle=f.col; ctx.lineWidth=2;
         ctx.beginPath(); ctx.arc(tx,ty,TS*(0.6+k*1.6),0,7); ctx.stroke();
       }
-    }else if(f.kind==='artrep' || f.kind==='artvolley'){
-      // 続きを待っているだけ。絵は当たった瞬間に出るので、ここでは何も描かない
+    }else if(f.kind==='artrep' || f.kind==='artvolley' || f.kind==='artcharge' || f.kind==='artslam' || f.kind==='artsummon'){
+      // 続きを待っているだけ（眷属の絵は PixelArtFx が描く）。ここでは何も描かない
     }else{           // 聖域
       const pl=0.6+0.4*Math.sin(performance.now()/260);
       ctx.globalAlpha=0.13*k*pl; ctx.fillStyle=f.col;
@@ -24753,6 +25047,24 @@ const SKILL_ICON_GRID={
   stflame:[".......#.......","......###......","......###......",".....#####.....","..#..#####..#..","..##.#####.##..",".#############.",".###.#####.###.","####..###..####","####...#...####","####...#...####",".####..#..####.",".#####.#.#####.","..###########..","....#######...."],
   sticicle:[".........#.....",".......#.#.#...","........###....","...#.....#.....","###.#....#....#","...###...#...##",".....#.#.#.#.#.","###...#######..",".....#.#.#.#.#.","...###...#...##","###.#....#....#","...#.....#.....","........###....",".......#.#.#...",".........#....."],
   stbolt:[".........#####.","........#####..",".......#####...","......#####....",".....#####.....","....#####......","...##########..","..##########...",".......####....","......####.....",".....####......","....###........","...##..........","..#............","..............."],
+  /* 武器技 lv4・lv5（2026-12-02）。tools/skill_icons.py には未登録（arts45/icons.py で作った） */
+  swzanzo:["...............", "...............", ".........#.....", "............##.", ".......#...##..", "..........##...", ".....#...##....", "........##..#..", "...#...##......", "......##.......", ".#...##..#.....", "....##.........", "...##..........", "..#...#........", ".#............."],
+  swzanei:["...............", "...............", "...........##..", "............##.", "...#.........##", "..#..........##", ".#...........##", "########.....##", ".#...........##", "..#..........##", "...#.........##", "............##.", "...........##..", "...............", "..............."],
+  gtbear:["...............", "...............", ".##..##..##....", "..##..##..##...", "...##..##..##..", "...##..##..##..", "....##..##..##.", ".....##..##..##", "....##..##..##.", "...##..##..##..", "...##..##..##..", "..##..##..##...", ".##..##..##....", "...............", "..............."],
+  gtguard:["...............", "..###########..", "..#....#....#..", "..#...#.....#..", "..#...#.....#..", "..#...#.....#..", "..#....#....#..", "..#.....#...#..", "..#......#..#..", "...#....#..#...", "....#...#.#....", ".....#.#.#.....", "......###......", ".......#.......", "..............."],
+  dgrain:["..#............", ".###........#..", "..#........###.", "..#....#....#..", "..#...###...#..", "..#....#....#..", ".......#....#..", ".......#.......", ".......#.......", ".....#.........", "....###........", ".....#.........", ".....#.........", ".....#.........", ".....#........."],
+  dgshot:["...............", "...............", "...............", "####...........", "....#..........", "....#..........", "....#.#######..", ".##############", "....#..........", "....#..........", "....#..........", ".###...........", "...............", "...............", "..............."],
+  axflare:["............#..", ".............#.", "...........###.", ".........###..#", "........#####..", ".......#######.", ".......#######.", ".......#######.", ".......######..", "......##.###...", ".....##........", ".....##........", "....##.........", "....##.........", "...##.........."],
+  axgiant:["...####........", ".#.####........", "..#####........", "...#...........", "....#..........", ".....#.........", "......######...", "......##...##..", ".....##.....##.", ".....#..#.#..#.", ".....#.......#.", ".....#.......#.", ".....##.###.##.", "......##...##..", ".......#####..."],
+  spthunder:[".........##....", "........##.....", "........##.....", ".......##......", "......##.......", "......##...#...", ".....######.#..", ".........#####.", ".........#..#..", "........#..#...", ".......#.......", ".......#.......", "......#........", "......#........", ".....#........."],
+  spmusou:["...............", "...........#...", "###########.###", "...........#...", "...............", "...............", "...........#...", "###########.###", "...........#...", "...............", "...............", "...........#...", "###########.###", "...........#...", "..............."],
+  bwthunder:["...............", ".....#.........", "....#....####..", "....#......##..", "...####...#.#..", ".....#...#..#..", ".....#..#......", "....#..#.......", "......#........", ".....#.........", "....#..........", ".#.#...........", ".##............", ".###...........", "..............."],
+  bwnova:[".......#.......", ".....#.#.#.....", "..#...###...#..", "...#...#...#...", "....#..#..#....", ".#...#.#.#...#.", "..#...###...#..", "###############", "..#...###...#..", ".#...#.#.#...#.", "....#..#..#....", "...#...#...#...", "..#...###...#..", ".....#.#.#.....", ".......#......."],
+  mcarm:["...##..........", "...##......##..", "...##......##..", "...##......##..", "...##......##..", "...##......##..", "...##......##..", "...##......##..", "...##......##..", ".######.##.##.#", "...##....######", "...##.....####.", "...##......##..", "...##..........", "..............."],
+  mcquake:["...............", ".....#####.....", ".....#####.....", ".....#####.....", ".....#####.....", ".......#.......", ".......#.......", ".......#.......", ".......#.......", ".###...#...###.", ".......#.......", "####.......####", "...............", "###############", "..............."],
+  mcslam:[".............##", ".............##", ".............##", ".............##", "####.....#...##", "####......#..##", "############.##", "####......#..##", "####.....#...##", ".............##", ".............##", ".............##", ".............##", ".............##", ".............##"],
+  stquick:["...............", "...............", "...##...##.....", "....##...##....", "##...##...##...", ".....##...##...", "......##...##..", ".......##...##.", "......##...##..", ".....##...##...", "##...##...##...", "....##...##....", "...##...##.....", "...............", "..............."],
+  stsummon:["......###......", "......#.#......", "......###......", "...............", "...............", ".......#.......", "......#.#......", ".....#...#.....", "......#.#......", ".......#.......", "###.........###", "#.#.........#.#", "###.........###", "...............", "..............."],
   quake:[".....#####.....",".....#####.....",".....#####.....","..###########..","...#########...","....#######....",".....#####.....","......###......",".#.....#.....#.","#.#.........#.#","..#.#..#..#.#..","###############",".....#.#.#.....","....#.....#....","...#.......#..."],
   blink:["...............","...............","..........###..","..........###..","..........###..","........####...",".###...######..","......#.###.##.",".#####..###....","........####...",".###...##..##..","......##....#..",".....#.....#...","...............","..............."],
   blaze:[".......#.......","#......#......#","#.....###.....#","#..#..###..#..#","...#.#####.#...","..##.#####.##..","#.###########.#","#.###########.#","#.#####.#####.#","#.####...####.#","..###.....###..","..###.....###..","..###.....###..","...###...###...","###############"],
@@ -26869,7 +27181,7 @@ bindTap(el('dbg-reset'), ()=>{
   S.carry=[];S.gachaDay='';refreshGacha();
   /* 名前も消してタイトルへ戻す。「全消去」と言っておいて名前だけ残るのは、
      消えたのかどうかが分からない一番よくない形。 */
-  S.name=''; S.mastery={}; S.arts={}; S.artUses={}; S.artPick={}; S.artName={};
+  S.name=''; S.mastery={}; S.arts={}; S.artUses={}; S.artPick={}; S.artName={}; S.artSince={};
   S.relics=[]; S.relicEq=[]; S.run=null; S.hero=null;
   S.tavern=[]; S.tavernPool=null;                 // 酒場も空にする
   S.moss={}; S.duranGiven=false;                  // 苔玉の記録も消す
@@ -27192,10 +27504,10 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
      描画フックが欠けて「敵ドット」で止まる。演出を更新した時点の版をURLに含め、
      本体と同じ世代を必ず読み込む。 -->
 <!-- 武器技・崩落のドット演出（2026-09-23）。game-feel.js より先に読む -->
-<script src="weapon-art-pixel.js?v=20261122-mwarp1"></script>
+<script src="weapon-art-pixel.js?v=20261202-arts45"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261202-stone-moves"></script>
+<script src="game-feel.js?v=20261202-arts45"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261202-stone-moves"></script>

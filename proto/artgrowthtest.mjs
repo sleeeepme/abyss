@@ -5,7 +5,7 @@ try{
 await pg.evaluate(()=>{
   TH.growthSetup=(open=true)=>{
     S.hero=newHero();S.hero.party=[];S.hero.boons=[];S.artUses={};S.relicEq=[];S.upg={};
-    S.cleared2=open?{30:1}:{};S.arts={sword:3};S.artPick={sword:'swspin'};
+    S.cleared2=open?{30:1}:{};S.arts={sword:5};S.artPick={sword:'swspin'};
     S.hero.equip.weapon=buildItem(BASES.find(b=>b.id==='sword'),RARITY[0],5);
     TH.run(1,{seed:77});TH.floor(6);TH.immortal();
     const e=W.enemies[0];e.dead=false;e.boss=false;e.parts=null;e.hp=e.maxHp=1e8;
@@ -44,19 +44,21 @@ R.castOnceAndFailedInput=await pg.evaluate(()=>{
   return {once,rejected,noRun,dead,count:artUseCount(d),ok:once&&rejected&&noRun&&dead&&artUseCount(d)===1};
 });
 R.snapshotAndTier=await pg.evaluate(()=>{
-  TH.growthSetup();const d=artDef('swmulti');S.artUses.swmulti=19;
+  /* 2026-12-02：多段斬り・大回転斬りは威力ではなく回数・範囲が伸びるようになったので、威力が伸びる多段の無双三段で見る */
+  TH.growthSetup();const d=artDef('spmusou');S.artUses.spmusou=19;
   fireArt(d,S.hero);const pending=W.arts.find(f=>f.def?.id===d.id);
   const snapshot=pending.def.mult===d.mult && artGrowthLevel(d)===2;
   const grown=artGrowthDef(d,S.hero);
-  const tier=artTier(grown)===3;
+  const tier=artTier(grown)===artTier(d);
   const power=Math.abs(grown.mult/d.mult-1.1)<1e-9;
-  const unchanged=d.mult===0.78;
+  const unchanged=d.mult===0.9;
   return {snapshot,tier,power,unchanged,ok:snapshot&&tier&&power&&unchanged};
 });
 R.actualDamageAndSupport=await pg.evaluate(()=>{
-  const e=TH.growthSetup(),d=artDef('swspin');
+  /* 2026-12-02：回転斬りは範囲が伸びる技になったので、威力が伸びる残像剣で見る */
+  const e=TH.growthSetup(),d=artDef('swzanzo');
   const damage=()=>{RNG=mulberry32(123);const hp=e.hp;fireArt(d,S.hero);return hp-e.hp;};
-  const normal=damage();S.artUses.swspin=200;const grown=damage();
+  const normal=damage();S.artUses.swzanzo=200;const grown=damage();
   const ratio=grown/normal;
   const heal=artDef('mcheal');S.artUses.mcheal=200;
   const healing=artGrowthDef(heal,S.hero).healPct;
@@ -66,24 +68,27 @@ R.actualDamageAndSupport=await pg.evaluate(()=>{
   const cooldown=artCooldown(shield,false)/(ART_CD[2]);
   const all=ART_BASES.flatMap(base=>artsOf(base)).every(def=>{
     S.artUses[def.id]=200;const effective=artGrowthDef(def,S.hero);
-    return artTier(effective)===artTier(def) && Math.abs(artCooldown(def,false)/ART_CD[artTier(def)-1]-.88)<1e-9
-      && (!def.mult||Math.abs(effective.mult/def.mult-1.4)<1e-9);
+    return artTier(effective)===artTier(def) && Math.abs(artCooldown(def,false)/(def.cd||ART_CD[artTier(def)-1])-.88)<1e-9
+      && ((def.growHits||def.growN||def.growR)   // 連続攻撃の技は回数、回転系は範囲が増える（威力は据え置き）
+            ? effective.mult===def.mult && (!def.growHits||effective.hits===def.growHits[4]) && (!def.growN||effective.n===def.growN[4])
+              && (!def.growR||Math.abs(effective.r/def.r-(1+4*def.growR))<1e-9)
+            : (!def.mult||Math.abs(effective.mult/def.mult-1.4)<1e-9));
   });
   return {normal,grown,ratio,healing,stableDuration,cooldown,all,
     ok:normal>0&&Math.abs(ratio-1.4)<.08&&Math.abs(healing-12.6)<1e-9&&stableDuration&&Math.abs(cooldown-.88)<1e-9&&all};
 });
 R.allySeparateAndAutomatic=await pg.evaluate(()=>{
   TH.growthSetup();const a=makeAlly(6,S.hero,'warrior'),other=makeAlly(6,S.hero,'warrior');
-  a.x=P.x;a.y=P.y;a.arts={sword:3};a.artUses={swmulti:19};a.wartCd=0;
+  a.x=P.x;a.y=P.y;a.arts={sword:5};a.artUses={swmulti:19};a.wartCd=0;
   S.hero.party=[a];S.artUses={swmulti:60};
   tickAllyWeaponArt(a,allyStats(a),1/60);
   const def=artDef('swmulti'),count=artUseCount(def,a),owner=artUseCount(def),separate=artUseCount(def,other)===0;
-  const allyCD=artCooldown(def,true,a),expected=ART_CD[2]*ART_ALLY_CD_MUL*.97;
+  const allyCD=artCooldown(def,true,a),expected=(def.cd||ART_CD[2])*ART_ALLY_CD_MUL*.97;
   return {count,owner,separate,allyCD,ok:count===20&&owner===60&&separate&&Math.abs(allyCD-expected)<1e-9};
 });
 R.deathAndStone=await pg.evaluate(()=>{
   TH.growthSetup();S.artUses={swspin:60};S.hero.equip.accessory=null;
-  const a=makeAlly(6,S.hero,'warrior');a.stone=true;a.artUses={swmulti:120};a.arts={sword:3};
+  const a=makeAlly(6,S.hero,'warrior');a.stone=true;a.artUses={swmulti:120};a.arts={sword:5};
   S.hero.party=[a];S.stoneWait=[];S.fallen=[];
   die();const heroKept=S.artUses.swspin===60;
   S.hero=newHero();S.hero.party=[];S.run=null;stoneReturn();
@@ -94,7 +99,7 @@ R.deathAndStone=await pg.evaluate(()=>{
 R.menuProgress=await pg.evaluate(()=>{
   TH.growthSetup();S.artUses={swspin:60};setScreen('bag');
   const hero=el('bag-arts').textContent;
-  const a=makeAlly(6,S.hero,'warrior');a.arts={sword:3};a.artUses={swmulti:120};S.hero.party=[a];
+  const a=makeAlly(6,S.hero,'warrior');a.arts={sword:5};a.artUses={swmulti:120};S.hero.party=[a];
   openAllyEquip(a,'bag');const ally=el('ae-skills').textContent;
   return {hero:hero.includes('Lv.3/5')&&hero.includes('60/120回'),ally:ally.includes('Lv.4/5')&&ally.includes('120/200回'),
     ok:hero.includes('Lv.3/5')&&hero.includes('60/120回')&&ally.includes('Lv.4/5')&&ally.includes('120/200回')};
