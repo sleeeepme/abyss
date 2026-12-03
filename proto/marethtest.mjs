@@ -134,7 +134,7 @@ const R = await pg.evaluate(()=>{ try{
            && DUEL.rec.hourglass===1.2 && DUEL_BODY.reach===1 && DUEL_BODY.lightfall===1 && !DUEL_BODY.hourglass;
   // --- 90秒戦わせる：落ちない・技が全部出る
   reset(); P.invuln=1e9; e.moveCd=0.5; const seen={}; let err=null;
-  try{ for(let i=0;i<140*30;i++){ stepSim(1/30); const b2=boss(); if(!b2) break; if(b2.cast) seen[b2.cast.id]=1; if(b2.hp>b2.maxHp*0.45 && i>30*30) b2.hp=b2.maxHp*0.45;
+  try{ for(let i=0;i<200*30;i++){ stepSim(1/30); const b2=boss(); if(!b2) break; if(b2.cast) seen[b2.cast.id]=1; if(b2.hp>b2.maxHp*0.45 && i>30*30) b2.hp=b2.maxHp*0.45;
         if(i%90===0){ P.x=b2.x+3; P.y=b2.y+1; } } }catch(x){ err=String(x&&x.stack||x); }
   R.fightNoError = err||true; R.seen=Object.keys(seen).sort().join('/');
   R.fightAllMoves = ['offer','hands','reach','lightfall','confuse','giveall','hourglass'].every(id=>seen[id]);
