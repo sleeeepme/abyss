@@ -1961,6 +1961,47 @@ const ZAKO = {
   storm:  {rush:'ホロウアーマー',     range:'フローティングブレイド', turret:'ドリフトスピア', swarm:'インペイラー'},
   undead: {rush:'クロウリングデッド', range:'フォールンカンパニー', turret:'プレイングデッド', swarm:'デッドスプリンター'},
 };
+/* ---------- 雑魚の耐性：体の作り（種ごと）＋ 属性（系統） ----------
+   物理3種（斬撃・刺突・打撃）は「体の作り」で決まる。骨は打撃に弱く、獣は斬撃に弱い。
+   属性（炎・氷・雷・魔）は系統の色で決まる。同じ系統の4種でも物理の効き方が違う。
+   実効耐性＝系統の属性部分＋体質。体質に属性があれば系統の値へ足す。
+   ボスは FAMILY.res（物理込み）をそのまま使う。ここは雑魚と規格外だけ。 */
+const BODY_KIND = {
+  bone:   {blunt:-40, slash:30, pierce:25},
+  beast:  {slash:-30, fire:-25, blunt:10},
+  shell:  {blunt:-30, slash:25, pierce:5, fire:-15},
+  soft:   {slash:-25, pierce:25, blunt:25},
+  stone:  {blunt:-35, slash:35, pierce:15},
+  metal:  {blunt:-30, shock:-20, slash:35, pierce:10},
+  spirit: {slash:20, pierce:20, arcane:-30, fire:-15},
+  plant:  {fire:-35, slash:-20, pierce:20},
+  amphib: {slash:-20, blunt:25},
+};
+const BODY_NM = {bone:'骨', beast:'獣', shell:'甲殻', soft:'軟体', stone:'石', metal:'金属', spirit:'霊', plant:'植物', amphib:'両生'};
+const ZAKO_BODY = {
+  beast:  {rush:'beast', range:'shell', turret:'amphib', swarm:'beast'},
+  slime:  {rush:'amphib', range:'beast', turret:'soft', swarm:'soft'},
+  arcane: {rush:'plant', range:'plant', turret:'plant', swarm:'soft'},
+  armor:  {rush:'stone', range:'spirit', turret:'stone', swarm:'stone'},
+  flame:  {rush:'beast', range:'beast', turret:'shell', swarm:'metal'},
+  frost:  {rush:'spirit', range:'beast', turret:'spirit', swarm:'spirit'},
+  storm:  {rush:'metal', range:'metal', turret:'metal', swarm:'metal'},
+  undead: {rush:'bone', range:'bone', turret:'bone', swarm:'bone'},
+};
+const _ZRES_CACHE = {};
+function zakoBodyOf(famId, archId){ const r=ZAKO_BODY[famId]; return (r && r[archId]) || null; }
+function zakoRes(fam, archId){
+  const fid = (fam && typeof fam==='object') ? fam.id : fam;
+  const key = fid+'/'+archId;
+  if(_ZRES_CACHE[key]) return _ZRES_CACHE[key];
+  const f = FAMILY.find(x=>x.id===fid);
+  const out = {};
+  if(f) for(const t in f.res){ if(t!=='slash' && t!=='pierce' && t!=='blunt') out[t]=f.res[t]; }
+  const body = BODY_KIND[zakoBodyOf(fid, archId)];
+  if(body) for(const t in body) out[t]=(out[t]||0)+body[t];
+  else if(f) Object.assign(out, f.res);   // 割り当ての無い組は系統の値のまま
+  return (_ZRES_CACHE[key] = out);
+}
 function zakoName(famId, archId){
   const row = ZAKO[famId];
   return (row && row[archId]) || null;
@@ -9080,7 +9121,7 @@ function spawnEnemies(fl, depth){
       maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)*hpMulD),
       atkV:  (5+lv*2.6)*a.atk*(elite?EM.atk:1)*bite,
       def:   lv*1.6*(elite?EM.def:1),
-      res:   fam.res, dt: fam.atk,      // 系統が耐性と攻撃属性を決める
+      res:   zakoRes(fam, a.id), dt: fam.atk,      // 属性は系統、物理は体の作り（zakoRes）
       st:{}, bu:{},
       state:'idle', t:0, cd:rf(0,1), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34
     };
@@ -9209,7 +9250,7 @@ function makeUnique(fl, depth, fams){
     maxHp: Math.round((26+lv*11)*a.hp*UM.hp),
     atkV:  (5+lv*2.6)*a.atk*UM.atk,
     def:   lv*1.6*1.5,
-    res:   fam.res, dt: fam.atk,
+    res:   zakoRes(fam, a.id), dt: fam.atk,
     st:{}, bu:{},
     state:'idle', t:0, cd:rf(0,1), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.44,
     ms:Math.max(a.ms,0.9), teleMul:0.85, col:fam.col,
@@ -15506,7 +15547,7 @@ function leechResolve(e, m){
       const a2=pick(ARCH), fam2=pick(fams.length?fams:[FAMILY[0]]);
       const k={x:sp.x, y:sp.y, arch:a2, fam:fam2, lv, elite:false, aff:[],
         maxHp:Math.round((26+lv*11)*a2.hp*0.7), atkV:(5+lv*2.6)*a2.atk*0.8, def:lv*1.6,
-        res:fam2.res, dt:fam2.atk, st:{}, bu:{},
+        res:zakoRes(fam2, a2.id), dt:fam2.atk, st:{}, bu:{},
         state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
         ms:a2.ms, teleMul:1, col:fam2.col, name:fam2.nm+'の'+a2.nm, summoned:true};
       k.egg={t:LEECH.eggHatch, max:LEECH.eggHatch, hp0:k.maxHp, name0:k.name, def0:k.def};
@@ -15865,7 +15906,7 @@ function marethSpawnHand(src, x, y){
   const a2=ARCH.find(a=>a.id==='rush')||ARCH[0], fam2=fams.length?fams[0]:FAMILY[0];
   const k={x, y, arch:a2, fam:fam2, lv, elite:false, aff:[],
     maxHp:Math.round((26+lv*11)*0.9), atkV:(5+lv*2.6)*0.8, def:lv*1.6,
-    res:fam2.res, dt:'arcane', st:{}, bu:{},
+    res:zakoRes(fam2, a2.id), dt:'arcane', st:{}, bu:{},
     state:'chase', t:0, cd:9, vx:0, vy:0, hit:0, tele:0, dead:false, r:0.36,
     ms:0, pinned:true, teleMul:1, col:'#c9a98a', name:'差し出す手', summoned:true};
   k.hp=k.maxHp;
@@ -16538,7 +16579,7 @@ function spawnFinalMirrors(e, n, ttl){
     if(!standable(pt.x,pt.y)) continue;
     const c={x:pt.x, y:pt.y, arch:e.arch, fam:e.fam, lv:e.lv, elite:false, aff:[],
       maxHp:Math.max(8, Math.round(e.maxHp*0.05)), atkV:e.atkV*0.65, def:Math.round(e.def*0.4),
-      res:e.fam.res, dt:e.dt, st:{}, bu:{}, state:'chase', t:0, cd:rf(0,0.6),
+      res:e.res, dt:e.dt, st:{}, bu:{}, state:'chase', t:0, cd:rf(0,0.6),
       vx:0, vy:0, hit:0, tele:0, dead:false, r:e.r, teleMul:1.15, ms:e.ms,
       /* **名前も見た目も本体と同じにする。**
          「（幻）」と書いてあるうちは、分身は技ではなく的の水増しでしかない。
@@ -16843,7 +16884,7 @@ function resolveBossMove(e){
       const a2=pick(ARCH), fam2=pick(fams.length?fams:[FAMILY[0]]);
       const c={x, y, arch:a2, fam:fam2, lv, elite:false, aff:[],
         maxHp:Math.round((26+lv*11)*a2.hp*0.7), atkV:(5+lv*2.6)*a2.atk*0.8, def:lv*1.6,
-        res:fam2.res, dt:fam2.atk, st:{}, bu:{},
+        res:zakoRes(fam2, a2.id), dt:fam2.atk, st:{}, bu:{},
         state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
         ms:a2.ms, teleMul:1, col:fam2.col, name:fam2.nm+'の'+a2.nm, summoned:true};
       c.hp=c.maxHp;
@@ -18107,7 +18148,7 @@ function spawnTrialEnemy(){
     const e={
       x, y, arch:a, fam, lv, elite:rnd()<0.18, aff:[],
       maxHp:Math.round((26+lv*11)*a.hp), atkV:(5+lv*2.6)*a.atk, def:lv*1.6,
-      res:fam.res, dt:fam.atk, st:{}, bu:{},
+      res:zakoRes(fam, a.id), dt:fam.atk, st:{}, bu:{},
       state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
       ms:a.ms, teleMul:1, col:fam.col, reg:regMark(fam,a),
       name:(zakoName(fam.id,a.id)||fam.nm+'の'+a.nm), trial:true};
@@ -25843,14 +25884,21 @@ function buildLegend(){
 
   // 敵の系統と弱点
   el('famlist').innerHTML = FAMILY.map(f=>{
-    const rl=resLine(f.res);
+    const lineOf=res=>{
+      const rl=resLine(res);
+      return (rl.weak.length?`<span style="color:#7fe0c0">弱点 ${rl.weak.join('・')}</span>　`:'')
+        + (rl.strong.length?`<span style="color:#8b93a7">耐性 ${rl.strong.join('・')}</span>`:'')
+        + (!rl.weak.length&&!rl.strong.length?'<span style="color:var(--dim)">耐性なし</span>':'');
+    };
+    const rows=ARCH.map(a=>{
+      const nm=zakoName(f.id, a.id); if(!nm) return '';
+      const bk=zakoBodyOf(f.id, a.id);
+      return `<div style="padding-left:10px">${nm}<span style="color:var(--dim)">（${BODY_NM[bk]||''}）</span>　${lineOf(zakoRes(f.id, a.id))}</div>`;
+    }).join('');
     return `<div style="padding:3px 0;border-bottom:1px solid #1e232e">
       <b style="color:${f.col}">■ ${f.nm}</b>
-      <span style="color:var(--dim)">（第${f.minDepth}階層〜／攻撃 ${DTYPE[f.atk].nm}）</span><br>`
-      + (rl.weak.length?`<span style="color:#7fe0c0">弱点 ${rl.weak.join('・')}</span>　`:'')
-      + (rl.strong.length?`<span style="color:#8b93a7">耐性 ${rl.strong.join('・')}</span>`:'')
-      + (!rl.weak.length&&!rl.strong.length?'<span style="color:var(--dim)">耐性なし</span>':'')
-      + `</div>`;
+      <span style="color:var(--dim)">（第${f.minDepth}階層〜／攻撃 ${DTYPE[f.atk].nm}）</span>`
+      + rows + `</div>`;
   }).join('');
 
   /* ジョブ一覧。**定義から組み立てる**のが肝で、ここを手で書くと
@@ -26480,7 +26528,7 @@ function resolveEvent(){
         x:ev.x+Math.cos(ang)*2.2, y:ev.y+Math.sin(ang)*2.2,
         arch:a, fam, lv, elite:false, aff:[],
         maxHp:Math.round((26+lv*11)*a.hp), atkV:(5+lv*2.6)*a.atk, def:lv*1.6,
-        res:fam.res, dt:fam.atk, st:{}, bu:{},
+        res:zakoRes(fam, a.id), dt:fam.atk, st:{}, bu:{},
         state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
         ms:a.ms, teleMul:1, col:fam.col, reg:regMark(fam,a),
         name:(zakoName(fam.id,a.id)||fam.nm+'の'+a.nm)};
