@@ -13808,8 +13808,8 @@ function onLevelUp(h, isPlayer){
    セーブ（JSON）には入らない。時間は update(dt) で進める（盤面が止まる演出中は止まる）。 */
 const CHEER = {
   /* 速すぎて見えなかった（同日ユーザー指摘）ので、高く・ゆっくりに */
-  main:[{t0:0,    dur:0.50, h:11}, {t0:0.58, dur:0.42, h:7}],    // 合計 1.0 秒
-  join:[{t0:0,    dur:0.42, h:7}],
+  main:[{t0:0,    dur:0.80, h:11}, {t0:0.90, dur:0.66, h:7}],    // 合計 1.56 秒（さらにゆっくり：同日ユーザー指定）
+  join:[{t0:0,    dur:0.66, h:7}],
   delay:0.15, near:6,
 };
 function cheerSet(e, c){ Object.defineProperty(e,'cheer',{value:c, writable:true, enumerable:false, configurable:true}); }

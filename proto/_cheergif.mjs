@@ -10,7 +10,7 @@ const info=await pg.evaluate(()=>{
   window._freeze=()=>{ P.vx=P.vy=0; party().forEach(a=>{a.vx=a.vy=0;}); };
   return {TS, dpr:devicePixelRatio};
 });
-const N=52;
+const N=70;
 for(let i=0;i<N;i++){
   const c=await pg.evaluate((i)=>{
     if(i===4) addXp(S.hero, xpNeed(S.hero.lv)+1, true);

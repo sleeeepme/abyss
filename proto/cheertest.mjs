@@ -12,15 +12,15 @@ R.hero = await pg.evaluate(()=>{
   const notes=W.fx.filter(f=>f.t==='cheernote').length;   // 音符は出さない（2026-12-03 ユーザー指定）
   const json1=JSON.stringify(S.hero).includes('cheer') || JSON.stringify(P).includes('cheer');
   let maxLift=0, sawRise=false; const lifts=[];
-  for(let i=0;i<26;i++){ draw(); const l=cheerLift(P); lifts.push(l); maxLift=Math.max(maxLift,l);
+  for(let i=0;i<40;i++){ draw(); const l=cheerLift(P); lifts.push(l); maxLift=Math.max(maxLift,l);
     if(l>0){ sawRise = sawRise || (P._dwy < P.y); } TH.step(0.05); }
   return {zeroBefore: before===0, started, noNote: notes===0, notInSave: !json0 && !json1,
           rises: sawRise, peak11: maxLift===11, posSame: P.x===x0 && P.y===y0,
-          gapBetween: lifts.slice(9,13).includes(0),   // 2回の間で一度つく
+          gapBetween: lifts.slice(15,19).includes(0),   // 2回の間で一度つく
           endsZero: cheerLift(P)===0 && !P.cheer};
 });
 R.gone = await pg.evaluate(()=>{
-  TH.step(1.2);
+  TH.step(2.0);
   return {noNote: !W.fx.some(f=>f.t==='cheernote' && f.life>0), noCheer: !P.cheer};
 });
 R.party = await pg.evaluate(()=>{
@@ -32,7 +32,7 @@ R.party = await pg.evaluate(()=>{
   const near=a1.cheer && a1.cheer.kind==='join', far=!a3.cheer, delayed=cheerLift(a1)===0;
   const notesHero=W.fx.filter(f=>f.t==='cheernote').length;
   // 遅れて跳ねる：0.15秒後から
-  const seq=[]; for(let i=0;i<16;i++){ seq.push(cheerLift(a1)); TH.step(0.05); }
+  const seq=[]; for(let i=0;i<22;i++){ seq.push(cheerLift(a1)); TH.step(0.05); }
   const joinLift = Math.max(...seq);
   // 仲間のレベルアップ：本人に main、主人公が近ければ join
   W.fx=[]; S.hero.party.forEach(a=>{ a.cheer=null; }); P.cheer=null;
