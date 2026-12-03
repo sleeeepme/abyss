@@ -67,7 +67,7 @@ R.table = await pg.evaluate(()=>{
 
 // 1-b. リキャストは段が上がるほど長い。**一番長い lv3 でも、一番短い大技より短い**
 R.cooldown = await pg.evaluate(()=>{
-  const rows=ART_BASES.map(k=>WEAPON_ARTS[k].map(a=>artCooldown(a,false)));
+  const rows=ART_BASES.map(k=>WEAPON_ARTS[k].map(a=>artCooldown(a,false)/(a.cdMul||1)));   // cdMul（フレイムの個別の重さ）を除いた段の値
   const minUlt=Math.min(...ULTS.map(u=>u.cd));
   return {row:rows[0], minUlt, maxArt:Math.max(...rows.flat()),
           risesWithTier: rows.every(r=>r[0]<r[1] && r[1]<r[2]),

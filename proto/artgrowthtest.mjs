@@ -66,7 +66,7 @@ R.actualDamageAndSupport=await pg.evaluate(()=>{
   const cooldown=artCooldown(shield,false)/(ART_CD[2]);
   const all=ART_BASES.flatMap(base=>artsOf(base)).every(def=>{
     S.artUses[def.id]=200;const effective=artGrowthDef(def,S.hero);
-    return artTier(effective)===artTier(def) && Math.abs(artCooldown(def,false)/ART_CD[artTier(def)-1]-.88)<1e-9
+    return artTier(effective)===artTier(def) && Math.abs(artCooldown(def,false)/(ART_CD[artTier(def)-1]*(def.cdMul||1))-.88)<1e-9
       && (!def.mult||Math.abs(effective.mult/def.mult-1.4)<1e-9);
   });
   return {normal,grown,ratio,healing,stableDuration,cooldown,all,
