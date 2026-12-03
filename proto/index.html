@@ -22729,9 +22729,11 @@ function masteryRow(){
     : '';
   return '<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">武器熟練:</span><span style="line-height:1.6">'
     + `<b style="color:#d6b34a">${BASE_IC[w.base]||''} ${b.nm} ${lv}</b> / ${MASTERY_MAX}${bar}`
+    /* 「次まで」はゲージの右（2026-12-04 作者指定） */
+    + (need?`<span style="color:var(--dim);font-size:12px;margin-left:6px">次まで ${Math.max(0,need-xp)}</span>`
+           :'<span style="color:#d6b34a;font-size:12px;margin-left:6px">極み</span>')
     + `<br><span style="color:var(--dim);font-size:12px">攻撃 +${((mm.atk-1)*100).toFixed(1)}%　`
     + `攻速 +${((mm.aspd-1)*100).toFixed(1)}%　射程 +${((mm.range-1)*100).toFixed(1)}%`
-    + (need?`　（次まで ${Math.max(0,need-xp)}）`:'　極み')
     + '</span></span></div>';
 }
 
