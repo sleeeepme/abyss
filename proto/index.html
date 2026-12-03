@@ -26176,10 +26176,9 @@ function renderBag(){
   const dtp=(DTYPE[st.dmgType]||DTYPE.blunt);
   const elems=['fire','shock','frost'].filter(t=>st.elem[t]>0);
   const ress=['fire','shock','frost'].filter(t=>st.res[t]>0);
-  const dimNote=(t)=>'<span style="color:var(--dim)">'+t+'</span>';
   el('bag-stats').innerHTML =
     '<div class="row kvrow">'+kvSpan('HP',Math.max(0,Math.ceil(S.hero.hpNow))+' / '+st.maxHp)+kvSpan('攻撃',Math.round(st.atk))+kvSpan('防御',Math.round(st.def))+'</div>'+
-    '<div class="row kvrow">'+kvSpan('攻速',st.aspd.toFixed(2))+kvSpan('範囲',st.range.toFixed(2)+dimNote('（'+(st.hands===2?'両手':'片手')+(st.proj?'・飛び道具':'')+'）'))+kvSpan('会心',Math.round(st.crit)+'%')+'</div>'+
+    '<div class="row kvrow">'+kvSpan('攻速',st.aspd.toFixed(2))+kvSpan('範囲',st.range.toFixed(2))+kvSpan('会心',Math.round(st.crit)+'%')+'</div>'+
     '<div class="row kvrow">'+kvSpan('移動速度',st.ms.toFixed(2))+kvSpan('発見力',st.mf)+kvSpan('次のLvまで',Math.max(0,Math.ceil(xpNeed(S.hero.lv)-S.hero.xp)))+'</div>'+
     '<div class="row kvrow">'+kvSpan('属性','<span style="color:'+dtp.col+'">'+dtp.nm+'</span>'
       +elems.map(t=>` + <span style="color:${DTYPE[t].col}">${DTYPE[t].nm}${st.elem[t]}</span>`).join(''))+'</div>'+
@@ -26187,7 +26186,7 @@ function renderBag(){
       ? '<div class="row kvrow">'+kvSpan('属性耐性',ress.map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}+${st.res[t]}%</span>`).join('　'))+'</div>' : '')+
     (st.hasShield
       ? '<div class="row kvrow">'+kvSpan('ガード軽減','<span style="color:#8fc7ff">'+st.block+'%</span>')+kvSpan('パリイ受付','<span style="color:#8fc7ff">'+st.parryWin.toFixed(2)+'秒</span>')+'</div>'
-      : '<div class="row kvrow">'+kvSpan('盾',dimNote('なし'))+'</div>')+
+      : '')+   // 片手・飛び道具／盾なしは装備で分かるので出さない（2026-12-04 作者指定）
     masteryRow()+ relicRow();   // 「この探索の稼ぎ」は出さない（2026-12-04 作者指定）
 
   renderArtSlots();
