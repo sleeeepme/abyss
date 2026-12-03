@@ -79,9 +79,9 @@ const R=await pg.evaluate(()=>{
   has('固有技の間に通常射撃',e.tele>0 && !e.stoneCast);
   tick(e,2.35);
   has('固有技を再び使う',!!e.stoneCast);
-  has('特殊個体は対象外',['boss','elite','uniq','intruder','revenant','summoned','mirror','pinned'].every(k=>!stoneMoveFor({...e,[k]:true})));
-  TH.floor(10); has('10Fはボス戦',W.enemies.some(e=>e.boss)&&W.enemies.every(e=>!stoneMoveFor(e)));
-  TH.floor(11); has('11Fの同種は従来AI',!stoneMoveFor(e));
+  has('特殊個体は対象外',['boss','elite','uniq','intruder','revenant','summoned','mirror','pinned'].every(k=>!mobMoveFor({...e,[k]:true})));
+  TH.floor(10); has('10Fはボス戦',W.enemies.some(e=>e.boss)&&W.enemies.every(e=>!mobMoveFor(e)));
+  TH.floor(11); has('11Fでも蛙の足元狙いを引き継ぐ',mobMoveFor(e)===STONE_MOVES.beast.turret);
   return results;
 });
 const saved=await pg.evaluate(()=>{

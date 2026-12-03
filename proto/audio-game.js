@@ -19,7 +19,7 @@
   wrap('feelPerfect',()=>emit('parry'));
   /* 敵の攻撃（2026-10-29 ユーザー指定「敵の攻撃時にもSEを作ってほしい」）。出た瞬間に鳴らす（当たったかどうかは被弾の音が受け持つ）。
      遠い敵ほど小さく（where の距離）。たくさんの敵が同時に振っても、音ごとの間隔（cooldown）で間引かれる。 */
-  const FOE={swing:'foeSwing',shot:'foeShot',bow:'foeBow',lunge:'foeLunge'};
+  const FOE={swing:'foeSwing',shot:'foeShot',bow:'foeBow',lunge:'foeLunge',bell:'foeBell'};
   wrap('feelFoeAttack',([e,kind])=>{const id=FOE[kind];if(id)emit(id,where(e));});
   const BOSS_SFX={slam:'foeHeavy',burst:'foeHeavy',wave:'foeHeavy',pillars:'foeHeavy',cleave:'foeCleave',charge:'foeLunge',beam:'foeBeam',tentacle:'foeCleave',grab:'foeLunge',ink:'foeShot',pinch:'foeSwing',bubble:'foeShot',roll:'foeLunge',
     /* 遺構のヒル（2026-11-16） */ gravel:'foeThud',venom:'foeSpray',gulp:'foeBite',spawn:'foeSpit',boulder:'foeRumble',

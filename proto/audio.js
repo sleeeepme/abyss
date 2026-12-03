@@ -28,6 +28,7 @@
     foeHatch:{name:'卵が孵る',bus:'combat',gain:.36,priority:40,cooldown:160,length:.16,pulse:1,noise:1,shape:'foeHatch',texture:'殻が割れる「パキッ」と小さな鳴き声'},
     foeChoke:{name:'ヒルがむせる',bus:'feedback',gain:.48,priority:72,cooldown:500,length:.42,pulse:1,noise:1,shape:'foeChoke',texture:'二度むせる「ゲホッ、ゴホッ」'},
     foeClang:{name:'鉄がぶつかる（打ち合わせ・同士討ち）',bus:'feedback',gain:.52,priority:72,cooldown:240,length:.40,pulse:2,noise:1,shape:'foeClang',texture:'硬い「ガキィン」と尾を引く金属の鳴り'},
+    foeBell:{name:'ベルリンガーの集合鐘',bus:'feedback',family:'bell',gain:.68,priority:78,cooldown:180,length:1.12,pulse:0,noise:0,c:true,retrigger:true,texture:'鋭い打ち始めのあと、低く揺れる鐘の胴鳴りが残る'},
 foeFoam:{name:'泡になって消える',bus:'feedback',gain:.44,priority:78,cooldown:900,length:1.20,pulse:2,noise:1,shape:'foeFoam',texture:'細かい泡が次々に昇って弾ける「ポコ、ポコポコ…」'},
         foeShatter:{name:'鎧が砕ける',bus:'feedback',gain:.60,priority:80,cooldown:500,length:.70,pulse:2,noise:1,shape:'foeShatter',texture:'割れる「バキャン」のあと、破片が散って転がる'},
     hit:{name:'敵への命中',bus:'combat',gain:.30,priority:30,cooldown:150,length:.075,pulse:0,noise:1,shape:'hit'},
@@ -242,6 +243,19 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
       for(let i=0;i<o.n;i++){l+=k*(o.L[i]-l);r+=k*(o.R[i]-r);if(type==='lp'){o.L[i]=l;o.R[i]=r;}else{o.L[i]-=l;o.R[i]-=r;}}}
     function echo(o,delay,level){const off=Math.round(delay*o.sr),dL=o.L.slice(),dR=o.R.slice();for(let i=off;i<o.n;i++){o.L[i]+=dR[i-off]*level;o.R[i]+=dL[i-off]*level;}}
     const R={
+      foeBell(o,v){
+        // 鐘の胴・縁が同時に振動する。高い成分から消え、低い二つの振動のうなりが残る。
+        const modes=[
+          // 周波数 Hz、振幅、減衰の時定数（秒）
+          [193,.48,.35],[386,.42,.30],[389,.17,.32],[460,.25,.19],
+          [778,.18,.12],[1037,.13,.065],[1631,.10,.032]
+        ];
+        for(const [hz,gain,decay] of modes){
+          put(o,0,Math.min(defs.foeBell.length,decay*7),gain,0,
+            t=>Math.sin(TAU*hz*v*t)*env(t,.002,decay));
+        }
+        noise(o,0,.018,{gain:.14,type:'bp',f0:2350,q:1.3,a:.001,d:.004});
+      },
       ui(o,v){tk(o,0,392*v,{w:'tri',d:.025,g:.45});tk(o,0,392*v,{duty:.125,d:.012,g:.12});},
       confirm(o,v){tk(o,0,392*v,{w:'tri',d:.09,g:.4});tk(o,0,588*v,{w:'tri',d:.08,g:.3});tk(o,0,784*v,{duty:.125,d:.03,g:.1});},
       back(o,v){tk(o,0,293.7*v,{w:'tri',d:.04,g:.45});},
@@ -284,7 +298,7 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
       blip(o,T+.06,.6,{gain:.09,w:'tri',f:3520*v,a:.004,d:.18});
       tk(o,T+.19,3136*v,{w:'tri',d:.03,g:.09,pan:-.6});tk(o,T+.29,3520*v,{w:'tri',d:.035,g:.07,pan:.6});};
     const LP={kill:5200,flash:5600};   // この2つは「低い響き」より明るく（弾ける音・灯る音）
-    const LEN={kill:.5,flash:1.2,ui:.32,confirm:.75,back:.4,open:.55,close:.45,tab:.3,toggle:.35,deny:.45,equip:.6,buy:.5,notify:1.6,level:1.4,fall:1.0,land:1.4,roar:1.75};
+    const LEN={foeBell:defs.foeBell.length,kill:.5,flash:1.2,ui:.32,confirm:.75,back:.4,open:.55,close:.45,tab:.3,toggle:.35,deny:.45,equip:.6,buy:.5,notify:1.6,level:1.4,fall:1.0,land:1.4,roar:1.75};
     const PEAK=.2,cache=new Map();   // 効果音（GB）と同じくらいの大きさに
     function make(ctx,id,variant){
       const v=1+(rand()*2-1)*.01,o=Out(ctx.sampleRate,LEN[id]+(id==='land'?.13*Math.max(0,(+variant||1)-1):0)+(id==='flash'&&variant==='hero'?.23:0));
@@ -354,7 +368,7 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
     const free=!!(d.free||d.c&&d.bus==='ui');
     const fits=()=>free||survivors.filter(a=>!a.free).length<settings.maxEvents&&survivors.reduce((n,a)=>n+a.pulse,0)+d.pulse<=2&&survivors.reduce((n,a)=>n+a.noise,0)+d.noise<=1;
     // Remove the quietest low-priority competitor only when it helps free a slot.
-    const candidates=survivors.filter(a=>a.rank<rank&&!a.free).sort((a,b)=>a.rank-b.rank||a.volume-b.volume);
+    const candidates=survivors.filter(a=>!a.free && (a.rank<rank || (d.retrigger && a.id===id && a.rank===rank))).sort((a,b)=>a.rank-b.rank||a.volume-b.volume);
     while(!fits()&&candidates.length){const a=candidates.shift();survivors=survivors.filter(v=>v!==a);victims.push(a);}
     if(!fits())return drop(id,'重要音／発音枠を保護');
     let start=now+.003;
