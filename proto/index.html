@@ -13801,7 +13801,7 @@ function onLevelUp(h, isPlayer){
 }
 
 /* ==================== レベルアップで喜ぶ（2026-12-03） ====================
-   上がった本人が小さく2回跳ね、頭の右上に音符（♪）がひとつ浮く。近く（6マス以内）の
+   上がった本人が小さく2回跳ねる（音符は出さない：同日ユーザー指定）。近く（6マス以内）の
    生きている仲間・主人公は0.15秒遅れて1回だけ小さく跳ねる（一緒に喜ぶ）。
    **描画のずらしだけ**：位置・当たり・移動には触れない。乱数（RNG）も使わない。
    状態は e.cheer = {t, kind:'main'|'join', delay}。列挙されない形で持たせるので
@@ -13810,22 +13810,7 @@ const CHEER = {
   main:[{t0:0,    dur:0.32, h:5}, {t0:0.37, dur:0.26, h:3}],     // 合計 0.63 秒
   join:[{t0:0,    dur:0.26, h:3}],
   delay:0.15, near:6,
-  noteLife:0.9, noteRise:8, noteFade:0.2,
 };
-const CHEER_NOTE = [      // 12×12 の手打ち。# = 縁取り、o = 色
-  '......###...',
-  '......#o##..',
-  '......#oo##.',
-  '......#o#oo#',
-  '......#o#.##',
-  '......#o#...',
-  '..###.#o#...',
-  '.#ooo##o#...',
-  '#ooooo#o#...',
-  '#ooooo##....',
-  '.#ooo#......',
-  '..###.......',
-];
 function cheerSet(e, c){ Object.defineProperty(e,'cheer',{value:c, writable:true, enumerable:false, configurable:true}); }
 function cheerStart(h, isPlayer){
   const src = isPlayer ? P : h;
@@ -13838,10 +13823,6 @@ function cheerStart(h, isPlayer){
     if(e.cheer && e.cheer.kind==='main') return;       // 自分が喜んでいる最中は重ねない
     cheerSet(e, {t:0, kind:'join', delay:CHEER.delay});
   });
-  // 音符は本人だけ（出したままの前の音符は消して、ひとつにする）
-  W.fx = W.fx.filter(f=>!(f.t==='cheernote' && f.who===src));
-  const col = isPlayer ? '#ffd06a' : jobDef(h.job).col;
-  W.fx.push({t:'cheernote', who:src, col, life:CHEER.noteLife, max:CHEER.noteLife});
 }
 function cheerTick(dt){
   const run=(e)=>{
@@ -13863,22 +13844,6 @@ function cheerLift(e){
     if(k>=0 && k<1) return Math.round(s.h*4*k*(1-k));
   }
   return 0;
-}
-function drawCheerNote(f, camX, camY){
-  const who=f.who; if(!who) return;
-  const k=1-f.life/f.max, rise=Math.round(CHEER.noteRise*Math.min(1,k*1.6));          // 前半でぽんと上がり、あとは留まって消える
-  const u=Math.max(1,Math.round(TS/24));
-  const x0=Math.round(who.x*TS-camX+TS*0.30), y0=Math.round(who.y*TS-camY-TS*0.62-12*u/2-rise);
-  ctx.save();
-  ctx.globalAlpha=clamp(f.life/CHEER.noteFade,0,1);
-  CHEER_NOTE.forEach((row,j)=>{
-    for(let i=0;i<row.length;i++){
-      const ch=row[i]; if(ch==='.') continue;
-      ctx.fillStyle = ch==='#' ? '#091017' : f.col;
-      ctx.fillRect(x0+i*u, y0+j*u, u, u);
-    }
-  });
-  ctx.restore();
 }
 let _lvFlash=0;
 /* ==================== レベルアップの文字と上がった数値（2026-11-19） ====================
@@ -20766,7 +20731,6 @@ function draw(){
   });
   ctx.globalAlpha=1;
   drawLevelFx(camX, camY);            // LEVEL UP! と上がった数値
-  for(const f of W.fx) if(f.t==='cheernote' && f.life>0) drawCheerNote(f, camX, camY);   // 喜びの音符
   // 閃きの電球（ピコーン！）。数字より上に出す
   for(const f of W.fx) if(f.t==='flashbulb' && f.life>0) drawFlashBulb(f, camX, camY);
   // 漂う粒（層ごとの塵・火の粉・雪・胞子）。エンティティの上に薄く重ねる。
