@@ -111,6 +111,24 @@ R.shownInUi = await pg.evaluate(()=>{
           ok: html.includes('武器熟練') && html.includes('剣 4') && town.includes('武器熟練')};
 });
 
+// 1-h. 探索中ステータスは仲間の画面と同じ書き方（kvrow・絵・説明文なし・Lvは整数）
+R.statLayout = await pg.evaluate(()=>{
+  TH.run(1,{seed:5}); TH.floor(3); S.hero.xp=0.05;
+  openStat();
+  const html=el('bag-stats').innerHTML, o={
+    kv: html.includes('kvrow') && html.includes('攻撃:') && html.includes('防御:'),
+    noOldLabel: !html.includes('攻撃力') && !html.includes('防御力'),
+    intNext: !/次のLvまで:<\/span> \d+\.\d/.test(html),
+    art: !!el('stat-art').querySelector('img'),
+    noHint: !el('bag-art-hint'),
+    noStopNote: !el('m-stat').textContent.includes('ゲームが止まります'),
+    noUltNote: !el('bag-arts').innerHTML.includes('第10階層の大ボス'),
+  };
+  closeStat();
+  o.ok=Object.values(o).every(v=>v===true);
+  return o;
+});
+
 /* ================= 2. 杖の弾の形 ================= */
 
 // 2-a. 4種あり、どれも出る

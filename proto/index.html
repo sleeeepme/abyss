@@ -1218,13 +1218,13 @@
 <!-- 探索中のステータス。持ち物と同居させると、
      「装備を替えたい」ときにも能力値の壁を毎回スクロールする羽目になる。 -->
 <div class="modal" id="m-stat"><div class="box" style="text-align:left;max-height:90vh;overflow-y:auto">
-  <h1 style="text-align:center">ステータス</h1>
-  <p class="sub" style="text-align:center">開いている間はゲームが止まります</p>
+  <h1 id="stat-name" style="text-align:center;font-size:20px">ステータス</h1>
+  <div id="stat-art"></div>
+  <p class="sub" id="stat-sub" style="text-align:center;font-size:14px"></p>
 
   <div class="card" id="bag-stats"></div>
 
   <h2>技 <span style="color:var(--dim);font-weight:400;font-size:12px">3つの枠・タップでセット</span></h2>
-  <p class="sub" id="bag-art-hint"></p>
   <div class="grid" id="bag-arts"></div>
 
   <h2>恩寵 <span style="color:var(--dim);font-weight:400;font-size:12px">ボス撃破で得た・死ぬまで有効</span></h2>
@@ -22717,7 +22717,7 @@ function mossRow(){
 /* 熟練の1行。今の武器のぶんだけ出す（全部並べると表になってしまう）。 */
 function masteryRow(){
   const w=S.hero && S.hero.equip.weapon;
-  if(!w) return '<div class="row"><span class="k">武器熟練</span>'
+  if(!w) return '<div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器熟練:</span>'
     +'<span style="color:var(--dim)">素手には熟練が付かない</span></div>';
   const b=baseOf(w), lv=masteryOf(w.base), mm=masteryMul(w.base);
   const need=lv>=MASTERY_MAX ? 0 : masteryNeed(lv+1);
@@ -22727,7 +22727,7 @@ function masteryRow(){
          margin-left:8px;vertical-align:middle;overflow:hidden">
          <i style="display:block;height:100%;width:${Math.round(xp/need*100)}%;background:#d6b34a"></i></span>`
     : '';
-  return '<div class="row"><span class="k">武器熟練</span><span>'
+  return '<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6">武器熟練:</span><span style="line-height:1.6">'
     + `<b style="color:#d6b34a">${BASE_IC[w.base]||''} ${b.nm} ${lv}</b> / ${MASTERY_MAX}${bar}`
     + `<br><span style="color:var(--dim);font-size:12px">攻撃 +${((mm.atk-1)*100).toFixed(1)}%　`
     + `攻速 +${((mm.aspd-1)*100).toFixed(1)}%　射程 +${((mm.range-1)*100).toFixed(1)}%`
@@ -22740,7 +22740,7 @@ function masteryRow(){
 function relicRow(){
   if(!(S.relics||[]).length) return '';
   const on=relicsOn();
-  return '<div class="row"><span class="k">遺物</span><span>'
+  return '<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6">遺物:</span><span style="line-height:1.6">'
     + (on.length
         ? on.map(r=>`<span style="color:${r.col}">${r.icon} ${r.nm}</span>`).join('　')
         : '<span style="color:var(--dim)">装備していない</span>')
@@ -24835,7 +24835,7 @@ function renderUlts(){
   el('ults').hidden = !list.length;
   el('ults').innerHTML = list.length
     ? list.map(ultHTML).join('')
-    : '<div class="empty">まだ1つも無い。第10階層の大ボスを倒すと最初の大技を覚える</div>';
+    : '<div class="empty">まだ1つも無い。</div>';
   const left = ULTS.length - list.length;
   el('ult-hint').innerHTML = list.length
     ? `倒した大ボス <b>${greatKills()}</b> 体`
@@ -24877,7 +24877,7 @@ function artSlotsHTML(){
   const ul=unlockedUlts();
   rows.push('<div class="gridhead">枠1　大技</div>');
   if(!ul.length){
-    rows.push('<div class="empty">まだ1つも無い。第10階層の大ボスを倒すと最初の大技を覚える</div>');
+    rows.push('<div class="empty">まだ1つも無い。</div>');
   }else ul.forEach(u=>rows.push(artSlotHTML({
     slot:'ult', id:u.id, nm:u.nm, icon:u.icon, col:u.col, set:S.ult===u.id,
     desc:u.desc(ultLv(u.id)),
@@ -24940,7 +24940,7 @@ function renderArtSlots(){
   for(const [listId, hintId] of [['bag-arts','bag-art-hint'], ['char-arts','char-art-hint']]){
     const list=el(listId); if(!list) continue;
     list.innerHTML=r.html;
-    const h=el(hintId); if(h) h.innerHTML=r.hint;
+    const h=el(hintId); if(h) h.innerHTML=r.hint;   // 探索中の #m-stat には説明文を出さない（要素ごと無い。2026-12-03 作者指定）
   }
 }
 /* ---------- 閃いた技の名前 ----------
@@ -26174,31 +26174,31 @@ let bagNewItems=new Set();
 function renderBag(){
   if(!S.run || !S.hero) return;
   const st=stats(S.hero);
+  /* 仲間の装備画面（renderAllyEquip）と同じ頭：名前20px・絵48px・下の行14px。値は「項目: 値」を続けて書く */
+  const heroIm=CharacterArt.image(CharacterArt.heroKey(S.hero));
+  el('stat-name').textContent=S.hero.name;
+  el('stat-name').style.color='#e8c95a';
+  el('stat-art').innerHTML = heroIm
+    ? `<div class="ally-art" style="margin:4px 0 2px;text-align:center"><img src="${heroIm.src}" alt="" style="width:48px;height:48px;image-rendering:pixelated;display:inline-block"></div>`
+    : '';
+  el('stat-sub').innerHTML='Lv.'+S.hero.lv+'　第'+S.run.depth+'階層';
+  const dtp=(DTYPE[st.dmgType]||DTYPE.blunt);
+  const elems=['fire','shock','frost'].filter(t=>st.elem[t]>0);
+  const ress=['fire','shock','frost'].filter(t=>st.res[t]>0);
+  const dimNote=(t)=>'<span style="color:var(--dim)">'+t+'</span>';
   el('bag-stats').innerHTML =
-    '<div class="row"><span>'+S.hero.name+'</span><span>Lv.'+S.hero.lv+'　第'+S.run.depth+'階層</span></div>'+
-    '<div class="row"><span class="k">HP</span><span>'+Math.max(0,Math.ceil(S.hero.hpNow))+' / '+st.maxHp+'</span></div>'+
-    '<div class="row"><span class="k">攻撃力 / 防御力</span><span>'+Math.round(st.atk)+' / '+Math.round(st.def)+'</span></div>'+
-    '<div class="row"><span class="k">攻撃属性</span><span style="color:'+(DTYPE[st.dmgType]||DTYPE.blunt).col+'">'
-      +(DTYPE[st.dmgType]||DTYPE.blunt).nm
-      +(['fire','shock','frost'].filter(t=>st.elem[t]>0).length
-        ? ' + '+['fire','shock','frost'].filter(t=>st.elem[t]>0)
-            .map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}${st.elem[t]}</span>`).join(' ')
-        : '')+'</span></div>'+
-    (['fire','shock','frost'].some(t=>st.res[t]>0)
-      ? '<div class="row"><span class="k">属性耐性</span><span>'
-        +['fire','shock','frost'].filter(t=>st.res[t]>0)
-          .map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}+${st.res[t]}%</span>`).join('　')
-        +'</span></div>' : '')+
-    '<div class="row"><span class="k">攻撃速度 / 射程</span><span>'+st.aspd.toFixed(2)+' / '+st.range.toFixed(2)+
-      '<span style="color:var(--dim)">（'+(st.hands===2?'両手':'片手')+(st.proj?'・飛び道具':'')+'）</span></span></div>'+
-    '<div class="row"><span class="k">移動速度 / クリ率</span><span>'+st.ms.toFixed(2)+' / '+Math.round(st.crit)+'%</span></div>'+
+    '<div class="row kvrow">'+kvSpan('HP',Math.max(0,Math.ceil(S.hero.hpNow))+' / '+st.maxHp)+kvSpan('攻撃',Math.round(st.atk))+kvSpan('防御',Math.round(st.def))+'</div>'+
+    '<div class="row kvrow">'+kvSpan('攻速',st.aspd.toFixed(2))+kvSpan('範囲',st.range.toFixed(2)+dimNote('（'+(st.hands===2?'両手':'片手')+(st.proj?'・飛び道具':'')+'）'))+kvSpan('会心',Math.round(st.crit)+'%')+'</div>'+
+    '<div class="row kvrow">'+kvSpan('移動速度',st.ms.toFixed(2))+kvSpan('発見力',st.mf)+kvSpan('次のLvまで',Math.max(0,Math.ceil(xpNeed(S.hero.lv)-S.hero.xp)))+'</div>'+
+    '<div class="row kvrow">'+kvSpan('属性','<span style="color:'+dtp.col+'">'+dtp.nm+'</span>'
+      +elems.map(t=>` + <span style="color:${DTYPE[t].col}">${DTYPE[t].nm}${st.elem[t]}</span>`).join(''))+'</div>'+
+    (ress.length
+      ? '<div class="row kvrow">'+kvSpan('属性耐性',ress.map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}+${st.res[t]}%</span>`).join('　'))+'</div>' : '')+
     (st.hasShield
-      ? '<div class="row"><span class="k">ガード軽減 / パリイ受付</span><span style="color:#8fc7ff">'
-        +st.block+'% / '+st.parryWin.toFixed(2)+'秒</span></div>'
-      : '<div class="row"><span class="k">盾</span><span style="color:var(--dim)">なし</span></div>')+
+      ? '<div class="row kvrow">'+kvSpan('ガード軽減','<span style="color:#8fc7ff">'+st.block+'%</span>')+kvSpan('パリイ受付','<span style="color:#8fc7ff">'+st.parryWin.toFixed(2)+'秒</span>')+'</div>'
+      : '<div class="row kvrow">'+kvSpan('盾',dimNote('なし'))+'</div>')+
     masteryRow()+ relicRow()+
-    '<div class="row"><span class="k">発見力 / 次のLvまで</span><span>'+st.mf+' / '+Math.max(0,xpNeed(S.hero.lv)-S.hero.xp)+'</span></div>'+
-    '<div class="row"><span class="k">この探索の稼ぎ</span><span>撃破 '+S.run.kills+' / '+S.run.gold+' G</span></div>';
+    '<div class="row kvrow">'+kvSpan('この探索の稼ぎ','撃破 '+S.run.kills+' / '+S.run.gold+' G')+'</div>';
 
   renderArtSlots();
   el('bag-boons').innerHTML = boonListHTML(S.hero);
