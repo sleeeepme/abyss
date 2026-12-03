@@ -26188,8 +26188,7 @@ function renderBag(){
     (st.hasShield
       ? '<div class="row kvrow">'+kvSpan('ガード軽減','<span style="color:#8fc7ff">'+st.block+'%</span>')+kvSpan('パリイ受付','<span style="color:#8fc7ff">'+st.parryWin.toFixed(2)+'秒</span>')+'</div>'
       : '<div class="row kvrow">'+kvSpan('盾',dimNote('なし'))+'</div>')+
-    masteryRow()+ relicRow()+
-    '<div class="row kvrow">'+kvSpan('この探索の稼ぎ','撃破 '+S.run.kills+' / '+S.run.gold+' G')+'</div>';
+    masteryRow()+ relicRow();   // 「この探索の稼ぎ」は出さない（2026-12-04 作者指定）
 
   renderArtSlots();
   el('bag-boons').innerHTML = boonListHTML(S.hero);
