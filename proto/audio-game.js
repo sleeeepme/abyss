@@ -117,7 +117,9 @@
     const id=FORM2_BGM[b.uniqueBoss];
     if(b.parts&&!b.form2)return id;
     try{A.musicPrefetch&&A.musicPrefetch(id);}catch{}
-    return null;
+    /* 第一形態の間は中ボス戦の曲（2026-12-03 ユーザー指定：ヴェラの第一形態に曲が無かった）。始め方は中ボスと同じ */
+    if(!fought.has(b)&&(b.revealed||Math.hypot(b.x-P.x,b.y-P.y)<=BOSS_NEAR))fought.add(b);
+    return fought.has(b)?'midboss':null;
   };
   const bgmWant=()=>{try{
     if(typeof _adSession!=='undefined'&&_adSession)return null;

@@ -5607,6 +5607,7 @@ const WEAPON_ARTS={
   staff:[
     {id:'stflame',nm:'フレイム',   icon:'♨', col:'#ff8a4a', k:'conefield',
      t:2.5, r:3.6, arc:70, mult:0.15, every:0.4, dt:'fire', status:'burn',
+     cdMul:1.3,   // 置いて燃やし続ける分、回りが速すぎた（2026-12-03 ユーザー指定：リキャスト3割増）
      desc:'前方の扇状に3秒間、燃え続ける炎を出す'},
     {id:'sticicle',nm:'アイシクルエッジ', icon:'❆', col:'#7fd8ff', k:'line',
      len:5.5, wide:0.7, mult:0.80, hits:3, every:0.2, knock:0.7, dt:'frost', status:'chill',
@@ -5635,7 +5636,7 @@ function artTier(def){
   return 1;
 }
 function artCooldown(def, isAlly, src){
-  const cd = ART_CD[artTier(def)-1] || ART_CD[0];
+  const cd = (ART_CD[artTier(def)-1] || ART_CD[0])*(def.cdMul||1);   // cdMul：技ごとの個別の重さ（フレイム）
   const lv=isAlly && !src ? 1 : artGrowthLevel(def,src);
   return cd*(isAlly?ART_ALLY_CD_MUL:1)*(1-(lv-1)*ART_GROWTH_CDR);
 }
