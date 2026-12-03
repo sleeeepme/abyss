@@ -24906,7 +24906,7 @@ function artSlotsHTML(){
     learned.forEach((d,i)=>rows.push(artSlotHTML({
       slot:'art', id:d.id, nm:artName(d), icon:d.icon, col:d.col, set:!!cur && cur.id===d.id,
       desc:d.desc, rename:d.id,
-      sub:'第'+(i+1)+'技　'+(artGrowthOpen()?artGrowthText(d)+'<br>'+artGrowthBonusText(d)+'<br>':'')
+      sub:(artGrowthOpen()?artGrowthText(d)+'<br>'+artGrowthBonusText(d)+'<br>':'')
         +'リキャスト '+artCooldown(d,false).toFixed(1)+'秒'})));
   }
   const hint =
