@@ -24875,49 +24875,37 @@ function artSlotsHTML(){
 
   // ---- 枠1: 大技 ----
   const ul=unlockedUlts();
-  rows.push('<div class="gridhead">枠1　大技</div>');
-  if(!ul.length){
-    rows.push('<div class="empty">まだ1つも無い。</div>');
-  }else ul.forEach(u=>rows.push(artSlotHTML({
+  /* 解放されていない枠は見出しごと出さない。枠ごとの説明文も出さない（2026-12-03 作者指定） */
+  if(ul.length) rows.push('<div class="gridhead">枠1　大技</div>');
+  ul.forEach(u=>rows.push(artSlotHTML({
     slot:'ult', id:u.id, nm:u.nm, icon:u.icon, col:u.col, set:S.ult===u.id,
     desc:u.desc(ultLv(u.id)),
     sub:'Lv.'+ultLv(u.id)+'　リキャスト '+ultCooldown(u).toFixed(0)+'秒'})));
 
   // ---- 枠2: スキル技 ----
-  rows.push('<div class="gridhead">枠2　スキル技</div>');
   const learnedSk=skillsLearned(), curSk=skillEquipped();
   if(learnedSk.length){
+    rows.push('<div class="gridhead">枠2　スキル技</div>');
     learnedSk.forEach(t=>{
       const lv=skillLv(t.id);
       rows.push(artSlotHTML({slot:'wave', id:t.id, nm:t.nm, iconUrl:skillIconTint(t.id, t.col), col:t.col, set:!!curSk && curSk.id===t.id,
         desc:t.desc,
         sub:'Lv.'+lv+'　'+t.txt(t.v(lv))+'　リキャスト '+skillCooldown(t, lv).toFixed(1)+'秒'}));
     });
-  }else{
-    rows.push('<div class="empty">スキルで技（ショックなど）を覚えると、この枠に入る</div>');
   }
 
   // ---- 枠3: 武器技 ----
   const wb=heroWeaponBase();
   const wbn=wb ? (BASES.find(b=>b.id===wb)||{}).nm : null;
-  rows.push('<div class="gridhead">枠3　武器技'
-    +(wbn?`<span style="color:var(--dim);font-weight:400">　${wbn}</span>`:'')+'</div>');
-  if(!wb){
-    rows.push('<div class="empty">素手には武器技が無い。武器を装備すると、その種の技がここに出る</div>');
-  }else{
-    const learned=learnedArts(wb), all=artsOf(wb), cur=playerArt();
-    if(!learned.length){
-      rows.push('<div class="empty">'+wbn+'の技はまだ閃いていない。'
-        +wbn+'で戦い続けると、ふいに閃く</div>');
-    }else learned.forEach((d,i)=>rows.push(artSlotHTML({
+  if(wb){
+    const learned=learnedArts(wb), cur=playerArt();
+    if(learned.length) rows.push('<div class="gridhead">枠3　武器技'
+      +`<span style="color:var(--dim);font-weight:400">　${wbn}</span>`+'</div>');
+    learned.forEach((d,i)=>rows.push(artSlotHTML({
       slot:'art', id:d.id, nm:artName(d), icon:d.icon, col:d.col, set:!!cur && cur.id===d.id,
       desc:d.desc, rename:d.id,
       sub:'第'+(i+1)+'技　'+(artGrowthOpen()?artGrowthText(d)+'<br>'+artGrowthBonusText(d)+'<br>':'')
         +'リキャスト '+artCooldown(d,false).toFixed(1)+'秒'})));
-    // まだ閃いていないぶんは「あと何段あるか」だけ見せる（中身は伏せる）
-    const left=all.length-learned.length;
-    if(left>0) rows.push('<div class="empty">'+wbn+'の技はあと'+left+'つ。'
-      +'第'+(learned.length+1)+'技を閃くまで、'+wbn+'を振り続けること</div>');
   }
   const hint =
     '<b>いつでも入れ替えられる</b>（街でも探索中でも）。'
@@ -24940,7 +24928,10 @@ function renderArtSlots(){
   for(const [listId, hintId] of [['bag-arts','bag-art-hint'], ['char-arts','char-art-hint']]){
     const list=el(listId); if(!list) continue;
     list.innerHTML=r.html;
-    const h=el(hintId); if(h) h.innerHTML=r.hint;   // 探索中の #m-stat には説明文を出さない（要素ごと無い。2026-12-03 作者指定）
+    // 1つも解放されていなければ「技」の見出しごと畳む
+    list.hidden=!r.html;
+    for(let n=list.previousElementSibling; n; n=n.previousElementSibling){ if(n.tagName==='H2'){ n.hidden=!r.html; break; } }
+    const h=el(hintId); if(h){ h.innerHTML=r.hint; h.hidden=!r.html; }   // 探索中の #m-stat には説明文を出さない（要素ごと無い。2026-12-03 作者指定）
   }
 }
 /* ---------- 閃いた技の名前 ----------
