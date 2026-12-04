@@ -21368,6 +21368,9 @@ function pxLabelBitmap(text,color){
     }
     cx.fillStyle=color;
     for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(ink(i,j)) cx.fillRect(i+1,j+1,1,1);
+    const f=document.createElement('canvas'); f.width=bw; f.height=bh; const fx=f.getContext('2d');   // 字だけ（縁取りなし）
+    fx.fillStyle=color; for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(ink(i,j)) fx.fillRect(i+1,j+1,1,1);
+    c._fg=f;
     bm=c;
   }catch(e){ bm=null; }
   if(_pxLabelCache.size>400) _pxLabelCache.clear();
@@ -21380,13 +21383,20 @@ function pxLabel(text,x,y,color,s){
   const m=ctx.getTransform();
   const real=(ctx===uictx)?UIL.k:1;                  // 文字の層では、見かけの変換に k を掛けたものが本当の画素
   const sc=Math.hypot(m.a,m.b)*real;
-  const q=Math.max(1, Math.round(s/10*sc));          // 1ドットの画素数
+  /* 細くて読みにくかった（同日ユーザー指摘）：1ドットを今までの文字の 1.25倍の大きさに、さらに右へ1画素重ねて太らせる。
+     ドット単位で太らせると画数の多い字（封鎖）が潰れるので、太らせるのは端末の1画素だけ。
+     見比べ用：PXLABEL_MUL / PXLABEL_BOLD を window に置くと上書きできる。 */
+  const MUL=window.PXLABEL_MUL ?? 1.25, BOLD=window.PXLABEL_BOLD ?? 1;
+  const q=Math.max(1, Math.round(s/10*sc*MUL));       // 1ドットの画素数
   const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
   const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
   ctx.save();
   ctx.setTransform(1/real,0,0,1/real,0,0);
   ctx.imageSmoothingEnabled=false;
+  const bo=BOLD;
+  if(bo) ctx.drawImage(bm, dx+bo, dy, bm.width*q, bm.height*q);
   ctx.drawImage(bm, dx, dy, bm.width*q, bm.height*q);
+  if(bo) ctx.drawImage(bm._fg, dx+bo, dy, bm.width*q, bm.height*q);
   ctx.restore();
   return true;
 }
