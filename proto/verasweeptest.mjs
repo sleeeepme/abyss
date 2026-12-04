@@ -12,7 +12,7 @@ const setup = `
   E.moveCd=99; E.cd=99; E.recover=0; E.cast=null; E.hit=0; E.hp=E.maxHp; W.fx.length=0;
   S.hero.hpNow=stats(S.hero).maxHp; P.invuln=0;
   window.breakLegs=(n)=>{ E.parts.slice(0,n).forEach(p=>partHit(E, 1e9, 0, 0, p)); E.down=0; E.broken=0; E.brk=0; E.hp=E.maxHp; E.recover=0; E.cast=null; E.moveCd=99; };
-  window.hits=0; window.hitLegs=[]; if(!window._hp0){ window._hp0=hitPlayer; } window.dmg=0; hitPlayer=function(){ window.hits++; if(E.sweep) window.hitLegs.push(E.sweep.leg); const h0=S.hero?S.hero.hpNow:0; const r=window._hp0.apply(this, arguments); if(S.hero){ window.dmg+=h0-S.hero.hpNow; S.hero.hpNow=stats(S.hero).maxHp; } return r; };   // 6回当たっても死なないよう毎回全快（受けた量は dmg に積む）
+  window.hits=0; window.boomHits=0; window.hitLegs=[]; if(!window._hp0){ window._hp0=hitPlayer; } window.dmg=0; hitPlayer=function(){ if(window.__boomNow){ window.boomHits=(window.boomHits||0)+1; } else { window.hits++; if(E.sweep) window.hitLegs.push(E.sweep.leg); } const h0=S.hero?S.hero.hpNow:0; const r=window._hp0.apply(this, arguments); if(S.hero){ window.dmg+=h0-S.hero.hpNow; S.hero.hpNow=stats(S.hero).maxHp; } return r; };   // 6回当たっても死なないよう毎回全快（受けた量は dmg に積む）
   window.centerRow=()=>{ E.x=W.fl.W/2; E.y=(W.fl.H-1)/2+.5; };
   window.step1=(dt)=>stepSim(dt,{dt});
   window.runUntil=(f,max)=>{ let i=0; while(!f() && i<max){ step1(1/30); i++; } return i; };`;
@@ -58,7 +58,7 @@ R.beamHits = await pg.evaluate((setup)=>{
   eval(setup); centerRow(); breakLegs(4);
   const out={}, m=BOSS_MOVES.eyesweep;
   const sweepAt=(px,py,dt,afterStart)=>{
-    breakLegs(4); window.hits=0; window.hitLegs=[]; S.hero.hpNow=stats(S.hero).maxHp; E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; centerRow();
+    breakLegs(4); window.hits=0; window.boomHits=0; window.hitLegs=[]; S.hero.hpNow=stats(S.hero).maxHp; E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; centerRow();
     P.x=E.x+px; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+py;
     runUntil(()=>E.cast, 120);
     if(afterStart) afterStart();
@@ -81,7 +81,7 @@ R.pillar = await pg.evaluate((setup)=>{
   eval(setup);
   const pl=W.fl.cover.find(c=>c.h===10.5)||W.fl.cover[0], dx=pl.x>W.fl.W/2?1:-1;
   const run=(noCover)=>{
-    breakLegs(4); window.hits=0; window.hitLegs=[]; S.hero.hpNow=stats(S.hero).maxHp; E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null;
+    breakLegs(4); window.hits=0; window.boomHits=0; window.hitLegs=[]; S.hero.hpNow=stats(S.hero).maxHp; E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null;
     const cov=W.fl.cover; if(noCover) W.fl.cover=[];
     E.x=pl.x-dx*6.3; E.y=pl.y; P.x=pl.x+dx*1.6; P.y=pl.y;
     const ex=E.x; const blocked=coverBlocks(E.x,E.y+BOSS_MOVES.eyesweep.eyeOy,P.x,P.y);
@@ -101,6 +101,71 @@ R.ally = await pg.evaluate((setup)=>{
   a.x=E.x-5; a.y=E.y+BOSS_MOVES.eyesweep.eyeOy; a.vx=0; a.vy=0; const hp0=a.hpNow;
   runUntil(()=>E.sweep, 200);
   let i=0; while((E.sweep||S.run.sweepFx) && i<400){ a.x=E.x-5; a.y=E.y+BOSS_MOVES.eyesweep.eyeOy; a.vx=a.vy=0; step1(1/30); i++; }
+  return {allyHurt:a.hpNow<hp0 || a.dead};
+}, setup);
+/* 薙いだ地面の爆発：通った跡に点を置き、通過の0.35秒後に通った順に弾ける。当たりは1波（片道）につき1回、mult 0.5。懐・扇の外・柱の向こうには点が無い */
+R.boom = await pg.evaluate((setup)=>{
+  eval(setup); centerRow(); breakLegs(4);
+  const m=BOSS_MOVES.eyesweep, b=m.boom, o=eyeOrigin(E), out={};
+  out.cfg = b.delay===0.35 && b.rad===0.8 && b.mult===0.5;
+  P.x=E.x+5; P.y=o.y+0.2; P.invuln=0;
+  const spawn=()=>{ W.fx.length=0; eyesweepMines(E, m, {a0:-Math.PI/2*0.0-1.745, span:m.arc*Math.PI/180, dur:m.dur}, 0); return W.fx.find(f=>f.t==='sweepmines'); };
+  const f0=spawn(); const mi=f0.mines;
+  out.count = mi.length>=20 && mi.length<=140;
+  out.noneInside = mi.every(q=>Math.hypot(q.x-o.x,q.y-o.y)>m.safe);
+  out.maxReach = mi.every(q=>Math.hypot(q.x-o.x,q.y-o.y)<=m.len+1e-6);
+  out.delayAfterPass = mi.every(q=>q.at-q.tc>=b.delay-1e-9);
+  const sorted=mi.slice().sort((p,q)=>p.tc-q.tc); out.inPassOrder = sorted.every((q,i)=>i===0||q.at>=sorted[i-1].at-0.07);
+  const ring=mi.filter(q=>Math.abs(Math.hypot(q.x-o.x,q.y-o.y)-(m.safe+0.3))<1e-6).sort((p,q)=>p.tc-q.tc);
+  let gapOk=ring.length>3; for(let i=1;i<ring.length;i++){ const d=Math.hypot(ring[i].x-ring[i-1].x, ring[i].y-ring[i-1].y); if(d>1.05||d<0.3) gapOk=false; } out.angularGap=gapOk;
+  const r2=[...new Set(mi.map(q=>Math.round(Math.hypot(q.x-o.x,q.y-o.y)*100)))].sort((p,q)=>p-q); out.radialStep = r2.length>=5 && Math.abs((r2[1]-r2[0])-90)<=1;
+  const a1=spawn().mines, a2=spawn().mines; out.deterministic = a1.length===a2.length && a1.every((q,i)=>q.x===a2[i].x&&q.y===a2[i].y&&q.at===a2[i].at);
+  // 柱の向こうには点が無い：東 3.2 マスに柱を1本置く
+  const cov=W.fl.cover; { const tx=Math.floor(o.x+4.2), ty=Math.floor(o.y); W.fl.cover=[{tx,ty,x:tx+0.5,y:ty+0.5,h:10.5}]; }
+  const fc=spawn(); const pxs=W.fl.cover[0];
+  out.pillarBlocks = fc.mines.length<mi.length && fc.mines.every(q=>!(Math.abs(q.y-o.y)<0.4 && q.x>pxs.x+0.6));
+  W.fl.cover=cov;
+  // 実際に撃つ：光線が通る前は爆発せず、通った後に弾ける。主人公に当たり、波ごとに1回まで
+  E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; W.fx.length=0; centerRow();
+  P.x=E.x+5; P.y=E.y+m.eyeOy+0.2; window.hits=0; window.boomHits=0; window.dmg=0;
+  runUntil(()=>E.cast,120); runUntil(()=>E.sweep,200);
+  const fxs=()=>W.fx.filter(f=>f.t==='sweepmines');
+  out.spawnedFirst = fxs().length===1;
+  step1(1/30); step1(1/30);
+  out.noBoomBeforePass = fxs().every(f=>f.mines.every(q=>!q.b));
+  let waves=0, maxBoom=0, i=0, first=-1; const seenFx=new Set();
+  while((E.sweep||fxs().length) && i<600){ step1(1/60); i++; fxs().forEach(f=>seenFx.add(f)); const nb=fxs().reduce((a,f)=>a+f.mines.filter(q=>q.b).length,0); if(nb>0 && first<0) first=i; maxBoom=Math.max(maxBoom,nb); }
+  out.explodes = maxBoom>10 && seenFx.size===6;
+  out.delayedFirst = first/60 >= b.delay-0.05;
+  out.allBurst = [...seenFx].every(f=>f.mines.every(q=>q.b));
+  out.boomHurt = window.boomHits>=1 && window.boomHits<=6;
+  out.oncePerWave = window.boomHits<=seenFx.size;
+  // 懐の中・扇の外・長さの外は爆発に当たらない（静止した位置に全点を弾かせる。対照の扇の中では当たる）
+  const staticHit=(px,py)=>{ E.sweep=null; E.cast=null; S.run.sweepFx=null; W.fx.length=0; centerRow(); window.boomHits=0; window.hits=0; P.invuln=0;
+    const o2=eyeOrigin(E); P.x=o2.x+px; P.y=o2.y+py; const ff=eyesweepMines(E, m, {a0:-1.745, span:m.arc*Math.PI/180, dur:m.dur}, 0)||W.fx.find(q=>q.t==='sweepmines'); tickSweepMines(ff, 10); return window.boomHits>0; };
+  out.control = staticHit(5,0);
+  out.bellySafe = !staticHit(0,-2.45) && !staticHit(-2.4,0.2) && !staticHit(2.4,0);
+  out.behindSafe = !staticHit(-5,0);
+  out.farSafe = !staticHit(5,10) && !staticHit(11,0);
+  // 柱の陰でも爆発は当たる（地面の爆発）：柱の陰に立つ主人公のすぐ横の点が弾ければ当たる
+  E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; W.fx.length=0; centerRow();
+  const cov2=W.fl.cover; { const tx=Math.floor(E.x+4), ty=Math.floor(E.y+m.eyeOy); W.fl.cover=[{tx,ty,x:tx+0.5,y:ty+0.5,h:10.5}]; }
+  P.x=E.x+6.5; P.y=E.y+m.eyeOy+0.05; P.invuln=0; window.boomHits=0;
+  out.shadowed = coverBlocks(E.x,E.y+m.eyeOy,P.x,P.y);
+  W.fx.push({t:'sweepmines', src:E, el:0, mines:[{x:P.x+0.3,y:P.y,tc:0,at:0.1,k:0,b:false}], hit:new Set(), kicked:false, rad:m.boom.rad, mult:m.boom.mult, blife:m.boom.life, life:1, max:1});
+  tickSweepMines(W.fx[0], 0.2);
+  W.fl.cover=cov2; out.shadowHit = window.boomHits===1;
+  return out;
+}, setup);
+/* 仲間にも爆発が当たる */
+R.boomAlly = await pg.evaluate((setup)=>{
+  eval(setup); centerRow(); breakLegs(4);
+  const m=BOSS_MOVES.eyesweep, a=TH.ally(10,'knight',10); a.slot=0; S.hero.party.push(a);
+  P.x=E.x-9; P.y=E.y+m.eyeOy+8; P.invuln=1e9;
+  a.x=E.x+5; a.y=E.y+m.eyeOy+0.2; a.vx=0; a.vy=0; const hp0=a.hpNow; let boomed=false;
+  runUntil(()=>E.sweep,300);
+  const o=eyeOrigin(E), f=()=>W.fx.filter(q=>q.t==='sweepmines'), hpAfterBeam=()=>a.hpNow;
+  let i=0; while((E.sweep||S.run.sweepFx||f().length) && i<1200){ a.x=E.x+5; a.y=E.y+m.eyeOy+0.2; a.vx=a.vy=0; step1(1/60); i++; }
   return {allyHurt:a.hpNow<hp0 || a.dead};
 }, setup);
 /* 脚が残っている間は撃たない／再使用待ちで繰り返す */

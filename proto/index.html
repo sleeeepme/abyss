@@ -6963,7 +6963,7 @@ const BOSS_MOVES={
      懐（目から safe マス以内＝体のすぐ際。体は絵の形で入れず、立てる最短は目から 2.1〜3.2 マス）は光線の根元より内側で当たらない／柱の陰は当たらない（貫きと同じ規則）／1回の薙ぎで同じ相手には1回だけ。
      mult は貫き（1.25）の 1.8 倍。first＝全脚破壊（ダウン明け）から最初の1回までの間、again＝動けないままの再使用待ち。
      乱数は使わない（向きは溜めの始めの標的の方向・回る向きは時計回りに固定）。 */
-  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:3.4, eyeOy:-0.30, freeze:0.5, dur:0.1556, legs:6, rec:1.0, mult:0.75, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
+  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:3.4, eyeOy:-0.30, freeze:0.5, dur:0.1556, legs:6, rec:1.0, mult:0.75, boom:{delay:0.35, step:0.9, gap:1.0, rad:0.8, mult:0.5, life:0.35}, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -8685,7 +8685,7 @@ function tickBossFormFx(dt){
   if(!f.e || f.e.dead || !W.enemies.includes(f.e)){ S.run.formFx=null; return false; }
   const F=BOSS_FORM_FX, e=f.e;
   f.t += dt;
-  W.fx = W.fx.filter(x=>{ x.life-=dt; return x.life>0; });
+  W.fx = W.fx.filter(x=>{ if(x.t!=='sweepmines') x.life-=dt; return x.life>0; });   // 薙ぎ払いの爆発は停止が明けてから始まる（時計も寿命も止める）
   if(typeof updateFeel==='function') updateFeel(dt);
   // 石が集まるあいだの地鳴り。だんだん強く、足元に土埃
   if(f.t>=F.rise[0] && f.t<F.reveal){
@@ -10033,7 +10033,7 @@ function tickDropIn(dt){
     if(e && typeof feelSpray==='function') feelSpray(e.x, e.y+0.2, '#a89c88', 8, 0.9, 'dust');
     if(m.pi<0 && typeof feelKick==='function') feelKick(1.8, 0.14);
   }
-  W.fx = W.fx.filter(x=>{ x.life-=dt; return x.life>0; });
+  W.fx = W.fx.filter(x=>{ if(x.t!=='sweepmines') x.life-=dt; return x.life>0; });   // 薙ぎ払いの爆発は停止が明けてから始まる（時計も寿命も止める）
   if(typeof updateFeel==='function') updateFeel(dt);
   if(d.t >= d.end) W.dropIn = null;
   return true;
@@ -16879,6 +16879,69 @@ function eyesweepStart(e, m, dir){
   e.vx=0; e.vy=0;
   if(S.run) S.run.sweepFx={e, t:0, dur:m.freeze};
   if(typeof feelKick==='function') feelKick(3.4, 0.3);
+  eyesweepMines(e, m, e.sweep, 0);
+}
+/* 薙いだ地面の爆発。片道ごとに点を置く（決定的：乱数なし）。懐の外側（safe+0.3）から coverReach まで step 刻み、角度は隣が gap マス程度に。
+   点ごとに「光線が通った時刻 tc」と「爆発の時刻 at＝tc+delay（外側ほどわずかに遅れる）」を持つ。柱に遮られた先には置かない。 */
+function eyesweepMines(e, m, sw, leg){
+  const b=m.boom, o=eyeOrigin(e), mines=[]; let maxAt=0;
+  for(let r=m.safe+0.3, ri=0; r<=m.len+1e-9; r+=b.step, ri++){
+    const n=Math.max(1, Math.ceil(sw.span*r/b.gap));
+    for(let j=0;j<=n;j++){
+      const ang=sw.a0+sw.span*j/n;
+      if(r>coverReach(o.x,o.y,ang,m.len)-0.05) continue;       // 柱の向こうには置かない
+      const x=o.x+Math.cos(ang)*r, y=o.y+Math.sin(ang)*r;
+      if(solid(x,y)) continue;
+      const fr=(leg%2===0)?j/n:1-j/n, tc=fr*sw.dur, at=tc+b.delay+(r-m.safe)*0.01;
+      mines.push({x,y,tc,at,k:mines.length,b:false}); if(at>maxAt) maxAt=at;
+    }
+  }
+  W.fx.push({t:'sweepmines', src:e, el:0, mines, hit:new Set(), kicked:false, rad:b.rad, mult:b.mult, blife:b.life, life:maxAt+b.life+0.1, max:maxAt+b.life+0.1});
+}
+/* 爆発の時計。時刻になった点が弾け、半径内の主人公・仲間に当てる（柱の陰は関係なし。同じ相手には1波＝片道につき1回） */
+function tickSweepMines(f, dt){
+  f.el+=dt;
+  for(const mn of f.mines){
+    if(mn.b || f.el<mn.at) continue;
+    mn.b=true;
+    if(!f.kicked){ f.kicked=true; if(typeof feelKick==='function') feelKick(1.0, 0.1); }
+    aoeTargets().forEach(t=>{
+      const key=t.ent||'hero'; if(f.hit.has(key)) return;
+      if(Math.hypot(t.x-mn.x, t.y-mn.y) - t.r < f.rad){ f.hit.add(key); window.__boomNow=true; try{ aoeHit(f.src, t, f.mult); } finally{ window.__boomNow=false; } }
+    });
+  }
+}
+/* 爆発の絵。通った跡は赤熱（暗赤→橙へ強まり明滅）、弾けたら白→黄→橙→暗赤の粒が散り、灰色の短い煙が昇る。1ドット＝TS/16 */
+function drawSweepMines(f, camX, camY){
+  const D=TS/16, kk=_dpr||1, sn=v=>Math.round(v*kk)/kk, bl=f.blife;
+  ctx.save();
+  for(const mn of f.mines){
+    if(f.el<mn.tc) continue;
+    const bx=mn.x*TS-camX, by=mn.y*TS-camY;
+    if(bx<-TS || by<-TS || bx>innerWidth+TS || by>innerHeight+TS) continue;
+    if(f.el<mn.at){                                           // 赤熱
+      const p=(f.el-mn.tc)/Math.max(1e-6,mn.at-mn.tc), on=((Math.floor(f.el*40)+mn.k)&1)===0;
+      ctx.fillStyle = p<0.35 ? '#7a1c10' : (p<0.75 ? '#d6401c' : (on?'#ffb347':'#ff7a2a'));
+      ctx.globalAlpha = 0.45+0.5*p;
+      const w=D*(p<0.5?2:3); ctx.fillRect(sn(bx-w/2), sn(by-w/2), w, w);
+      if(p>0.45){ ctx.fillRect(sn(bx-w*1.5), sn(by-D/2), D, D); ctx.fillRect(sn(bx+w*1.5-D), sn(by-D/2), D, D); ctx.fillRect(sn(bx-D/2), sn(by-w*1.2), D, D); ctx.fillRect(sn(bx-D/2), sn(by+w*1.2-D), D, D); }
+      continue;
+    }
+    const q=(f.el-mn.at)/bl; if(q>=1) continue;
+    const col = q<0.18?'#ffffff':(q<0.4?'#ffe27a':(q<0.7?'#ff8a2a':'#8a2412'));
+    const ease=1-(1-q)*(1-q);
+    ctx.fillStyle=col; ctx.globalAlpha=Math.min(1, 1.4*(1-q)+0.2);
+    if(q<0.3){ const w=D*(q<0.12?5:3); ctx.fillRect(sn(bx-w/2), sn(by-w/2), w, w); }
+    for(let i=0;i<7;i++){                                     // 爆炎の粒（向きと距離は点の番号から決める）
+      const a=i*0.8976+mn.k*1.37, d=f.rad*TS*ease*(0.45+0.55*(((i*37+mn.k*11)%10)/10)), sz=D*(q<0.5?2:1);
+      ctx.fillRect(sn(bx+Math.cos(a)*d-sz/2), sn(by+Math.sin(a)*d*0.9-sz/2), sz, sz);
+    }
+    if(q>0.3){                                                // 短い煙
+      ctx.fillStyle='#6a625c'; ctx.globalAlpha=0.55*(1-q);
+      for(let i=0;i<2;i++){ const sz=D*2; ctx.fillRect(sn(bx+(i?D*3:-D*3)-sz/2), sn(by-D*(2+8*(q-0.3))-i*D*2), sz, sz); }
+    }
+  }
+  ctx.restore();
 }
 /* 片道（leg）ごとに行って戻る。偶数番目は a0→a0+span、奇数番目は逆。折り返しで止まらない */
 function eyesweepLegAngle(sw, leg, ph){ ph=Math.max(0,Math.min(1,ph)); return sw.a0 + sw.span*((leg%2===0)?ph:1-ph); }
@@ -16897,7 +16960,7 @@ function eyesweepTick(e, dt){
       }
     });
     sw.pa=a;
-    if(sw.t>=(sw.leg+1)*sw.dur-1e-9 && sw.leg<sw.legs-1){ sw.leg++; sw.hit=new Set(); }   // 折り返し：当たりを数え直す（角度は連続）
+    if(sw.t>=(sw.leg+1)*sw.dur-1e-9 && sw.leg<sw.legs-1){ sw.leg++; sw.hit=new Set(); eyesweepMines(e, m, sw, sw.leg); }   // 折り返し：当たりを数え直す（角度は連続）
   }
   sw.t=tNew;
   if((sw.kick-=dt)<=0){ sw.kick=0.25; if(typeof feelKick==='function') feelKick(1.2, 0.12); }
@@ -16909,7 +16972,7 @@ function tickSweepFreeze(dt){
   if(!f) return false;
   if(!f.e || f.e.dead || !W.enemies.includes(f.e)){ S.run.sweepFx=null; return false; }
   f.t+=dt;
-  W.fx = W.fx.filter(x=>{ x.life-=dt; return x.life>0; });
+  W.fx = W.fx.filter(x=>{ if(x.t!=='sweepmines') x.life-=dt; return x.life>0; });   // 薙ぎ払いの爆発は停止が明けてから始まる（時計も寿命も止める）
   if(typeof updateFeel==='function') updateFeel(dt);
   if(f.t>=f.dur) S.run.sweepFx=null;
   return true;
@@ -19024,6 +19087,7 @@ function update(dt){
   // 弾（敵の弾と主人公の飛び道具）
   W.fx=W.fx.filter(f=>{
     f.life-=dt;
+    if(f.t==='sweepmines'){ tickSweepMines(f, dt); return f.life>0; }   // 薙ぎ払いの跡の爆発
     if(f.t==='stoneImpact' && f.move.linger && f.life>0 && S.run)
       stoneAreaHits(f.src,f.move,f,f.hit);
     if(f.t==='bolt'){
@@ -20728,6 +20792,7 @@ function draw(){
     // Weapon arts have approved per-weapon renderers in game-feel.js. Keep these
     // records for timing only; drawing the old rings/beams here would double the effect.
     if(f.artId) return;
+    if(f.t==='sweepmines'){ drawSweepMines(f, camX, camY); return; }
     if(f.t==='levelup'){       // レベルアップ：広がる二重の輪
       const k=1-f.life/f.max;
       ctx.save();
