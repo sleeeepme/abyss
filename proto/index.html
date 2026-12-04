@@ -739,6 +739,24 @@
   .modal .box > button.primary{
     position:sticky; bottom:0; z-index:2;
     box-shadow:0 0 0 10px var(--bg), 0 -14px 18px -10px var(--bg)}
+  /* ページを離れる側のボタン（閉じる／立ち去る／戻る）の固定フッター。
+     本文はスクロールしても、これは箱の底に残る。背景は箱と同じ色で、上の行が透けない。
+     箱が画面の端に接しないので safe-area は箱の外の余白(.modal の padding)が受ける。 */
+  .modal .box > .foot{
+    position:sticky; bottom:0; z-index:3; margin-top:12px;
+    background:var(--bg); padding:8px 0 2px;
+    box-shadow:0 -12px 16px -10px var(--bg)}
+  /* 画面（街の施設など）の「戻る」は画面下に固定。subhead の中に在るので、
+     ボタン自体を fixed にして、下の帯で本文が透けるのを防ぐ。 */
+  .screen:has(.subhead .back)::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:11;
+    height:calc(62px + env(safe-area-inset-bottom));background:var(--bg);pointer-events:none;
+    box-shadow:0 -10px 14px -8px var(--bg)}
+  .screen.banner:has(.subhead .back)::after{bottom:calc(50px + env(safe-area-inset-bottom))}
+  .screen:has(.subhead .back){padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .screen.banner:has(.subhead .back){padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+  .screen .subhead .back{position:fixed;left:16px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:12;
+    min-width:96px;background:#232a38}
+  .screen.banner .subhead .back{bottom:calc(58px + env(safe-area-inset-bottom))}
   .lost{color:var(--c-relic);font-size:12px;line-height:1.8}
 
   /* ---------- 街（ハブ） ----------
@@ -995,10 +1013,11 @@
   <h1>どこから潜るか</h1>
   <p class="sub">潜り始める階層を選ぶ。</p>
   <div id="startdepth" class="btnrow" style="flex-wrap:wrap"></div>
-  <div style="height:12px"></div>
+  <div class="foot">
   <button class="primary" id="ds-go">この階層から潜る</button>
   <div style="height:8px"></div>
   <button class="ghost" id="ds-close">閉じる</button>
+  </div>
 </div></div>
 
 <!-- タイトル→街／街→アビスの遷移に挟む黒暗転（演出のみ・画面は即切替） -->
@@ -1282,11 +1301,11 @@
   <div class="card" id="ally-stats"></div>
   <h2>装備</h2>
   <div class="grid" id="ally-gear"></div>
-  <div style="height:14px"></div>
+  <div class="foot">
   <button class="primary" id="ally-join">連れて行く</button>
   <div style="height:8px"></div>
   <button class="ghost" id="ally-pass">見送る</button>
-  <div style="height:20px"></div>
+  </div>
 </div></div>
 
 <!-- ============ 道中のイベント ============ -->
@@ -1332,8 +1351,7 @@
   <h2 id="ae-srchead">渡せる物</h2>
   <p class="sub" id="ae-note" style="display:none"></p>
   <div class="grid" id="ae-src"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="ae-close">閉じる</button>
+  <div class="foot"><button class="ghost" id="ae-close">閉じる</button></div>
 </div></div>
 
 <!-- ============ 打ち直し（街の鍛冶屋 / 道中の露天の鍛冶場で共用） ============ -->
@@ -1345,13 +1363,12 @@
   <div style="height:8px"></div>
   <div class="card" id="fg-cost" style="text-align:left;line-height:1.8"></div>
   <div style="height:12px"></div>
-  <button class="primary" id="fg-do">鍛える</button>
+  <button class="primary" id="fg-do" style="position:static;box-shadow:none">鍛える</button>
   <div style="height:8px"></div>
   <div class="card" id="fg-fixnote" style="text-align:left;line-height:1.8;display:none"></div>
   <div style="height:8px"></div>
   <button id="fg-fix">修理</button>
-  <div style="height:8px"></div>
-  <button class="ghost" id="fg-close">閉じる</button>
+  <div class="foot"><button class="ghost" id="fg-close">閉じる</button></div>
 </div></div>
 
 <!-- ============ 道中の商人 ============ -->
@@ -1362,8 +1379,7 @@
     <div class="row"><span class="k">今回の所持金</span><span id="ms-gold" style="color:#d6b34a"></span></div>
   </div>
   <div class="grid" id="ms-list"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="ms-close">立ち去る</button>
+  <div class="foot"><button class="ghost" id="ms-close">立ち去る</button></div>
 </div></div>
 
 <!-- ============ 仲間の死亡 / 広告での蘇生 ============ -->
@@ -1443,8 +1459,7 @@
   <h1>仲間を追加</h1>
   <p class="sub">タップした職を1人追加する</p>
   <div class="grid" id="dbgally-list"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="dbgally-close">閉じる</button>
+  <div class="foot"><button class="ghost" id="dbgally-close">閉じる</button></div>
 </div></div>
 
 <!-- ============ 第51階層（アビスの口）の門番を撃破＝踏破 ============ -->
@@ -1462,8 +1477,7 @@
   <h1 id="wear-title" style="text-align:center">誰に装備させる</h1>
   <p class="sub" id="wear-sub" style="text-align:center"></p>
   <div class="grid" id="wear-list"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="wear-cancel">やめる</button>
+  <div class="foot"><button class="ghost" id="wear-cancel">やめる</button></div>
 </div></div>
 
 <!-- 冒険者の名前。愛着の入口なので、決めるのはここ1回だけにする -->
