@@ -1740,7 +1740,7 @@
   <h2>広告でできること</h2>
   <div class="card" style="font-size:12px;line-height:1.9;color:var(--dim)">
     ・街の<b>ガチャ</b>：持ち込む武器か護符が手に入る（<b>1日5回</b>まで）<br>
-    ・仲間が倒れたとき：<b>SPか広告で蘇生</b>（レベル・装備を保持／5階ごとに全員で4回）<br>
+    ・仲間が倒れたとき：<b>SPか広告で蘇生</b>（レベル・装備を保持／SPは回数制限なし、広告は5階ごとに全員で4回）<br>
     ・<b>穴で「全員回復」</b>：あなたと仲間のHPが全快する
       （<b>1回の探索につき2回</b>まで・探索ごとに戻る）<br>
     <span style="font-size:12px">回復の回数を絞っているのは、消耗が積み上がるからこそ
@@ -9950,7 +9950,7 @@ function startRun(depth){
            stoneAt:0, darkT:0, lightSaid:LIGHT_MAX,   // 灯り。潜るたびに新しい蛍石から
            noStone: !S.tutStone && d===1,           // 初めての潜りだけ、蛍石を持たずに入る（入口のすぐ近くに落ちている）
            healAds:HEAL_ADS_PER_RUN,    // 穴での全体回復（広告）。探索ごとに戻る
-           // 仲間の蘇生。5階ごとの帯で、パーティ共通の回数を持つ
+           // 仲間の広告蘇生。5階ごとの帯で、パーティ共通の回数を持つ
            revBand:reviveBand(d), revLeft:REVIVE_PER_BAND,
            /* 疾風の加護の境目。潜り始めに固定するのが肝で、S.deepest を
               直接見ると、記録を更新した瞬間に境目ごと動いて永久に切れない。 */
@@ -26894,7 +26894,7 @@ bindTap(el('ev-no'), closeEvent);
 const REVIVE_BAND     = 5;   // この階層数ごとに権利が戻る
 const REVIVE_PER_BAND = 4;   // 1帯あたりの回数（全キャラ共通）
 function reviveBand(depth){ return Math.floor(Math.max(0,(depth||1)-1)/REVIVE_BAND); }
-/* 残りの蘇生回数。読むたびに帯を見て、階層が進んでいれば満タンに戻す
+/* 残りの広告蘇生回数。読むたびに帯を見て、階層が進んでいれば満タンに戻す
    （進むこと自体が補充なので、補充の処理を別の場所に置かない）。 */
 function revivesLeft(){
   if(!S.run) return 0;
@@ -26913,21 +26913,22 @@ function openFallen(a){
   el('hud').classList.remove('on');
   el('fal-title').textContent = a.name+'が倒れた';
   el('fal-sub').textContent = jobDef(a.job).nm+'　Lv.'+a.lv+'　第'+(S.run?S.run.depth:'?')+'階層';
-  const can = canRevive(a);
   const left = revivesLeft();
-  el('fal-body').innerHTML = can
-    ? `<div class="row"><span class="k">残りの蘇生</span><span><b>${left}</b> / ${REVIVE_PER_BAND}<br>
+  const canWatchAd = left > 0;
+  el('fal-body').innerHTML = canWatchAd
+    ? `<div class="row"><span class="k">残りの広告蘇生</span><span><b>${left}</b> / ${REVIVE_PER_BAND}<br>
          <span style="color:var(--dim);font-size:12px">第${reviveBandTop()+1}階層に入ると ${REVIVE_PER_BAND} 回に戻る</span></span></div>`
-    : `<div class="row"><span class="k">もう戻せない</span><span>この帯の蘇生を使い切っている。<br>
+    : `<div class="row"><span class="k">広告蘇生</span><span>この帯の広告枠を使い切った。<br>
          <span style="color:var(--dim);font-size:12px">第${reviveBandTop()+1}階層まで進めば、また ${REVIVE_PER_BAND} 回使える</span></span></div>`;
   { const lb=el('fal-let'); lb.dataset.t0=lb.dataset.t0||lb.textContent;
     lb.textContent = a.stone ? '見送る（結びの石碑が守る。街で隊に戻る）' : lb.dataset.t0; }
   const btn=el('fal-revive');
-  btn.textContent = can ? ('広告を見て蘇生させる（残り '+left+'）') : 'この帯の蘇生は使い切った';
-  btn.className   = can ? 'primary' : 'ghost';
+  btn.textContent = canWatchAd ? ('広告を見て蘇生させる（残り '+left+'）') : '広告での蘇生は使い切った';
+  btn.disabled = !canWatchAd;
+  btn.className = canWatchAd ? 'primary' : 'ghost';
   const sp=el('fal-revive-sp'), cost=fallenReviveCost(a);
-  sp.textContent=can ? cost+' SPで蘇生させる（所持 '+(S.shards||0)+' SP）' : 'この帯の蘇生は使い切った';
-  sp.disabled=!can || (S.shards||0)<cost;
+  sp.textContent=cost+' SPで蘇生させる（所持 '+(S.shards||0)+' SP）';
+  sp.disabled=(S.shards||0)<cost;
   sp.className=sp.disabled?'ghost':'primary';
   el('m-fallen').classList.add('on');
 }
@@ -27132,13 +27133,13 @@ function letFallenGo(){
   igniteAvenge();
   closeFallen();
 }
-/* SPと広告は同じ蘇生処理と、帯ごとのパーティ共通回数を使う。 */
+/* 同じ蘇生処理を使う。5階ごとの回数枠を消費するのは広告だけ。 */
 function completeFallenRevive(a, paySP=false){
-  if(!a || a!==_fallen || !a.dead || !S.run || !party().includes(a) || !canRevive(a)) return false;
+  if(!a || a!==_fallen || !a.dead || !S.run || !party().includes(a) || (!paySP && !canRevive(a))) return false;
   const cost=paySP?fallenReviveCost(a):0;
   if((S.shards||0)<cost) return false;
   S.shards=(S.shards||0)-cost;
-  S.run.revLeft=Math.max(0,revivesLeft()-1);
+  if(!paySP) S.run.revLeft=revivesLeft()-1;
   a.revived=true; a.revivedAt=S.run.depth; a.dead=false;
   a.st={}; a.bu={};
   a.x=P.x; a.y=P.y;
