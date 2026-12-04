@@ -20128,7 +20128,8 @@ function draw(){
          名前と Lv がどちらも読めない二重の文字列になる。 */
       const nameTag=(y,col,sc)=>{
         label(e.name, sx, y, col, sc);
-        label('Lv.'+e.lv+(e.revenant?'　還り':''), sx, y+Math.max(9,TS*0.36*sc)*1.05, feelEnemyLevelColor(), sc*0.82);
+        // Lv は英数字用のドット字（Silkscreen）で（2026-12-04 ユーザー指定）
+        label([['LV.'+e.lv,'en']].concat(e.revenant?[['　還り','dot']]:[]), sx, y+Math.max(9,TS*0.36)*1.5, feelEnemyLevelColor(), sc*0.82);   // 名前の字を大きくしたので間を広げた
       };
       if(e.intruder)
         nameTag(sy+visBot+TS*0.42, '#ff6a5a', 1);
@@ -21330,7 +21331,11 @@ function drawOreSteam(camX, camY){
 function label(text,x,y,color,scale){
   if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; label(text,x,y,color,scale); }); return; }
   const s=Math.max(9, TS*0.36*(scale||1));
-  if(pxLabel(text,x,y,color,s)) return;
+  /* 盤面の文字は大きさを1つにそろえる（同日ユーザー指定：0.95倍・0.82倍などが混ざってまばらに見えた）。
+     「!」「◆」のような印（1.1倍より大きい指定）だけは指定どおり */
+  const s1=(scale||1)>1.1 ? s : Math.max(9, TS*0.36);
+  if(pxLabel(text,x,y,color,s1)) return;
+  if(Array.isArray(text)) text=text.map(p=>p[0]).join('');
   ctx.font='bold '+s+'px '+FONT;
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineWidth=3; ctx.strokeStyle='rgba(6,8,12,.9)';
@@ -21344,49 +21349,62 @@ function label(text,x,y,color,scale){
    端末の画素の整数倍で貼る。1ドットの大きさは今までの文字の大きさ（s/10 CSS px）にいちばん近い整数画素。
    作った絵は文字と色ごとに取っておく。フォントがまだ読めていない・字形が読めないときは今までの描き方に戻す。 */
 const _pxLabelCache=new Map();
-function pxLabelBitmap(text,color){
-  const key=text+'\u0001'+color;
+/* 字形をドットの格子に起こす。dot＝BestTenDOT（10px格子・字形の縁は 基線+1 ≡ 升の境目）、
+   en＝Silkscreen（8px格子・升の境目は基線にそろう。敵の Lv など英数字用：同日ユーザー指定） */
+const PXFONTS={
+  dot:{fam:'BestTenDOT', grid:10, N:5, phase:1},
+  en: {fam:'Silkscreen', grid:8,  N:10, phase:0},
+};
+function pxGlyphGrid(text,kind){
+  const P=PXFONTS[kind]||PXFONTS.dot, N=P.N, F=P.grid*N;
+  if(!(document.fonts && document.fonts.check && document.fonts.check(F+'px '+P.fam))) return null;   // 読めるまで取っておかない
+  const mc=pxGlyphGrid.mc||(pxGlyphGrid.mc=document.createElement('canvas'));
+  const mx=mc.getContext('2d', {willReadFrequently:true});
+  mx.font=F+'px '+P.fam;
+  const cols=Math.ceil(mx.measureText(text).width/N);
+  if(!(cols>0) || cols>200) return null;
+  const rows=P.grid+4, W=cols*N, H=rows*N, baseRow=rows-3, base=baseRow*N-P.phase;   // 基線は下から3升目の境目
+  mc.width=W; mc.height=H;
+  mx.font=F+'px '+P.fam; mx.textBaseline='alphabetic'; mx.textAlign='left'; mx.fillStyle='#fff';
+  mx.fillText(text,0,base);
+  const d=mx.getImageData(0,0,W,H).data, on=new Uint8Array(cols*rows);
+  let top=rows, bot=-1;
+  for(let j=0;j<rows;j++) for(let i=0;i<cols;i++){
+    const px=i*N+(N>>1), py=j*N+(N>>1);
+    if(py<0||py>=H) continue;
+    if(d[(py*W+px)*4+3]>127){ on[j*cols+i]=1; if(j<top) top=j; if(j>bot) bot=j; }
+  }
+  return {on, cols, rows, top, bot, baseRow};
+}
+/* parts：[[文字, 'dot'|'en'], …]。基線をそろえて横に並べ、1ドットの黒い縁取りを付けた絵にする */
+function pxLabelBitmap(parts,color){
+  const key=parts.map(p=>p[1]+':'+p[0]).join('\u0002')+'\u0001'+color;
   let bm=_pxLabelCache.get(key);
   if(bm!==undefined) return bm;
-  bm=null;
   try{
-    if(!(document.fonts && document.fonts.check && document.fonts.check('50px BestTenDOT'))) return null;   // 読めるまで取っておかない
-    const N=5, F=10*N, mc=pxLabelBitmap.mc||(pxLabelBitmap.mc=document.createElement('canvas'));
-    const mx=mc.getContext('2d', {willReadFrequently:true});
-    mx.font=F+'px BestTenDOT';
-    const cols=Math.ceil(mx.measureText(text).width/N);
-    const rows=12, W=cols*N, H=rows*N, base=H-2*N-1;   // 字形の縁は 基線-34 から 5 おき（基線+1 ≡ 升の境目）
-    if(!(cols>0) || cols>200) return null;
-    mc.width=W; mc.height=H;
-    mx.font=F+'px BestTenDOT'; mx.textBaseline='alphabetic'; mx.textAlign='left'; mx.fillStyle='#fff';
-    mx.fillText(text,0,base);
-    const d=mx.getImageData(0,0,W,H).data;
-    const on=new Uint8Array(cols*rows);
-    let top=rows, bot=-1;
-    for(let j=0;j<rows;j++) for(let i=0;i<cols;i++){
-      const px=i*N+2, py=j*N+((base+1)%N)+2;
-      if(py>=H) continue;
-      if(d[(py*W+px)*4+3]>127){ on[j*cols+i]=1; if(j<top) top=j; if(j>bot) bot=j; }
+    const gs=[]; for(const [t,k] of parts){ const g=pxGlyphGrid(t,k); if(!g) return null; gs.push(g); }
+    let up=0, down=-1, cw=0;                       // 基線からの上・下の升数
+    for(const g of gs){ if(g.bot>=0){ up=Math.max(up,g.baseRow-g.top); down=Math.max(down,g.bot-g.baseRow); } cw+=g.cols; }
+    if(down<0 && up===0) { _pxLabelCache.set(key,null); return null; }
+    const h=up+down+1, bw=cw+2, bh=h+2, ink=new Uint8Array(cw*h);
+    let ox=0;
+    for(const g of gs){
+      for(let j=0;j<g.rows;j++){ const y=j-g.baseRow+up; if(y<0||y>=h) continue;
+        for(let i=0;i<g.cols;i++) if(g.on[j*g.cols+i]) ink[y*cw+ox+i]=1; }
+      ox+=g.cols;
     }
-    if(bot<0) return null;
-    /* 太字にはしない（右へ1ドット重ねると「封鎖」のような画数の多い字が潰れた） */
-    const h=bot-top+1, cw=cols, bw=cw+2, bh=h+2;
-    const c=document.createElement('canvas'); c.width=bw; c.height=bh;
-    const cx=c.getContext('2d');
-    const raw=(i,j)=> i>=0&&j>=0&&i<cols&&j<h && on[(j+top)*cols+i];
-    const ink=raw;
+    const at=(i,j)=> i>=0&&j>=0&&i<cw&&j<h && ink[j*cw+i];
+    const c=document.createElement('canvas'); c.width=bw; c.height=bh; const cx=c.getContext('2d');
     cx.fillStyle='rgba(6,8,12,.9)';
     for(let j=-1;j<=h;j++) for(let i=-1;i<=cw;i++){
-      if(ink(i,j)) continue;
-      let n=false; for(let v=-1;v<=1&&!n;v++) for(let u=-1;u<=1;u++) if(ink(i+u,j+v)){ n=true; break; }
+      if(at(i,j)) continue;
+      let n=false; for(let v=-1;v<=1&&!n;v++) for(let u=-1;u<=1;u++) if(at(i+u,j+v)){ n=true; break; }
       if(n) cx.fillRect(i+1,j+1,1,1);
     }
-    cx.fillStyle=color;
-    for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(ink(i,j)) cx.fillRect(i+1,j+1,1,1);
     const f=document.createElement('canvas'); f.width=bw; f.height=bh; const fx=f.getContext('2d');   // 字だけ（縁取りなし）
-    fx.fillStyle=color; for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(ink(i,j)) fx.fillRect(i+1,j+1,1,1);
-    c._fg=f;
-    bm=c;
+    cx.fillStyle=fx.fillStyle=color;
+    for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(at(i,j)){ cx.fillRect(i+1,j+1,1,1); fx.fillRect(i+1,j+1,1,1); }
+    c._fg=f; bm=c;
   }catch(e){ bm=null; }
   if(_pxLabelCache.size>400) _pxLabelCache.clear();
   _pxLabelCache.set(key,bm);
@@ -21394,7 +21412,7 @@ function pxLabelBitmap(text,color){
 }
 function pxLabel(text,x,y,color,s){
   if(window.PXLABEL_OFF) return false;
-  const bm=pxLabelBitmap(String(text),color); if(!bm) return false;
+  const bm=pxLabelBitmap(Array.isArray(text)?text:[[String(text),'dot']],color); if(!bm) return false;
   const m=ctx.getTransform();
   const real=(ctx===uictx)?UIL.k:1;                  // 文字の層では、見かけの変換に k を掛けたものが本当の画素
   const sc=Math.hypot(m.a,m.b)*real;

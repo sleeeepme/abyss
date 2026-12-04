@@ -18,7 +18,7 @@ const R = await pg.evaluate(()=>{
   out.clearedOffGame = inked()===0;
   ABYSS_PERF.setTier(0);
   /* 盤面の文字はドットのまま（1ドット＝整数画素・縁が半透明に滲まない） */
-  const bm=pxLabelBitmap('次の階へ','#7fc3e0');
+  const bm=pxLabelBitmap([['次の階へ','dot']],'#7fc3e0');
   const d=bm.getContext('2d').getImageData(0,0,bm.width,bm.height).data; let odd=0;
   for(let i=3;i<d.length;i+=4) if(d[i]!==0 && d[i]<225) odd++;
   out.labelIsDots = !!bm && odd===0 && bm.height<=14;
