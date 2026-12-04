@@ -1,0 +1,46 @@
+/* ヴェラ第二形態の薙ぎ払い（eyesweep）を1/20秒刻みでコマ撮りする（/tmp/vsweep/f000.png…）。測定ハーネス扱い（掃引に入らない）。
+   GIF にするのは python3 -I proto/_verasweepgif.py（PIL）。 */
+import { chromium } from 'playwright';
+import { install } from './_h.mjs';
+import path from 'path'; import fs from 'fs';
+const OUT='/tmp/vsweep'; fs.rmSync(OUT,{recursive:true,force:true}); fs.mkdirSync(OUT,{recursive:true});
+const b=await chromium.launch({args:['--allow-file-access-from-files']});
+const ctx=await b.newContext({viewport:{width:700,height:640}, deviceScaleFactor:2, hasTouch:true, isMobile:true});
+const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('console',m=>console.log('PAGE',m.text()));
+await pg.goto('file://'+path.resolve('proto/index.html')); await pg.waitForTimeout(400);
+await install(pg);
+// 本編のループ（rAF）が盤面を進めないよう update を包む。進めるのは下で __go を立てた stepSim だけ（_shot_vera2.mjs と同じやり方）
+await pg.evaluate(()=>{ const f=window.update; window.update=function(...a){ if(!window.__go) return; return f.apply(this,a); }; });
+const info=await pg.evaluate(()=>{
+  TH.run(10,{seed:44}); W.enemies.filter(x=>!x.boss).forEach(x=>x.dead=true); S.hero.party=[];
+  setScreen('game'); TS=30;   // 実機（幅390）と同じ1マス30pxに固定する（広い画面で撮るので、扇の全体が入る）
+  window.E=W.enemies.find(x=>x.uniqueBoss===10); bossChangeForm(E); if(S.run.formFx) S.run.formFx=null;
+  E.moveCd=99; E.cd=99; E.recover=0; E.hit=0; E.hp=E.maxHp; E.revealed=true; W.seen.forEach(r=>r.fill(1));
+  E.parts.forEach(p=>partHit(E,1e9,0,0,p)); E.down=0; E.broken=0; E.brk=0; E.cast=null; E.moveCd=99;
+  E.x=W.fl.W/2; E.y=(W.fl.H-1)/2+.5;
+  // 主人公は東 5.2 マス、仲間（騎士）は南東 5 マス（扇の中）。どちらも立ったまま
+  P.x=E.x+5.2; P.y=E.y-0.5; P.invuln=0;
+  S.debug={on:true,god:true};
+  const a=TH.ally(10,'knight',10); a.slot=0; a.x=E.x+3.4; a.y=E.y+4.4; S.hero.party.push(a); uniqueAllyName(a,party());
+  window._hold=()=>{ P.vx=P.vy=0; const a=party()[0]; if(a){ a.vx=a.vy=0; a.x=E.x+3.4; a.y=E.y+4.4; } };
+  E.sweepCd=0.05;
+  return {TS, w:innerWidth, h:innerHeight, dpr:devicePixelRatio};
+});
+console.log(info);
+let f=0, castSeen=false; const states=[];
+const R=290;   // 切り抜きの半径(css px)
+for(let i=0;i<140 && f<82;i++){
+  const c=await pg.evaluate(()=>{
+    _hold(); window.__go=true; stepSim(1/20,{dt:1/20}); window.__go=false; draw();
+    const cam={x:P.x*TS-innerWidth/2, y:P.y*TS-innerHeight/2};
+    const st=E.cast?'tele':(S.run.sweepFx?'freeze':(E.sweep?'beam':'idle'));
+    if(E.cast && !window._pm){ window._pm=1; console.log('cast', E.cast.max, E.teleMul); } return {x:E.x*TS-cam.x, y:E.y*TS-cam.y, st, hp:S.hero.hpNow};
+  });
+  if(!castSeen && c.st==='idle') continue;       // 溜めが始まるまで
+  castSeen=true;
+  const x=Math.max(0,Math.min(700-2*R, c.x-160)), y=Math.max(0,Math.min(640-2*R, c.y-R));
+  await pg.waitForTimeout(70);
+  await pg.screenshot({path:`${OUT}/f${String(f++).padStart(3,'0')}.png`, clip:{x, y, width:2*R, height:Math.min(2*R,640)}});
+  states.push(c.st);
+}
+console.log('frames',f,errs.slice(0,3)); console.log(states.map((x,i)=>i+':'+x[0]).join(' ')); await b.close();
