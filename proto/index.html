@@ -8549,7 +8549,7 @@ function partHit(e, dmg, sx, sy, p){
   const bd=Math.max(1, Math.round(e.maxHp*(P_.breakDmg||0)));
   if(bd>0){ e.hp-=bd; pop(e.x, e.y-0.6, bd, '#ffd06a', '', true); }
   e.down=P_.down; e.cast=null; e.scut=null; e.tele=0; e.vx=0; e.vy=0; e.hit=0.4; e.combo=null;
-  addBreak(e, DUEL.pt.leg);                                     // 脚を砕けば崩しにも大きく入る
+  addBreak(e, DUEL.pt.leg, true);                                   // 脚を砕けば崩しにも大きく入る
   if(typeof feelKick==='function') feelKick(3.0, 0.25);
   W.fx.push({t:'shock', x:e.x+p.ox, y:e.y+p.oy, r:0.9, life:0.3, max:0.3, col:'#b8b0a0'});
   if(e.parts.filter(q=>q.broken).length>=(P_.lameAt||4) && !e.lame){
@@ -12743,6 +12743,22 @@ function allyDodgeSpot(a, dt){
   return a.dodge.spot;
 }
 
+/* 仲間の狙い（2026-12-04 ユーザー指摘「味方が部位に攻撃していないように見える」）。
+   脚のある相手（ヴェラ第二形態）では、仲間はボスの中心を狙って立つので、一撃の大半が体に入り脚がほとんど削れなかった
+   （_vera --ally 2：仲間の命中 脚15%／体85%）。生きている脚のうち、立ち位置が主人公のリードに収まるものを仲間ごとに分けて狙う。
+   当たりの規則は変えない（hitEnemy が殴った者・弾に近い円を選ぶ）。主人公の立ち位置には依らない。乱数は引かない。 */
+function allyAim(a, tgt, keep){
+  if(!tgt || !tgt.parts) return tgt;
+  const legs=tgt.parts.filter(p=>!p.broken);
+  if(!legs.length) return tgt;
+  const base=Math.atan2(tgt.y-P.y, tgt.x-P.x), ok=[];
+  for(const p of legs){
+    const lx=tgt.x+p.ox, ly=tgt.y+p.oy, sx=lx-Math.cos(base)*keep, sy=ly-Math.sin(base)*keep;
+    if(Math.hypot(sx-P.x, sy-P.y) <= ALLY_LEASH) ok.push({x:lx, y:ly, r:p.r||0.6, boss:tgt.boss, hp:tgt.hp, dead:tgt.dead});
+  }
+  if(!ok.length) return tgt;
+  return ok[(a.slot||0) % ok.length];
+}
 function allyUpdate(a, dt){
   if(a.dead) return;
   const st = allyStats(a);
@@ -12809,7 +12825,7 @@ function allyUpdate(a, dt){
      引き際を持たせるだけで生存率が変わる（回復役がいれば立て直せる）。 */
   const wounded = hpFrac < j.bail;
 
-  let mvx=0, mvy=0, goal=null;
+  let mvx=0, mvy=0, goal=null, aim=null;
   if(wounded && tgt){
     // 敵から離れつつ、主人公の方へ寄る（1人で逃げて孤立しないように）
     const ex=a.x-tgt.x, ey=a.y-tgt.y, ed=Math.hypot(ex,ey)||1e-6;
@@ -12887,8 +12903,9 @@ function allyUpdate(a, dt){
        スロットごとに敵を囲む角度をずらし、保つ距離にも個体差を入れる。 */
     a.mode='fight';
     a.cover=null;
-    const dx=tgt.x-a.x, dy=tgt.y-a.y, d=Math.hypot(dx,dy)||1e-6;
     const keep = (st.proj ? st.range*0.7 : st.range*0.75) * (a.keepJit||1);
+    aim = allyAim(a, tgt, keep);          // 脚のある相手には、生きている脚のどれかを狙う（無ければ tgt のまま）
+    const dx=aim.x-a.x, dy=aim.y-a.y, d=Math.hypot(dx,dy)||1e-6;
     /* 角度の間隔は間合いで決める。近接は keep が 1.1 前後しかないので、
        固定 0.55rad だと弧の間隔が 0.6 マス＝ちょうど押し合う距離になり、
        敵を囲んだ全員が延々と押し合って震えていた。
@@ -12901,9 +12918,9 @@ function allyUpdate(a, dt){
        立ち位置が決まらず敵の周りを永久に周回してしまう（＝震え・往復の正体）。
        主人公基準にすれば、スロットごとの立ち位置が動かない点として決まり、
        しかも必ず主人公側の面に立つ。 */
-    const base = Math.atan2(tgt.y-P.y, tgt.x-P.x);
+    const base = Math.atan2(aim.y-P.y, aim.x-P.x);
     const ang  = base + ring + wob;
-    const spot = {x:tgt.x-Math.cos(ang)*keep, y:tgt.y-Math.sin(ang)*keep};
+    const spot = {x:aim.x-Math.cos(ang)*keep, y:aim.y-Math.sin(ang)*keep};
     /* 立ち位置がリードを越えていたら引き戻す。越えたままにすると
        「立ち位置へ出る → リードを越えて敵を見失う → 戻る」を延々と往復する。 */
     const sdp = Math.hypot(spot.x-P.x, spot.y-P.y);
@@ -13012,7 +13029,8 @@ function allyUpdate(a, dt){
   if(tgt && a.atkCd<=0 && a.mode!=='cover'){
     const d=Math.hypot(tgt.x-a.x, tgt.y-a.y);
     // 退いている最中でも、届くなら撃つ（射手はこれで機能する）
-    if(d <= st.range + tgt.r) allyAttack(a, st, tgt);
+    const aimT = aim || tgt, dA=Math.hypot(aimT.x-a.x, aimT.y-a.y);
+    if(dA <= st.range + aimT.r) allyAttack(a, st, aimT);
   }
 }
 
@@ -15076,6 +15094,7 @@ const DUEL={
   brkIdle:4.0, brkDecay:0.08,            // 4秒入らなければ、毎秒 最大値の8% ずつ抜ける
   brkDown:3.0, brkDownFinal:2.4,         // 崩れている時間（主・門番は短い）
   brkGain:0.7,                          // 全経路の崩し蓄積を30%減
+  veraGain:0.5,                         // 10Fヴェラ（両形態）：満ちてブレイクする頻度を半分に（2026-12-04 ユーザー指定）。脚を壊した分は含めない
   brkDmg:1.5,                            // 崩れている間に受けるダメージ
   pt:{hit:1, crit:0.5, back:1, bluntMul:1.5, art:[5,7,9], ult:12, stagger:3,
       parry:10, interrupt:12, mikiri:8, leg:15, allyMul:0.5},
@@ -15128,11 +15147,11 @@ function duelVuln(e){
   if(e.recover>0) return DUEL.recDmg*sk;
   return sk;
 }
-function addBreak(e, pts){
+function addBreak(e, pts, noScale){
   if(!isDuelBoss(e) || !(pts>0)) return;
   duelInit(e);
   if(e.broken>0) return;                       // 崩れている間は溜めない（起きてから溜め直し）
-  e.brk += pts*DUEL.brkGain; e.brkIdle = 0;
+  e.brk += pts*DUEL.brkGain*((!noScale && e.uniqueBoss===10) ? DUEL.veraGain : 1); e.brkIdle = 0;
   if(e.brk >= e.brkMax){
     if(e.down>0){ e.brk = e.brkMax; return; }  // 脚のダウン中は満タンで待つ。起きた瞬間に崩れる
     bossBreak(e);
