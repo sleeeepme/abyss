@@ -8938,19 +8938,18 @@ const DEATH_PRESSURE_STEP = 10;
 const SPRING_OFFER_COST = 100;
 /* 死の圧は「大ボスを一度も倒していない初回帯」では掛けない。
    避けない人ほど死に、死ぬほど勝てなくなる悪循環（_vera 避けない操縦:
-   SP200 圧0=17% → SP290 圧3=4%）を、入口で断つ。掛かる場合も上限 +2。
+   SP200 圧0=17% → SP290 圧3=4%）を、入口で断つ。
    同じ階で3連敗したら1段戻す（詰んだ人を見捨てない）。 */
 const DEATH_PRESSURE_MIN_CLEAR = 10;   // S.bossClear がこれ未満の間は圧なし
-const DEATH_PRESSURE_CAP = 2;
 const DEATH_PRESSURE_STREAK = 3;
-function deathPressureLevel(depth){
+function deathPressureLevel(depth, legacyCap=Infinity){
   if(depth<DEATH_PRESSURE_FROM) return 0;
   if((S.bossClear||0)<DEATH_PRESSURE_MIN_CLEAR) return 0;
   /* まだ主を倒していない帯（最深の撃破より先）にも掛けない。（2026-11-28）
      初めて抜ける帯で死ぬたびに重くなると、15Fの中継地点から出た人が
      16〜19Fで +2 を背負ったまま何十回も同じ所で倒れていた。 */
   if(depth>(S.bossClear||0)) return 0;
-  let lv=Math.min(DEATH_PRESSURE_CAP, deathPressureLevelFromCount((S.deathPressure||{})[depth]||0));
+  let lv=Math.min(legacyCap, deathPressureLevelFromCount((S.deathPressure||{})[depth]||0));
   const st=S.deathStreak;
   if(st && st.n>=DEATH_PRESSURE_STREAK && depth<=st.d) lv=Math.max(0, lv-1);
   return lv;
@@ -8981,19 +8980,27 @@ function hasDeathPressure(){
   return Object.entries(S.deathPressure||{}).some(([d,n])=>Number(d)>=DEATH_PRESSURE_FROM && n>0 && deathPressureLevel(Number(d))>0);
 }
 function clearDeathPressure(){
-  removeEnemyDeathPressure(S.run ? deathPressureLevel(S.run.depth) : 0);
+  adjustEnemyDeathPressure(S.run ? -deathPressureLevel(S.run.depth) : 0);
   S.deathPressure={}; S.deathStreak=null;
 }
-// 旧セーブの1〜4階の蓄積と、保存済みの現階の敵強化を解除する。
+// 旧セーブの対象外の蓄積を除去し、上限+2の時に保存した敵には差分を反映する。
 function normalizeDeathPressure(){
   S.deathPressure=S.deathPressure||{};
-  if(S.run && S.run.depth<DEATH_PRESSURE_FROM)
-    removeEnemyDeathPressure(deathPressureLevelFromCount(S.deathPressure[S.run.depth]||0));
+  if(S.run){
+    const depth=S.run.depth;
+    if(depth<DEATH_PRESSURE_FROM)
+      adjustEnemyDeathPressure(-deathPressureLevelFromCount(S.deathPressure[depth]||0));
+    else if(!S.run.uncappedDeathPressure)
+      adjustEnemyDeathPressure(deathPressureLevel(depth)-deathPressureLevel(depth,2));
+    S.run.uncappedDeathPressure=true;
+  }
   for(let d=1;d<DEATH_PRESSURE_FROM;d++) delete S.deathPressure[d];
 }
-function removeEnemyDeathPressure(bonus){
-  if(bonus) for(const e of W.enemies){
-    const old=e.lv, lv=Math.max(1,old-bonus);
+function adjustEnemyDeathPressure(delta){
+  if(!delta) return;
+  const enemies=new Set([...W.enemies,...(W.risen||[]).map(r=>r.e)]);
+  for(const e of enemies){
+    const old=e.lv, lv=Math.max(1,old+delta);
     const hpMul=(26+lv*11)/(26+old*11), atkMul=(5+lv*2.6)/(5+old*2.6);
     const resizeHp=(o,maxKey,hpKey)=>{
       const max=o[maxKey], ratio=o[hpKey]/max;
@@ -9794,7 +9801,7 @@ function startRun(depth){
   if(!S.hero) S.hero=newHero();
   const returning=S.hero.mapSeed!=null;
   const d = depth||S.startDepth||1;
-  S.run = {depth:d, loot:[], gold:0, ore:{}, kills:0, elapsed:0, charms:[], healUsed:false, pst:{}, pbu:{},
+  S.run = {depth:d, uncappedDeathPressure:true, loot:[], gold:0, ore:{}, kills:0, elapsed:0, charms:[], healUsed:false, pst:{}, pbu:{},
            curses:refreshCurses().slice(),   // 潜った時点で確定。途中で掛け替えられない
            /* この探索中に装備（や護符）を失った仲間の記録。帰還画面でまとめて見せる。
               報告「帰還した際に味方の装備がなくなる事がある」への対応——
