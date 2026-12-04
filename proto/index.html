@@ -19504,9 +19504,9 @@ function resize(){
   uiLayerResize();
 }
 /* ---------- 文字の層（2026-12-04） ----------
-   重い端末で描画解像度を落とす（PERF の段1・2）と、盤面の文字（次の階へ・名前・HP帯・予兆）まで粗い格子に
-   乗って滲んだ（ユーザー指摘）。段を落としている間だけ、控えておいた文字（_uiQ）を本来の解像度（段0）の
-   別のキャンバスに描く。絵は落とした解像度のまま、文字だけ元の細かさに戻す。段0の端末では今までどおり1枚。
+   描画解像度は最大2倍で、重い端末ではさらに落とす（PERF の段1・2）。端末の画素（iPhone は3倍）より粗いと、
+   盤面の文字（次の階へ・名前・HP帯・予兆）まで粗い格子に乗って滲んだ（ユーザー指摘）。描画解像度が端末の
+   画素より粗い間は、控えておいた文字（_uiQ）を端末の画素の別のキャンバスに描く。絵はそのまま。
    控えた描画は主キャンバスの変換（_dpr 倍）で書かれているので、この層の setTransform/getTransform を
    k=本来の倍率/_dpr で掛け直して、そのまま流す。 */
 const cvui=el('cvui'), uictx=cvui.getContext('2d');
@@ -19521,7 +19521,9 @@ const UIL={on:false, k:1, dirty:false};
   uictx.getTransform=function(){ const m=oGet(), k=UIL.k; return new DOMMatrix([m.a/k,m.b/k,m.c/k,m.d/k,m.e/k,m.f/k]); };
 })();
 function uiLayerResize(){
-  const full=Math.min(PERF.levels[0], devicePixelRatio||1);
+  /* 本来の解像度＝端末の画素そのまま（最大3）。絵は2倍までに抑えてあるので、3倍の端末（iPhone）では
+     段0でも絵を1.5倍に引き伸ばしており、文字の縁が不揃いに滲んでいた（同日の再指摘）。文字だけ端末の画素で描く */
+  const full=Math.min(3, devicePixelRatio||1);
   UIL.on = _dpr < full-1e-6;
   UIL.k = full/_dpr;
   if(UIL.on){
@@ -21313,11 +21315,80 @@ function drawOreSteam(camX, camY){
 function label(text,x,y,color,scale){
   if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; label(text,x,y,color,scale); }); return; }
   const s=Math.max(9, TS*0.36*(scale||1));
+  if(pxLabel(text,x,y,color,s)) return;
   ctx.font='bold '+s+'px '+FONT;
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineWidth=3; ctx.strokeStyle='rgba(6,8,12,.9)';
   ctx.strokeText(text,x,y);
   ctx.fillStyle=color; ctx.fillText(text,x,y);
+}
+/* ---------- 盤面の文字をドットのまま描く（2026-12-04 ユーザー指摘「テキストが滲む」） ----------
+   BestTenDOT は 10px 格子のドット字形だが、10.8px のような半端な大きさ・偽の太字・端末画素とずれた位置で
+   fillText すると、ドットの縁が半透明に滲む。そこで文字を一度「1ドット＝1画素」の小さな絵に起こし
+   （50px で描いて 5×5 の升の中心を読む。字形の縁が升の境目にちょうど乗る大きさ）、黒い縁取りも1ドットで足して、
+   端末の画素の整数倍で貼る。1ドットの大きさは今までの文字の大きさ（s/10 CSS px）にいちばん近い整数画素。
+   作った絵は文字と色ごとに取っておく。フォントがまだ読めていない・字形が読めないときは今までの描き方に戻す。 */
+const _pxLabelCache=new Map();
+function pxLabelBitmap(text,color){
+  const key=text+'\u0001'+color;
+  let bm=_pxLabelCache.get(key);
+  if(bm!==undefined) return bm;
+  bm=null;
+  try{
+    if(!(document.fonts && document.fonts.check && document.fonts.check('50px BestTenDOT'))) return null;   // 読めるまで取っておかない
+    const N=5, F=10*N, mc=pxLabelBitmap.mc||(pxLabelBitmap.mc=document.createElement('canvas'));
+    const mx=mc.getContext('2d', {willReadFrequently:true});
+    mx.font=F+'px BestTenDOT';
+    const cols=Math.ceil(mx.measureText(text).width/N);
+    const rows=12, W=cols*N, H=rows*N, base=H-2*N-1;   // 字形の縁は 基線-34 から 5 おき（基線+1 ≡ 升の境目）
+    if(!(cols>0) || cols>200) return null;
+    mc.width=W; mc.height=H;
+    mx.font=F+'px BestTenDOT'; mx.textBaseline='alphabetic'; mx.textAlign='left'; mx.fillStyle='#fff';
+    mx.fillText(text,0,base);
+    const d=mx.getImageData(0,0,W,H).data;
+    const on=new Uint8Array(cols*rows);
+    let top=rows, bot=-1;
+    for(let j=0;j<rows;j++) for(let i=0;i<cols;i++){
+      const px=i*N+2, py=j*N+((base+1)%N)+2;
+      if(py>=H) continue;
+      if(d[(py*W+px)*4+3]>127){ on[j*cols+i]=1; if(j<top) top=j; if(j>bot) bot=j; }
+    }
+    if(bot<0) return null;
+    /* 太字にはしない（右へ1ドット重ねると「封鎖」のような画数の多い字が潰れた） */
+    const h=bot-top+1, cw=cols, bw=cw+2, bh=h+2;
+    const c=document.createElement('canvas'); c.width=bw; c.height=bh;
+    const cx=c.getContext('2d');
+    const raw=(i,j)=> i>=0&&j>=0&&i<cols&&j<h && on[(j+top)*cols+i];
+    const ink=raw;
+    cx.fillStyle='rgba(6,8,12,.9)';
+    for(let j=-1;j<=h;j++) for(let i=-1;i<=cw;i++){
+      if(ink(i,j)) continue;
+      let n=false; for(let v=-1;v<=1&&!n;v++) for(let u=-1;u<=1;u++) if(ink(i+u,j+v)){ n=true; break; }
+      if(n) cx.fillRect(i+1,j+1,1,1);
+    }
+    cx.fillStyle=color;
+    for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(ink(i,j)) cx.fillRect(i+1,j+1,1,1);
+    bm=c;
+  }catch(e){ bm=null; }
+  if(_pxLabelCache.size>400) _pxLabelCache.clear();
+  _pxLabelCache.set(key,bm);
+  return bm;
+}
+function pxLabel(text,x,y,color,s){
+  if(window.PXLABEL_OFF) return false;
+  const bm=pxLabelBitmap(String(text),color); if(!bm) return false;
+  const m=ctx.getTransform();
+  const real=(ctx===uictx)?UIL.k:1;                  // 文字の層では、見かけの変換に k を掛けたものが本当の画素
+  const sc=Math.hypot(m.a,m.b)*real;
+  const q=Math.max(1, Math.round(s/10*sc));          // 1ドットの画素数
+  const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
+  const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
+  ctx.save();
+  ctx.setTransform(1/real,0,0,1/real,0,0);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(bm, dx, dy, bm.width*q, bm.height*q);
+  ctx.restore();
+  return true;
 }
 /* 盤面に置くドット絵の印。label() と同じで、**ビネットのあとに**描く
    ——先に描くと暗幕の下に沈んで、頭上の印が読めなくなる。 */
