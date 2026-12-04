@@ -15203,6 +15203,32 @@ function bossBreak(e){
   if(typeof feelBossBreak==='function') feelBossBreak(e);
   BREAK_TEXT.t0 = performance.now()/1000;
 }
+/* ---------- 遺物が落ちた・落ちている ----------
+   2026-12-04 ユーザー指定「遺物がドロップした際…が分からない」。
+   落ちた瞬間：ドットの輪（BREAK! と同じ drawDotRing）が広がり、水色の火花が上がる。
+   落ちている間：足元から上へ伸びる淡い光の柱が脈打ち、粒が昇っていく（遠くからでも在り処が分かる）。 */
+const RELIC_FX = {col:'#8ae4d6', pillarH:2.6, pillarW:10, pulse:2.4};
+function relicDropFx(x, y){
+  W.fx.push({t:'shock', x, y, r:1.6, life:0.6, max:0.6, col:RELIC_FX.col, dot:true, noLine:true});
+  if(typeof feelSpray==='function') feelSpray(x, y, RELIC_FX.col, 18, 3.0);
+}
+function drawRelicPillar(sx, sy){
+  const R=RELIC_FX, t=performance.now()/1000, h=TS*R.pillarH, w=R.pillarW;
+  const a=0.55+0.2*Math.sin(t*R.pulse*Math.PI);
+  ctx.save();
+  const g=ctx.createLinearGradient(0, sy, 0, sy-h);
+  g.addColorStop(0, rgba(R.col, a)); g.addColorStop(1, rgba(R.col, 0));
+  ctx.fillStyle=g; ctx.fillRect(Math.round(sx-w/2), Math.round(sy-h), w, Math.round(h));
+  const g2=ctx.createLinearGradient(0, sy, 0, sy-h*0.8);
+  g2.addColorStop(0, rgba('#ffffff', a*1.4)); g2.addColorStop(1, rgba('#ffffff', 0));
+  ctx.fillStyle=g2; ctx.fillRect(Math.round(sx-1), Math.round(sy-h*0.8), 2, Math.round(h*0.8));
+  // 昇る粒（3つ。位置は時間で決まる＝乱数を使わない）
+  for(let i=0;i<3;i++){
+    const p=((t*0.6+i/3)%1), px=Math.round(sx+Math.sin((t+i)*3)*w*0.4), py=Math.round(sy-p*h);
+    ctx.globalAlpha=(1-p)*0.9; ctx.fillStyle=i%2?'#ffffff':R.col; ctx.fillRect(px-1, py-1, 2, 2);
+  }
+  ctx.restore();
+}
 /* ---------- 崩れ・ダウンの星 ----------
    頭の上の楕円を、五芒星のドット絵が3つ回る。手前（下半分）の星は大きく明るく、奥は小さく暗い。
    回る速さは実時間（スローでも同じ速さで回る）。 */
@@ -15253,7 +15279,7 @@ function drawDotRing(bx, by, rad, a, col, f){
     ctx.globalAlpha=Math.min(1, 0.35+a);
     ctx.fillRect(Math.round(bx+Math.cos(t)*rad), Math.round(by+Math.sin(t)*rad), 1, 1);   // 正円（縦に潰さない。2026-11-30）
   }
-  if(f){
+  if(f && !f.noLine){
     const p=1-a, L=DOT_RING;
     const full=f.r*TS*1.1*L.line;                             // 輪が最後に届く半径
     const half = p<L.lineIn ? full*(p/L.lineIn) : full;      // 伸びきったら長さはそのまま（2026-11-30 短くならずに消える）
@@ -18384,9 +18410,14 @@ function tickTrial(dt){
       W.drops.push({x:spot.x,y:spot.y,relic:prize.id,
         feelDrop:{age:0,x:tr.x,y:tr.y}});
       log('試練を越えた — 石碑のそばに遺物が落ちた');
+      relicDropFx(spot.x, spot.y);
     }else{
       log('試練を越えた（もう得られる遺物は無い）');
     }
+    /* 終わったことが分かるように（2026-12-04 ユーザー指定）：帯・石碑から広がる金の輪・軽い揺れ */
+    showBanner('試練を越えた', prize?'石碑のそばに遺物が落ちた':'もう得られる遺物は無い', '#d6b34a', 2.4);
+    W.fx.push({t:'ultring', x:tr.x, y:tr.y, r:0, max:6, life:0.8, maxLife:0.8, col:'#d6b34a'});
+    if(typeof feelKick==='function') feelKick(2.2, 0.22);
     S.run.trial=null;
     if(window.ABYSS_SAVE) ABYSS_SAVE.request();
   }
@@ -19884,6 +19915,7 @@ function draw(){
     }
     if(d.relic){
       const relic=relicDef(d.relic);
+      drawRelicPillar(sx, sy);                  // 落ちている間は光の柱（2026-12-04）
       drawFeelRelicIcon(d.relic,sx,sy);
       if(relic && Math.hypot(d.x-P.x,d.y-P.y)<3.2) label('遺物',sx,sy-TS*0.6,'#8ae4d6',0.95);   // 中身は拾うまで伏せる（2026-11-23 ユーザー指定：手に入る遺物はランダム）
       return;
