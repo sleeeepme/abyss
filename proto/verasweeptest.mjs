@@ -153,7 +153,7 @@ R.boom = await pg.evaluate((setup)=>{
   out.explodes = maxUp>=3 && seen.size===4;
   out.allUp = [...seen].every(f=>f.mines.every(q=>q.b));
   out.boomHurt = window.boomHits>=1;
-  out.oncePerWave = window.boomHits<=seen.size;
+  out.oncePerWave = window.boomHits<=2*seen.size;                                          // 火柱1回＋爆発1回まで（波ごと）
   // 静止した位置に立たせて、当たる所・当たらない所を確かめる（火柱が立つあいだ時計を進める）
   const staticHit=(px,py)=>{ E.sweep=null; E.cast=null; S.run.sweepFx=null; W.fx.length=0; centerRow(); window.boomHits=0; window.hits=0; P.invuln=0;
     const o2=eyeOrigin(E); P.x=o2.x+px; P.y=o2.y+py; const cv=W.fl.cover; W.fl.cover=[]; const ff=spawn(0); W.fl.cover=cv; for(let k=0;k<100;k++) tickSweepMines(ff, 0.02); return window.boomHits>0; };
@@ -182,6 +182,45 @@ R.boomAlly = await pg.evaluate((setup)=>{
   const o=eyeOrigin(E), f=()=>W.fx.filter(q=>q.t==='sweepmines'), hpAfterBeam=()=>a.hpNow;
   let i=0; while((E.sweep||S.run.sweepFx||f().length) && i<1200){ a.x=E.x+5; a.y=E.y+m.eyeOy+0.2; a.vx=a.vy=0; step1(1/60); i++; }
   return {allyHurt:a.hpNow<hp0 || a.dead};
+}, setup);
+/* 火柱の後に爆発：遅れて同じ根元で起きる。爆発の当たり（半径1.1・mult 0.6）は1波1回・柱の陰でも当たる。素材は読み込まれ、描画で例外が出ない */
+R.blast = await pg.evaluate(async (setup)=>{
+  eval(setup); centerRow(); breakLegs(4);
+  const m=BOSS_MOVES.eyesweep, b=m.boom, bl=b.blast, out={};
+  out.cfg = bl.rad===1.1 && bl.mult===0.6 && bl.after>=0.35 && bl.after<=0.4 && bl.up>0 && bl.up<1.2;
+  for(let i=0;i<100 && !CAVE.sweepFxReady();i++) await new Promise(r=>setTimeout(r,50));
+  out.assets = !!CAVE.sweepFx && CAVE.sweepFxReady() && CAVE.sweepFx.pillar.n===9 && CAVE.sweepFx.big.n===12 && CAVE.sweepFx.pillar.img.width===24*9 && CAVE.sweepFx.big.img.width===32*12;
+  const mk=(el,hitBlast)=>{ W.fx.length=0; window.boomHits=0; window.blastHits=0; P.invuln=0; const f={t:'sweepmines', src:E, el:0, mines:[{x:P.x,y:P.y+bl.up,tc:0,at:0.1,k:0,b:false,bb:false}], hit:new Set(), hitB:new Set(), kicked:false, kickedB:false, rad:b.rad, mult:b.mult, blife:b.life, life:3, max:3}; W.fx.push(f); return f; };
+  // aoeHit を数える（爆発は __blastNow が立つ）
+  window.blastHits=0; { const h0=window._hp0; const cur=hitPlayer; hitPlayer=function(){ if(window.__blastNow) window.blastHits++; return cur.apply(this,arguments); }; }
+  // 遅れ：火柱（at=0.1）が立って0.2秒では爆発の当たりも揺れもまだ。0.385秒後に起きる
+  const cov0=W.fl.cover; W.fl.cover=[]; P.x=E.x+6; P.y=E.y+1;
+  let f=mk(); for(let k=0;k<30;k++) tickSweepMines(f, 0.01);   // el=0.3 → at+0.2
+  out.notYet = f.mines[0].b===true && f.mines[0].bb===false && !f.kickedB && window.blastHits===0;
+  for(let k=0;k<30;k++) tickSweepMines(f, 0.01);               // el=0.6 → at+0.5
+  out.later = f.mines[0].bb===true && f.kickedB===true;
+  // 爆発の当たりは根元より少し上が中心・半径1.1：火柱の半径0.8の外（根元から1.0マス）でも爆発には当たる
+  const probe=(dx,dy,cover)=>{ P.x=E.x+6+dx; P.y=E.y+1+dy; const bx=E.x+6, by=E.y+1; const cv=W.fl.cover; if(cover) W.fl.cover=cover; const g=mk(); g.mines[0].x=bx; g.mines[0].y=by; S.hero.hpNow=stats(S.hero).maxHp; for(let k=0;k<120;k++) tickSweepMines(g,0.01); W.fl.cover=cv; return {boom:window.boomHits, blast:window.blastHits}; };
+  const edge=probe(0,-1.0);     // 爆発の中心（根元より0.75上）のそば：火柱(0.8)の外でも爆発(1.1)の内
+  out.blastReaches = edge.blast===1;
+  out.onceOnly = probe(0,-0.6).blast===1;                       // 1波に1回（柱の当たりとは別に数える）
+  out.outside = probe(0,-2.4).blast===0 && probe(3,0).blast===0;
+  // 柱の陰でも当たる
+  const tx=Math.floor(E.x+6-1.2), ty=Math.floor(E.y+1);
+  out.behindPillar = probe(0,-0.6,[{tx,ty,x:tx+0.5,y:ty+0.5,h:10.5}]).blast===1;
+  // 波をまたぐと別（2波＝同じ相手に2回）
+  { P.x=E.x+6; P.y=E.y+0.4; W.fx.length=0; window.blastHits=0; const g1=mk(), g2=mk(); W.fx.length=0; W.fx.push(g1,g2); for(const g of [g1,g2]){ g.mines[0].x=E.x+6; g.mines[0].y=E.y+1; } for(let k=0;k<120;k++){ tickSweepMines(g1,0.01); tickSweepMines(g2,0.01); } out.perWave = window.blastHits===2; }
+  W.fl.cover=cov0;
+  // 描画：コマ送りが例外なく描ける（火柱の途中・爆発の途中・終わり）
+  try{
+    centerRow(); P.x=E.x+5; P.y=E.y; P.invuln=1e9; W.fx.length=0;
+    const g=mk(); g.mines[0].x=P.x; g.mines[0].y=P.y; g.life=3;
+    const camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2; let drew=0;
+    for(const el of [0.05,0.2,0.45,0.6,0.9,1.3,1.6]){ g.el=el; ctx.clearRect(0,0,innerWidth,innerHeight); drawSweepMines(g,camX,camY); const d=ctx.getImageData(0,0,innerWidth*(_dpr||1),innerHeight*(_dpr||1)).data; let a=0; for(let i=3;i<d.length;i+=4*7) if(d[i]) a++; if(a>0) drew++; }
+    out.draws = drew>=5;                                          // 火柱・爆発のどこかで何か描かれている
+    out.drawOk = true;
+  }catch(err){ out.drawOk=String(err&&err.message||err).slice(0,100); }
+  return out;
 }, setup);
 /* 脚が残っている間は撃たない／再使用待ちで繰り返す */
 R.legsLeft = await pg.evaluate((setup)=>{

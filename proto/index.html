@@ -6952,7 +6952,7 @@ const BOSS_MOVES={
      懐（目から safe マス以内＝体のすぐ際。体は絵の形で入れず、立てる最短は目から 2.1〜3.2 マス）は光線の根元より内側で当たらない／柱の陰は当たらない（貫きと同じ規則）／1回の薙ぎで同じ相手には1回だけ。
      mult は貫き（1.25）の 1.8 倍。first＝全脚破壊（ダウン明け）から最初の1回までの間、again＝動けないままの再使用待ち。
      乱数は使わない（向きは溜めの始めの標的の方向・回る向きは時計回りに固定）。 */
-  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:3.4, eyeOy:-0.30, freeze:0.5, dur:0.2, legs:4, rec:1.0, mult:0.75, boom:{delay:0.04, n:12, minStep:0.9, rad:0.8, mult:0.5, life:0.4, h:1.7, w:0.6}, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
+  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:3.4, eyeOy:-0.30, freeze:0.5, dur:0.2, legs:4, rec:1.0, mult:0.75, boom:{delay:0.04, n:12, minStep:0.9, rad:0.8, mult:0.5, life:0.4, h:1.7, w:0.6, blast:{after:0.385, rad:1.1, mult:0.6, life:0.14, up:0.75}}, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -16906,10 +16906,11 @@ function eyesweepMines(e, m, sw, leg){
   for(const c of cand){
     if(Math.hypot(c.x-o.x,c.y-o.y)<=m.safe) continue;
     const prog=(leg%2===0)?c.u:1-c.u, tc=Math.cbrt(Math.max(0,prog))*sw.dur, at=tc+b.delay;   // 角度は ph^3 で進む（eyesweepLegAngle）。通過時刻は逆算
-    mines.push({x:c.x,y:c.y,tc,at,k:0,b:false}); if(at>maxAt) maxAt=at;
+    mines.push({x:c.x,y:c.y,tc,at,k:0,b:false,bb:false}); if(at>maxAt) maxAt=at;
   }
   mines.sort((p,q)=>p.at-q.at); mines.forEach((q,i)=>q.k=i);
-  W.fx.push({t:'sweepmines', src:e, el:0, mines, hit:new Set(), kicked:false, rad:b.rad, mult:b.mult, blife:b.life, life:maxAt+b.life+0.1, max:maxAt+b.life+0.1});
+  const tail=maxAt+Math.max(b.life, b.blast.after+0.84)+0.1;   // 爆発のコマ（12コマ×70ms）が終わるまで
+  W.fx.push({t:'sweepmines', src:e, el:0, mines, hit:new Set(), hitB:new Set(), kicked:false, kickedB:false, rad:b.rad, mult:b.mult, blife:b.life, life:tail, max:tail});
 }
 /* 火柱の時計。立っているあいだ（at〜at+life）に半径内へ入った主人公・仲間に当てる（柱の陰は関係なし＝地面の炎。同じ相手には1波＝片道につき1回） */
 function tickSweepMines(f, dt){
@@ -16917,6 +16918,15 @@ function tickSweepMines(f, dt){
   for(const mn of f.mines){
     if(f.el<mn.at) continue;
     if(!mn.b){ mn.b=true; if(!f.kicked){ f.kicked=true; if(typeof feelKick==='function') feelKick(1.0, 0.1); } }
+    const bl=BOSS_MOVES.eyesweep.boom.blast;
+    if(f.el>=mn.at+bl.after){                                  // 火柱が立ち上がりきった頃、同じ根元で爆発（柱の陰でも当たる。同じ相手には1波に1回）
+      const first=!mn.bb;
+      if(first){ mn.bb=true; if(!f.kickedB){ f.kickedB=true; if(typeof feelKick==='function') feelKick(1.3, 0.1); } }
+      if(first || f.el<=mn.at+bl.after+bl.life) aoeTargets().forEach(t=>{
+        const key=t.ent||'hero'; if(f.hitB.has(key)) return;
+        if(Math.hypot(t.x-mn.x, t.y-(mn.y-bl.up)) - t.r < bl.rad){ f.hitB.add(key); window.__boomNow=true; window.__blastNow=true; try{ aoeHit(f.src, t, bl.mult); } finally{ window.__boomNow=false; window.__blastNow=false; } }
+      });
+    }
     if(f.el>mn.at+f.blife) continue;
     aoeTargets().forEach(t=>{
       const key=t.ent||'hero'; if(f.hit.has(key)) return;
@@ -16924,29 +16934,21 @@ function tickSweepMines(f, dt){
     });
   }
 }
-/* 火柱の絵。根元から上へ、白→黄→橙→暗赤のドット列（1ドット＝TS/16、行ごとに1本の矩形）。
-   立ち上がる(0〜0.3)→燃える→根元から消えて、てっぺんに灰色の短い煙。幅は上ほど細く、縁は番号から決めた揺らぎ */
+/* 火柱→爆発の絵。コマ送りの素材（cave-look.js の SWEEP_FX：火柱24×40×9コマ、爆発32×32×12コマ、各70ms）を drawImage で切り出す。
+   1ドット＝TS/16 を端末の1ピクセルの整数倍に丸めた大きさ、補間なし。足元（根元）は絵の下辺中央。
+   爆発は火柱の5〜6コマ目（boom.blast.after 秒後）に同じ根元で始まり、火の玉の中心は根元より blast.up マス上。素材が読み込まれる前は描かない */
 function drawSweepMines(f, camX, camY){
-  const D=TS/16, kk=_dpr||1, sn=v=>Math.round(v*kk)/kk, bl=f.blife, b=BOSS_MOVES.eyesweep.boom;
-  const HD=Math.round(b.h*16), WD=Math.max(4,Math.round(b.w*16));
-  ctx.save();
+  const SWEEP_FX=window.CAVE&&CAVE.sweepFx; if(!SWEEP_FX || !SWEEP_FX.pillar.img || !SWEEP_FX.big.img) return;
+  const kk=_dpr||1, D=Math.max(1, Math.round(TS/16*kk))/kk, sn=v=>Math.round(v*kk)/kk, bl=BOSS_MOVES.eyesweep.boom.blast;
+  const P_=SWEEP_FX.pillar, B_=SWEEP_FX.big;
+  ctx.save(); ctx.imageSmoothingEnabled=false; ctx.globalAlpha=1;
   for(const mn of f.mines){
-    const q=(f.el-mn.at)/bl; if(q<0 || q>=1) continue;
     const bx=mn.x*TS-camX, by=mn.y*TS-camY;
-    if(bx<-TS || by<-TS*3 || bx>innerWidth+TS || by>innerHeight+TS) continue;
-    const gr=q<0.3?1-(1-q/0.3)*(1-q/0.3):1, hi=Math.max(1,Math.round(HD*gr)), lo=q>0.55?Math.round(hi*(q-0.55)/0.45):0;
-    for(let r=lo;r<hi;r++){
-      const t=r/HD, wob=(((r*7+mn.k*5)>>0)%3)-1;
-      const wd=Math.max(2, Math.round(WD*(1-0.7*t)*(q<0.3?0.6+0.4*q/0.3:1)) + wob);
-      ctx.fillStyle = t<0.12?'#ffffff':(t<0.3?'#ffe27a':(t<0.55?'#ff9a2a':(t<0.8?'#d6401c':'#7a1c10')));
-      ctx.globalAlpha = Math.min(1, 1.6*(1-q)+0.15);
-      ctx.fillRect(sn(bx-wd*D/2), sn(by-(r+1)*D), wd*D, D);
-    }
-    if(q<0.2){ ctx.fillStyle='#ffffff'; ctx.globalAlpha=1-q/0.2; const w=D*(WD+4); ctx.fillRect(sn(bx-w/2), sn(by-D*2), w, D*2); }   // 着弾の閃き（根元）
-    if(q>0.45){                                               // 短い煙
-      ctx.fillStyle='#6a625c'; ctx.globalAlpha=0.6*(1-q);
-      for(let i=0;i<3;i++){ const sz=D*2; ctx.fillRect(sn(bx+(i-1)*D*3-sz/2), sn(by-hi*D-D*(2+10*(q-0.45))-i*D*2), sz, sz); }
-    }
+    if(bx<-TS*2 || by<-TS*3 || bx>innerWidth+TS*2 || by>innerHeight+TS*2) continue;
+    const qp=Math.floor((f.el-mn.at)*1000/P_.ms);
+    if(qp>=0 && qp<P_.n) ctx.drawImage(P_.img, qp*P_.fw, 0, P_.fw, P_.fh, sn(bx-P_.fw*D/2), sn(by-P_.fh*D), P_.fw*D, P_.fh*D);
+    const qb=Math.floor((f.el-mn.at-bl.after)*1000/B_.ms);
+    if(qb>=0 && qb<B_.n){ const cy=by-bl.up*TS; ctx.drawImage(B_.img, qb*B_.fw, 0, B_.fw, B_.fh, sn(bx-B_.fw*D/2), sn(cy-B_.fh*D/2), B_.fw*D, B_.fh*D); }
   }
   ctx.restore();
 }

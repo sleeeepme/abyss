@@ -7,7 +7,7 @@ NAME = 'vera-sweep-slow' if SLOW > 1 else 'vera-sweep'
 from PIL import Image
 fs = sorted(glob.glob(D + '/f[0-9]*.png'))
 states = json.load(open(D + '/states.json'))
-S = 296 if SLOW == 1 else 200
+S = 248 if SLOW == 1 else 176
 fr = []
 for f in fs:
     im = Image.open(f).convert('RGB').resize((S, S), Image.LANCZOS)
