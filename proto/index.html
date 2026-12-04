@@ -21424,8 +21424,8 @@ function pxLabel(text,x,y,color,s){
      見比べ用：PXLABEL_MUL / PXLABEL_BOLD を window に置くと上書きできる。 */
   const MUL=window.PXLABEL_MUL ?? 1.25, BOLD=window.PXLABEL_BOLD ?? 1;
   const q=Math.max(1, Math.round(s/10*sc*MUL));     // 1ドットの画素数
-  /* 英数字だけの文字（敵の Lv）を2px上げた回があった（同日）
-  // →「やはりもう1pt下げて」：整数画素の中間は滲むので、作者の選択で元の大きさに戻した（ドットは日本語の字と同じ）
+  /* 英数字だけの文字（敵の Lv）を2px上げた回があったが、「やはりもう1pt下げて」→ 整数画素の中間は滲むので、
+     作者の選択で元の大きさに戻した（ドットの大きさは日本語の字と同じ） */
   const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
   const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
   ctx.save();
