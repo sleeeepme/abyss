@@ -20129,7 +20129,10 @@ function draw(){
       const nameTag=(y,col,sc)=>{
         label(e.name, sx, y, col, sc);
         // Lv は英数字用のドット字（Silkscreen）で（2026-12-04 ユーザー指定）
-        label([['LV.'+e.lv,'en']].concat(e.revenant?[['　還り','dot']]:[]), sx, y+Math.max(9,TS*0.36)*1.5, feelEnemyLevelColor(), sc*0.82);   // 名前の字を大きくしたので間を広げた
+        const ly=y+Math.max(9,TS*0.36)*1.5;                                        // 名前の字を大きくしたので間を広げた
+        if(!e.revenant) label([['LV.'+e.lv,'en']], sx, ly, feelEnemyLevelColor(), sc*0.82);
+        else{ label([['LV.'+e.lv,'en']], sx-TS*0.42, ly, feelEnemyLevelColor(), sc*0.82);   // 「還り」は日本語の字で横に
+              label('還り', sx+TS*0.48, ly, feelEnemyLevelColor(), sc*0.82); }
       };
       if(e.intruder)
         nameTag(sy+visBot+TS*0.42, '#ff6a5a', 1);
@@ -21420,7 +21423,10 @@ function pxLabel(text,x,y,color,s){
      ドット単位で太らせると画数の多い字（封鎖）が潰れるので、太らせるのは端末の1画素だけ。
      見比べ用：PXLABEL_MUL / PXLABEL_BOLD を window に置くと上書きできる。 */
   const MUL=window.PXLABEL_MUL ?? 1.25, BOLD=window.PXLABEL_BOLD ?? 1;
-  const q=Math.max(1, Math.round(s/10*sc*MUL));       // 1ドットの画素数
+  let q=Math.max(1, Math.round(s/10*sc*MUL));       // 1ドットの画素数
+  /* 英数字だけの文字（敵の Lv）は字の背が5ドットしかなく小さすぎた（同日ユーザー指定「2pt上げて」）：
+     字の高さが 2 CSS px 高くなる大きさのドットにする */
+  if(Array.isArray(text) && text.every(p=>p[1]==='en')) q=Math.max(q+1, Math.round((5*q/sc+2)/5*sc));
   const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
   const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
   ctx.save();
