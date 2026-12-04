@@ -1,4 +1,4 @@
-/* ヴェラ第二形態の薙ぎ払い（eyesweep）を1/20秒刻みでコマ撮りする（/tmp/vsweep/f000.png…）。測定ハーネス扱い（掃引に入らない）。
+/* ヴェラ第二形態の薙ぎ払い（eyesweep）を1/25秒刻みでコマ撮りする（/tmp/vsweep/f000.png…）。測定ハーネス扱い（掃引に入らない）。
    GIF にするのは python3 -I proto/_verasweepgif.py（PIL）。 */
 import { chromium } from 'playwright';
 import { install } from './_h.mjs';
@@ -18,23 +18,23 @@ const info=await pg.evaluate(()=>{
   E.moveCd=99; E.cd=99; E.recover=0; E.hit=0; E.hp=E.maxHp; E.revealed=true; W.seen.forEach(r=>r.fill(1));
   E.parts.forEach(p=>partHit(E,1e9,0,0,p)); E.down=0; E.broken=0; E.brk=0; E.cast=null; E.moveCd=99;
   E.x=W.fl.W/2; E.y=(W.fl.H-1)/2+.5;
-  // 主人公は東 5.2 マス、仲間（騎士）は南東 5 マス（扇の中）。どちらも立ったまま
+  // 主人公は東 5.2 マス（光線の通り道）に立ったまま。仲間を置くと6回当たって倒れ、盤面が止まって撮れないので置かない
   P.x=E.x+5.2; P.y=E.y-0.5; P.invuln=0;
   S.debug={on:true,god:true};
-  const a=TH.ally(10,'knight',10); a.slot=0; a.x=E.x+3.4; a.y=E.y+4.4; S.hero.party.push(a); uniqueAllyName(a,party());
-  window._hold=()=>{ P.vx=P.vy=0; const a=party()[0]; if(a){ a.vx=a.vy=0; a.x=E.x+3.4; a.y=E.y+4.4; } };
+  window._hold=()=>{ P.vx=P.vy=0; };
   E.sweepCd=0.05;
   return {TS, w:innerWidth, h:innerHeight, dpr:devicePixelRatio};
 });
 console.log(info);
 let f=0, castSeen=false; const states=[];
 const R=290;   // 切り抜きの半径(css px)
-for(let i=0;i<140 && f<82;i++){
+let eyeShot=false;
+for(let i=0;i<280 && f<135;i++){
   const c=await pg.evaluate(()=>{
-    _hold(); window.__go=true; stepSim(1/20,{dt:1/20}); window.__go=false; draw();
+    _hold(); FEEL.slow=0; FEEL.slowScale=1; window.__go=true; stepSim(1/25,{dt:1/25}); window.__go=false; draw();
     const cam={x:P.x*TS-innerWidth/2, y:P.y*TS-innerHeight/2};
     const st=E.cast?'tele':(S.run.sweepFx?'freeze':(E.sweep?'beam':'idle'));
-    if(E.cast && !window._pm){ window._pm=1; console.log('cast', E.cast.max, E.teleMul); } return {x:E.x*TS-cam.x, y:E.y*TS-cam.y, st, hp:S.hero.hpNow};
+    if(E.cast && !window._pm){ window._pm=1; console.log('cast', E.cast.max, E.teleMul); } return {x:E.x*TS-cam.x, y:E.y*TS-cam.y, ey:(E.y+BOSS_MOVES.eyesweep.eyeOy)*TS-cam.y, st, leg:E.sweep?E.sweep.leg:-1, ang:E.sweep?eyesweepAngle(E.sweep):0, hp:S.hero.hpNow};
   });
   if(!castSeen && c.st==='idle') continue;       // 溜めが始まるまで
   castSeen=true;
@@ -42,5 +42,8 @@ for(let i=0;i<140 && f<82;i++){
   await pg.waitForTimeout(70);
   await pg.screenshot({path:`${OUT}/f${String(f++).padStart(3,'0')}.png`, clip:{x, y, width:2*R, height:Math.min(2*R,640)}});
   states.push(c.st);
+  if(!eyeShot && c.st==='beam' && c.leg===0 && states.filter(q=>q==='beam').length===4){      // 光線が出て少し経った所：目のあたりを撮る
+    eyeShot=true; await pg.screenshot({path:`${OUT}/eye.png`, clip:{x:c.x-70, y:c.ey-60, width:140, height:120}}); }
 }
+fs.writeFileSync(`${OUT}/states.json`, JSON.stringify(states));
 console.log('frames',f,errs.slice(0,3)); console.log(states.map((x,i)=>i+':'+x[0]).join(' ')); await b.close();
