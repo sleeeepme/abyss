@@ -94,6 +94,14 @@ R.artTut = await pg.evaluate(async ()=>{
   // 「ステータスで技を付け替えられる」の案内は、閃きの吹き出しが消えてから順番に出す
   updateHUD(); o.guideWaits=!el('statbtn').classList.contains('art-guide');
   closeTut(); updateHUD(); o.guideAfter=el('statbtn').classList.contains('art-guide');
+  // 吹き出しは端末の画素に揃った位置に置く（半画素ずれると枠に細い線・四隅の欠け。2026-12-04）
+  { const r=document.querySelector('.art-guide-note').getBoundingClientRect(), d=devicePixelRatio;
+    const ok=v=>Math.abs(v*d-Math.round(v*d))<0.01;
+    o.guideOnPixels=ok(r.left)&&ok(r.top)&&ok(r.width)&&ok(r.height); }
+  // 10秒で消えて、二度と出ない
+  _artGuideAt-=TUT_DISMISS_MS+1; updateHUD();
+  o.guideGoneAfter10s=!el('statbtn').classList.contains('art-guide') && S.tutArtEquipSeen===true;
+  updateHUD(); o.guideStaysGone=!el('statbtn').classList.contains('art-guide');
   return o;
 });
 if(SHOT){ await pg.evaluate(()=>{ for(let i=0;i<3;i++){ draw(); updateHUD(); } }); await pg.waitForTimeout(300); await pg.screenshot({path:SHOT+'-art.png'}); }

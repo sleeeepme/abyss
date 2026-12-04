@@ -662,7 +662,7 @@
   #statbtn:active{--pf:#2e3648}
   #statbtn .art-guide-note{display:none}
   /* 案内の吹き出しは初回案内（#m-tut）と同じドットの枠・階段の尻尾（2026-12-02 作者指定：全部ドットで） */
-  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;color:#fff3c0;font-size:12px;line-height:1.6;pointer-events:none;text-align:left;isolation:isolate;filter:drop-shadow(0 4px 0 #0008)}
+  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;color:#fff3c0;font-size:12px;line-height:18px;pointer-events:none;text-align:left;isolation:isolate;filter:drop-shadow(0 4px 0 #0008)}
   #statbtn .art-guide-note::before{content:'';position:absolute;inset:0;z-index:-1;clip-path:var(--pxr3);
     background:linear-gradient(#202735,#202735) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat,#ffd06a}
   #statbtn .art-guide-note::after{content:'';position:absolute;left:100%;top:calc(50% - 8px);width:8px;height:16px;background:#ffd06a;
@@ -22361,10 +22361,32 @@ function updateHpGhost(curPct){
   return _hpGhostPct;
 }
 
+/* 「ここでステータスを開くと…」の吹き出し（2026-12-04 ユーザー指摘で2点直した）
+   - 出てから TUT_DISMISS_MS（10秒）で消して、二度と出さない（開かれるまで出しっぱなしだった）。
+   - 位置を端末の画素に揃える。translateY(-50%) と行の高さ 19.2px で半画素ずれた所に置かれ、
+     枠の内側に細い線が入り、四隅の段のドットが欠けて見えた。 */
+let _artGuideAt=0;
+function artGuideTick(want){
+  const b=el('statbtn'), on=b.classList.contains('art-guide');
+  if(want && !on){ _artGuideAt=performance.now(); b.classList.add('art-guide'); artGuideSnap(); }
+  else if(!want && on){ b.classList.remove('art-guide'); }
+  if(want && performance.now()-_artGuideAt>TUT_DISMISS_MS){
+    S.tutArtEquipSeen=true; S.tutArtEquipPending=false; b.classList.remove('art-guide'); window.ABYSS_SAVE?.request();
+  }
+}
+function artGuideSnap(){
+  const b=el('statbtn'), n=b.querySelector('.art-guide-note'); if(!n) return;
+  n.style.left=n.style.top=''; n.style.right=''; n.style.transform='none';
+  const d=window.devicePixelRatio||1, br=b.getBoundingClientRect(), nr=n.getBoundingClientRect();
+  const snap=v=>Math.round(v*d)/d;
+  const absTop=snap(br.top+(br.height-nr.height)/2), absLeft=snap(br.left-10-nr.width);
+  n.style.right='auto';
+  n.style.top=(absTop-br.top)+'px'; n.style.left=(absLeft-br.left)+'px';
+}
 /* ---------- HUD ---------- */
 function updateHUD(){
   /* 「技を閃いた」の吹き出しが出ている／出る前は出さない。順番に出す（2026-12-02 作者指定） */
-  el('statbtn').classList.toggle('art-guide',!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on')
+  artGuideTick(!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on')
     && _tutOpen!=='art' && _tutPend!=='art' && !_tutQueue.includes('art'));
   const st=stats(S.hero);
 
