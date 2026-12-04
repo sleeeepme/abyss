@@ -7173,7 +7173,10 @@ const UNIQUE_BOSSES={
      分身で本体を隠し、定期的に跳んで距離を無効化し、
      半分で全体を巻き込み、四分の一を切ると幻ごと群がり、
      十分の一を切ると本体だけで逃げに回る——削るほど掴みにくくなる。 */
-  51: {nm:'アビスの門番、アズレイア', reg:'登録なし——記録の外',
+  /* hpMul 2.6（2026-12-04）：大ボスを2〜3分に硬くしたら、40F・50F の主のHPが門番を上回った（ユーザー了承で合わせる）。
+     50F の主（支給の主人公で約23.7万）より上の約24.1万。無敵の自動操縦で倒すまで 134秒 → 約6分で、どの主より長い。
+     痛さ（atk）は触っていない */
+  51: {nm:'アビスの門番、アズレイア', reg:'登録なし——記録の外', hpMul:2.6,
        fam:'arcane', dt:'arcane',
        moves:['clone','beam','burst','pillars','wave','cleave'],
        rage:['charge'],
@@ -8496,7 +8499,7 @@ const BOSS_FIGHT_SEC = 240;      // 目安（測定の基準。コードから�
 const BOSS_HIT_SHARE = 0.17;     // 目安（測定の基準。コードからは参照しない）
 const BOSS_ALLY_HP = 0.20, BOSS_ALLY_HP_MAX = 2;
 function bossAllyHpMul(tier){
-  if(tier!=='great') return 1;
+  if(tier!=='great' && tier!=='final') return 1;   // 門番（final）も同じ（2026-12-04）
   const n = party().filter(a=>a && !a.dead).length;
   return 1 + BOSS_ALLY_HP*Math.min(BOSS_ALLY_HP_MAX, n);
 }
@@ -18531,10 +18534,8 @@ function openPortal(){
   if(!W.portal || !W.portal.open) return;
   el('st-title').textContent = '帰還ポータル';
   const awake = intruderAwake();
-  el('st-body').innerHTML = '第'+S.run.depth+'階層<br>戦利品 '+S.run.loot.length+'点 / '+S.run.gold+'G<br>'
-    + 'ここから街へ帰れる。帰還すれば戦利品は確定する。'
-    + (canDescendFrom(S.run.depth)
-       ? '<div style="margin-top:8px;color:var(--dim);font-size:12px">先へ進むなら、そばの穴を降りる</div>' : '')
+  /* 「ここから街へ帰れる…」「先へ進むなら、そばの穴を降りる」は出さない（2026-12-04 ユーザー指定） */
+  el('st-body').innerHTML = '第'+S.run.depth+'階層<br>戦利品 '+S.run.loot.length+'点 / '+S.run.gold+'G'
     + (awake ? '<div style="margin-top:8px;color:#ff8a7a;font-size:12px"><i class="pi pi-skull"></i> 巡回者に見つかっている</div>' : '');
   el('st-ret').style.display = '';
   el('st-ret').textContent = '街へ帰還（戦利品を確定）';

@@ -444,7 +444,9 @@ R.finalBoss = await pg.evaluate(()=>{
           bossName:boss&&boss.name, bossHp:boss&&boss.maxHp, greatHp:g&&g.maxHp,
           hidden: boss && boss.revealed===false,
           atStairs: boss && Math.hypot(boss.x-fl.stair.x,boss.y-fl.stair.y)<0.01,
-          muchTougher: !!boss && !!g && boss.maxHp > g.maxHp*1.8};
+          // 主ごとの微調整（hpMul）を外した、段（tier）どうしの比べ。40F の主は 2026-11-28 に硬さだけ別に上げている
+          muchTougher: !!boss && !!g && boss.maxHp/(uniqueBossAt(51).hpMul||1) > g.maxHp/(uniqueBossAt(40).hpMul||1)*1.8,
+          toughestOfAll: !!boss && !!g && boss.maxHp > g.maxHp};
 });
 
 // 8-b. 撃破すると踏破画面 → final ティアの潜在（値が great より大きい）
