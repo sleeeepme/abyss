@@ -16638,8 +16638,8 @@ function marethHandDraw(e, sx, sy){
   const wind = H.st==='wind' ? 1-H.t/MARETH.handWind : 0;
   if(H.st==='wind'){                                           // 叩く所の予兆（当たる円そのもの）
     const tx=H.tx*TS-(e.x*TS-sx), ty=H.ty*TS-(e.y*TS-sy), rad=MARETH.handR*TS;
-    ctx.fillStyle='rgba(255,90,70,'+(0.10+wind*0.22)+')'; ctx.beginPath(); ctx.arc(tx,ty,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba(255,90,70,'+(0.55+wind*0.45)+')'; ctx.lineWidth=2+wind*2; ctx.beginPath(); ctx.arc(tx,ty,rad,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(255,90,70,'+(0.10+wind*0.22)+')'; ctx.beginPath(); pxArc(ctx,tx,ty,rad,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(255,90,70,'+(0.55+wind*0.45)+')'; ctx.lineWidth=2+wind*2; ctx.beginPath(); pxArc(ctx,tx,ty,rad,0,7); ctx.stroke();
   }
   marethHandSprite(sx, sy, k, wind, H.hold, e.hit>0, H.lean||0, Math.max(0,(H.slap||0)/0.22), Math.round(H.sx*7+H.sy*3)%9);
   if(e.confT>0){ ctx.fillStyle='#c9a0e8'; ctx.font='bold '+Math.round(TS*0.4)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('?', sx, sy-TS*0.9+Math.sin(nowSec()*8)*2); }
@@ -16674,15 +16674,15 @@ function drawMarethGround(camX, camY){
     const sx=v.x*TS-camX, sy=v.y*TS-camY, bob=Math.round(Math.sin(t*3+v.seed)*1.5)*u*0.5;
     if(v.life<3 && Math.floor(v.life*6)%2===0) continue;        // 消える前に点滅
     ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(sx-2*u), Math.round(sy+u), 4*u, u);
-    ctx.fillStyle=v.kind==='might'?'rgba(232,168,58,0.22)':'rgba(216,74,74,0.22)'; ctx.beginPath(); ctx.arc(sx, sy-3*u, 6*u, 0, 7); ctx.fill();
+    ctx.fillStyle=v.kind==='might'?'rgba(232,168,58,0.22)':'rgba(216,74,74,0.22)'; ctx.beginPath(); pxArc(ctx,sx, sy-3*u, 6*u, 0, 7); ctx.fill();
     mVialDraw(sx, sy+bob, v.kind, u);
   }
   for(const f of (W.mlights||[])){
     if(f.done || f.t==null) continue;
     const sx=f.x*TS-camX, sy=f.y*TS-camY, p=1-f.t/MARETH.lightTele, rad=MARETH.lightR*TS;
-    ctx.fillStyle='rgba(255,90,70,'+(0.10+p*0.22)+')'; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba(255,90,70,'+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx,sy,rad*p,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(255,90,70,'+(0.10+p*0.22)+')'; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(255,90,70,'+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,sx,sy,rad*p,0,7); ctx.stroke();
   }
 }
 /* 上に重ねる物：降る光・輪・服数・混乱・砂時計の数字 */
@@ -16704,11 +16704,11 @@ function drawMarethOver(camX, camY){
   }
   for(const f of (W.mrings||[])){
     const sx=f.x*TS-camX, sy=f.y*TS-camY, rad=f.r*TS, fade=1-f.r/f.max, col=f.kind==='confuse'?'#b48ae0':'#e8a83a';
-    ctx.strokeStyle=rgba(col, 0.25*fade); ctx.lineWidth=TS*1.10; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke();
+    ctx.strokeStyle=rgba(col, 0.25*fade); ctx.lineWidth=TS*1.10; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke();
     ctx.strokeStyle=rgba(col, 0.95*fade); ctx.lineWidth=TS*0.22;
     if(f.kind==='confuse') ctx.setLineDash([TS*0.5, TS*0.3]);
-    ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle=rgba('#ffffff', 0.5*fade); ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle=rgba('#ffffff', 0.5*fade); ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke();
   }
   for(const f of W.fx){ if(f.t!=='mgrab') continue;            // 掴んでいる手
     marethHandSprite(f.x*TS-camX, f.y*TS-camY+TS*0.2, Math.min(1, (f.max-f.life)/0.12), 0.0001, null, false, 0, 0, 3); }
@@ -16740,24 +16740,24 @@ function marethDrawCast(e, sx, sy, R, m, p){
   const c=e.cast, id=c.id, ox=e.x*TS-sx, oy=e.y*TS-sy, warn='255,90,70';
   if(id==='offer' || id==='hands'){                           // 当たらない：白い破線の小さな輪
     ctx.setLineDash([4,4]); ctx.strokeStyle='rgba(240,232,210,'+(0.4+p*0.5)+')'; ctx.lineWidth=2;
-    (c.spots||[]).forEach(sp=>{ ctx.beginPath(); ctx.arc(sp.x*TS-ox, sp.y*TS-oy, TS*(id==='hands'?0.55:0.4), 0, 7); ctx.stroke(); });
+    (c.spots||[]).forEach(sp=>{ ctx.beginPath(); pxArc(ctx,sp.x*TS-ox, sp.y*TS-oy, TS*(id==='hands'?0.55:0.4), 0, 7); ctx.stroke(); });
     ctx.setLineDash([]);
   }else if(id==='reach'){
     (c.spots||[]).forEach(sp=>{
       const x=sp.x*TS-ox, y=sp.y*TS-oy, rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')'; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,rad*p,0,7); ctx.stroke();
+      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')'; ctx.beginPath(); pxArc(ctx,x,y,rad,0,7); ctx.fill();
+      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); pxArc(ctx,x,y,rad,0,7); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,x,y,rad*p,0,7); ctx.stroke();
       marethHandSprite(x, y+TS*0.2, p*0.45, 0, null, false, 0, 0, 5);   // 指先が床から覗く
     });
   }else if(id==='lightfall'){                                 // 頭上へ光が昇る（落ちる所は1本ずつ別に出る）
     ctx.fillStyle='rgba(255,224,150,'+(0.2+p*0.5)+')'; ctx.fillRect(Math.round(sx-2), 0, 4, Math.round(sy-R));
   }else if(id==='confuse' || id==='giveall'){
     const col=id==='confuse'?'180,138,224':'232,168,58', rad=(e.r+1.2)*TS;
-    ctx.fillStyle='rgba('+col+','+(0.10+p*0.22)+')'; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.fill();
+    ctx.fillStyle='rgba('+col+','+(0.10+p*0.22)+')'; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.fill();
     if(id==='confuse') ctx.setLineDash([TS*0.5, TS*0.3]);
-    ctx.strokeStyle='rgba('+col+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx,sy,rad*p,0,7); ctx.stroke();
+    ctx.strokeStyle='rgba('+col+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,sx,sy,rad*p,0,7); ctx.stroke();
   }else if(id==='hourglass'){                                 // 頭上の砂時計：上の砂が落ちきったら返る
     const u=Math.max(2, Math.round(TS/8)), x=sx, y=sy-R-TS*0.9;
     ctx.fillStyle='#1a1014'; ctx.fillRect(x-4*u, y-5*u, 8*u, u); ctx.fillRect(x-4*u, y+4*u, 8*u, u);
@@ -19526,6 +19526,27 @@ const CharacterArt = (function(){
 
 /* ---------- 描画 ---------- */
 let TS=26;
+/* ---------- 円はドットで描く（2026-12-04 ユーザー指定「エフェクトなどの円は全てドットで」） ----------
+   ctx.arc の代わり。円周を1ドット（TS/16、最低2px）の升目に合わせ、縦横の段だけで繋ぐ（斜めの線が無い＝ドット絵の円）。
+   使い方は ctx.arc と同じ（今のパスに足す。前の点があればそこから線で繋がる）。塗り・線・点線どれにも使える。
+   時計回りだけ。反時計回り（ドーナツの穴など）は ctx.arc のまま */
+function dotPx(){ return Math.max(2, Math.round(TS/16)); }
+function pxArc(c, x, y, r, a0, a1){
+  if(!(r>0)) { c.lineTo(x, y); return; }
+  /* 拡大・縮小された座標（ctx.scale(TS,TS) でマス単位に描く所など）でも、升目は画面の px で揃える */
+  const m=c.getTransform(), unit=Math.max(1e-6, Math.hypot(m.a,m.b)/(_dpr||1));
+  const g=dotPx()/unit, span=Math.min(Math.abs(a1-a0), Math.PI*2+0.01);
+  const n=Math.min(2400, Math.ceil(span*r/(g*0.7))+1);
+  let lx=null, ly=null;
+  for(let i=0;i<=n;i++){
+    const a=a0+(a1>=a0?1:-1)*span*i/n;
+    const qx=Math.round((x+Math.cos(a)*r)/g)*g, qy=Math.round((y+Math.sin(a)*r)/g)*g;
+    if(lx===null){ c.lineTo(qx,qy); }
+    else if(qx!==lx && qy!==ly){ c.lineTo(qx,ly); c.lineTo(qx,qy); }
+    else if(qx!==lx || qy!==ly){ c.lineTo(qx,qy); }
+    lx=qx; ly=qy;
+  }
+}
 /* ---------- 見えている高さを測って画面に渡す ----------
    iOS の position:fixed は「URLバーを隠した状態の高さ」で置かれる。
    そのままだと画面の下端が枠の裏に潜り、そこに入った行へ指が届かない
@@ -19880,7 +19901,7 @@ function draw(){
     const gx=W.grave.x*TS-camX, gy=W.grave.y*TS-camY;
     const pulse=0.5+0.5*Math.sin(performance.now()/380);
     ctx.strokeStyle='rgba(127,224,192,'+(0.25+pulse*0.45)+')'; ctx.lineWidth=2.5;
-    ctx.beginPath(); ctx.arc(gx,gy,TS*(0.5+pulse*0.3),0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,gx,gy,TS*(0.5+pulse*0.3),0,7); ctx.stroke();
     // 墓標
     ctx.fillStyle='#7fe0c0';
     ctx.fillRect(gx-TS*0.06, gy-TS*0.34, TS*0.12, TS*0.62);
@@ -19996,7 +20017,7 @@ function draw(){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
       }
       return;
     }
@@ -20009,7 +20030,7 @@ function draw(){
         if(e.tele>0 && !stoneTell){
           const p=1-e.tele/e.arch.tele;
           ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-          ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+          ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
         }
         return;
       }
@@ -20022,7 +20043,7 @@ function draw(){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
       }
       return;
     }
@@ -20051,7 +20072,7 @@ function draw(){
       const p=1-e.tele/e.arch.tele;
       uiLater(()=>{
         ctx.strokeStyle='rgba(255,110,80,'+(0.4+p*0.55)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); ctx.arc(sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
       });
     }
     /* 絵があるならそちらを出す。**無ければ今までの図形のまま。**
@@ -20083,7 +20104,7 @@ function draw(){
         ctx.save();
         ctx.globalAlpha=Math.min(0.6, e.hit*4);
         ctx.fillStyle='#fff';
-        ctx.beginPath(); ctx.arc(sx, sy, R*1.05, 0, 7); ctx.fill();
+        ctx.beginPath(); pxArc(ctx,sx, sy, R*1.05, 0, 7); ctx.fill();
         ctx.restore();
       }
     }else if(charKey){
@@ -20134,15 +20155,15 @@ function draw(){
       ctx.globalAlpha=1;
     }
     // 規格外は輪を出さない（紫の縁取りで分かる。2026-11-19 ユーザー指定）
-    if(e.elite && !e.intruder && !e.revenant && !e.uniq){ ctx.strokeStyle='#d6b34a'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(sx,sy,R+4,0,7); ctx.stroke(); }
+    if(e.elite && !e.intruder && !e.revenant && !e.uniq){ ctx.strokeStyle='#d6b34a'; ctx.lineWidth=2.5; ctx.beginPath(); pxArc(ctx,sx,sy,R+4,0,7); ctx.stroke(); }
     // 侵入者は赤い脈。金（エリート）や紫（ユニーク）と混ざらない色にして、
     // 画面の端に映った一瞬で「あれは戦う相手ではない」と分かるようにする。
     if(e.intruder && !e.dead){
       const pl=Math.sin(performance.now()/220);
       ctx.strokeStyle='#ff4a3a'; ctx.lineWidth=3.5;
-      ctx.beginPath(); ctx.arc(sx,sy,R+6,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,R+6,0,7); ctx.stroke();
       ctx.globalAlpha=0.30+0.30*pl;
-      ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(sx,sy,R+13+pl*4,0,7); ctx.stroke();
+      ctx.lineWidth=2.5; ctx.beginPath(); pxArc(ctx,sx,sy,R+13+pl*4,0,7); ctx.stroke();
       ctx.globalAlpha=1;
       if(!spriteDrawn){
         ctx.fillStyle='#0d0f14'; ctx.globalAlpha=0.4;
@@ -20204,7 +20225,7 @@ function draw(){
         ids.forEach((k,i)=>{
           const bx=sx-(ids.length-1)*5+i*10, by=sy+visTop-15;
           ctx.fillStyle=STATUS[k].col;
-          ctx.beginPath(); ctx.arc(bx,by,3.4,0,7); ctx.fill();
+          ctx.beginPath(); pxArc(ctx,bx,by,3.4,0,7); ctx.fill();
           ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=1; ctx.stroke();
         });
       }
@@ -20252,7 +20273,7 @@ function draw(){
         drawSprite(mspr,sx,sy,R*2.6);
       if(a.hit>0){
         ctx.save(); ctx.globalAlpha=Math.min(0.6, a.hit*4); ctx.fillStyle='#fff';
-        ctx.beginPath(); ctx.arc(sx, sy, R*1.05, 0, 7); ctx.fill(); ctx.restore();
+        ctx.beginPath(); pxArc(ctx,sx, sy, R*1.05, 0, 7); ctx.fill(); ctx.restore();
       }
     }else{
       const drawCharacter=typeof drawFeelCharacterSprite==='function' ? drawFeelCharacterSprite : CharacterArt.put;
@@ -20312,9 +20333,9 @@ function draw(){
       const pl=0.6+0.4*Math.sin(performance.now()/180+fm.ang);
       ctx.save();
       ctx.globalAlpha=0.25*pl; ctx.fillStyle='#7fd6e0';
-      ctx.beginPath(); ctx.arc(fx,fy,TS*0.30,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,fx,fy,TS*0.30,0,7); ctx.fill();
       ctx.globalAlpha=0.95; ctx.fillStyle='#cdf3f8';
-      ctx.beginPath(); ctx.arc(fx,fy,TS*0.13,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,fx,fy,TS*0.13,0,7); ctx.fill();
       ctx.restore();
     });
     drawMate(a,false);
@@ -20326,9 +20347,9 @@ function draw(){
     const pl=0.6+0.4*Math.sin(performance.now()/200+w.ang);
     ctx.save();
     ctx.globalAlpha=0.28*pl; ctx.fillStyle='#8fd8ff';
-    ctx.beginPath(); ctx.arc(fx,fy,TS*0.32,0,7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,fx,fy,TS*0.32,0,7); ctx.fill();
     ctx.globalAlpha=0.95; ctx.fillStyle='#dff0ff';
-    ctx.beginPath(); ctx.arc(fx,fy,TS*0.14,0,7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,fx,fy,TS*0.14,0,7); ctx.fill();
     ctx.restore();
   });
   if(W.npc && tileSeen(W.npc.x, W.npc.y)) drawMate(W.npc,true);
@@ -20381,7 +20402,7 @@ function draw(){
       ctx.save();
       ctx.globalAlpha=0.45+0.2*Math.sin(performance.now()/180);
       ctx.strokeStyle='#8e9bb0'; ctx.lineWidth=3;
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.72,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.72,0,7); ctx.stroke();
       ctx.globalAlpha=1; ctx.fillStyle='#8e9bb0';
       ctx.font='bold '+Math.round(TS*0.28)+'px '+FX_FONT;
       ctx.textAlign='center';
@@ -20393,7 +20414,7 @@ function draw(){
       ctx.save();
       ctx.globalAlpha=0.5+0.15*Math.sin(performance.now()/220);
       ctx.strokeStyle='#cfe89a'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.62,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.62,0,7); ctx.stroke();
       ctx.restore();
     });
     if(h!==S.hero && (h.iframe||0)>0){        // 盗賊の幻影
@@ -20402,7 +20423,7 @@ function draw(){
       ctx.globalAlpha=0.35+0.25*Math.sin(performance.now()/110);
       ctx.strokeStyle='#d6b34a'; ctx.lineWidth=2;
       ctx.setLineDash([5,4]);
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.60,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.60,0,7); ctx.stroke();
       ctx.restore();
     }
     if(h.aegisUp){                            // 守護の膜
@@ -20410,7 +20431,7 @@ function draw(){
       ctx.save();
       ctx.globalAlpha=0.35+0.2*Math.sin(performance.now()/220);
       ctx.strokeStyle='#8fd8ff'; ctx.lineWidth=2.5;
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.62,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.62,0,7); ctx.stroke();
       ctx.restore();
     }
   });
@@ -20428,7 +20449,7 @@ function draw(){
     if(!o.mined && CharacterArt.image(artKey)){        // 脈打つ輪は絵の下に敷く
       ctx.globalAlpha=0.25+0.25*Math.sin(performance.now()/420+o.seed);
       ctx.strokeStyle=col; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.55,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.55,0,7); ctx.stroke();
       ctx.globalAlpha=1;
     }
     const art = CharacterArt.put(artKey, sx, sy, TS);
@@ -20450,7 +20471,7 @@ function draw(){
       });
       ctx.globalAlpha=0.25+0.25*Math.sin(performance.now()/420+o.seed);
       ctx.strokeStyle=col; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.55,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.55,0,7); ctx.stroke();
       ctx.globalAlpha=1;
       if(Math.hypot(o.x-P.x,o.y-P.y)<6) label(oreDef(o.grade).nm, sx, sy+TS*0.72, col, 1);
     }else{
@@ -20475,9 +20496,9 @@ function draw(){
       ctx.save();
       const pl=0.5+0.3*Math.sin(performance.now()/260+W.forge.seed);
       ctx.globalAlpha=0.22*pl; ctx.fillStyle='#e0705a';
-      ctx.beginPath(); ctx.arc(sx, sy, TS*0.85, 0, 7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx, sy, TS*0.85, 0, 7); ctx.fill();
       ctx.globalAlpha=0.5+0.3*pl;
-      ctx.beginPath(); ctx.arc(sx, sy+TS*0.04, TS*0.30, 0, 7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx, sy+TS*0.04, TS*0.30, 0, 7); ctx.fill();
       ctx.globalAlpha=1;
       ctx.fillStyle='#5b6072';
       ctx.fillRect(sx-TS*0.30, sy+TS*0.16, TS*0.60, TS*0.16);
@@ -20502,7 +20523,7 @@ function draw(){
       const pl=0.5+0.35*Math.sin(performance.now()/(live?150:320)+W.trial.seed);
       const col=W.trial.used ? (live?'#c98adf':'#5b6072') : '#c98adf';
       ctx.globalAlpha=(W.trial.used&&!live?0.10:0.24)*pl; ctx.fillStyle=col;
-      ctx.beginPath(); ctx.arc(sx, sy, TS*(live?1.3:0.9), 0, 7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx, sy, TS*(live?1.3:0.9), 0, 7); ctx.fill();
       ctx.globalAlpha=1;
       // 石碑そのもの。縦長の板に見えるよう、角を落とした矩形にする。
       ctx.fillStyle = W.trial.used&&!live ? '#3a4152' : '#4a4360';
@@ -20533,7 +20554,7 @@ function draw(){
          予兆なしに25本降ると、何が起きたのか分からないまま敵が減る。 */
       const fall=clamp(1 - f.t/(f.fall||0.45), 0, 1);
       ctx.globalAlpha=0.30+0.35*fall; ctx.strokeStyle=f.col; ctx.lineWidth=1.2;
-      ctx.beginPath(); ctx.arc(sx, sy, f.r*TS*(1.6-0.6*fall), 0, 7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx, sy, f.r*TS*(1.6-0.6*fall), 0, 7); ctx.stroke();
       // 矢そのもの。上から降りてくる線として描く
       const h=(1-fall)*TS*1.8;
       ctx.globalAlpha=0.85; ctx.strokeStyle=f.col; ctx.lineWidth=2;
@@ -20541,27 +20562,27 @@ function draw(){
     }else if(f.kind==='field'){
       const pl=0.6+0.4*Math.sin(performance.now()/140);
       ctx.globalAlpha=0.16*k*pl; ctx.fillStyle='#e0552e';
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.fill();
       ctx.globalAlpha=0.55*k; ctx.strokeStyle='#ffb066'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.stroke();
     }else if(f.kind==='artfield'){
       // ライトニング：脈打つ円。技ごとの色で塗る（焦土の赤とは別物だと分かるように）
       const pl=0.55+0.45*Math.sin(performance.now()/90);
       ctx.globalAlpha=0.15*k*pl; ctx.fillStyle=f.col;
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.fill();
       ctx.globalAlpha=0.6*k*pl; ctx.strokeStyle=f.col; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.stroke();
     }else if(f.kind==='artcone'){
       // フレイム：前方の扇。届く範囲がそのまま形になっている
       const pl=0.55+0.45*Math.sin(performance.now()/110);
       ctx.globalAlpha=0.17*k*pl; ctx.fillStyle=f.col;
       ctx.beginPath(); ctx.moveTo(sx,sy);
-      ctx.arc(sx,sy,f.r*TS,f.a-f.arc,f.a+f.arc); ctx.closePath(); ctx.fill();
+      pxArc(ctx,sx,sy,f.r*TS,f.a-f.arc,f.a+f.arc); ctx.closePath(); ctx.fill();
       ctx.globalAlpha=0.5*k; ctx.strokeStyle=f.col; ctx.lineWidth=2; ctx.stroke();
     }else if(f.kind==='artorbit'){
       // ダンシングソード：回る刃そのものを描く（軌道の輪も薄く残す）
       ctx.globalAlpha=0.22*k; ctx.strokeStyle=f.col; ctx.lineWidth=1.2;
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.stroke();
       const bx=sx+Math.cos(f.a)*f.r*TS, by=sy+Math.sin(f.a)*f.r*TS;
       ctx.globalAlpha=0.9; ctx.strokeStyle=f.col; ctx.lineWidth=3;
       ctx.beginPath();
@@ -20573,16 +20594,16 @@ function draw(){
       if(f.tgt && !f.tgt.dead){
         const tx=f.tgt.x*TS-camX, ty=f.tgt.y*TS-camY;
         ctx.globalAlpha=0.6; ctx.strokeStyle=f.col; ctx.lineWidth=2;
-        ctx.beginPath(); ctx.arc(tx,ty,TS*(0.6+k*1.6),0,7); ctx.stroke();
+        ctx.beginPath(); pxArc(ctx,tx,ty,TS*(0.6+k*1.6),0,7); ctx.stroke();
       }
     }else if(f.kind==='artrep' || f.kind==='artvolley' || f.kind==='artcharge' || f.kind==='artslam' || f.kind==='artsummon'){
       // 続きを待っているだけ（眷属の絵は PixelArtFx が描く）。ここでは何も描かない
     }else{           // 聖域
       const pl=0.6+0.4*Math.sin(performance.now()/260);
       ctx.globalAlpha=0.13*k*pl; ctx.fillStyle=f.col;
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.fill();
       ctx.globalAlpha=0.5*k; ctx.strokeStyle=f.col; ctx.lineWidth=2.5;
-      ctx.beginPath(); ctx.arc(sx,sy,f.r*TS,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,f.r*TS,0,7); ctx.stroke();
     }
     ctx.restore();
   });
@@ -20607,7 +20628,7 @@ function draw(){
       ctx.globalCompositeOperation='lighter';
       g=ctx.createRadialGradient(lx, ly, 0, lx, ly, TS*1.1);
       g.addColorStop(0, 'rgba(255,240,170,'+(0.55*fl)+')'); g.addColorStop(0.35, 'rgba(255,214,120,'+(0.22*fl)+')'); g.addColorStop(1, 'rgba(255,200,100,0)');
-      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(lx, ly, TS*1.1, 0, 7); ctx.fill();
+      ctx.fillStyle=g; ctx.beginPath(); pxArc(ctx,lx, ly, TS*1.1, 0, 7); ctx.fill();
       ctx.globalCompositeOperation='source-over';
       /* 仲間と同じ描き方の人型（tools/npc_px.py）。主人公のいる側へ向く。
          絵がまだ読めていないときだけ、前の荷箱の図形で出す。 */
@@ -20655,11 +20676,11 @@ function draw(){
       ctx.save();
       ctx.strokeStyle=d.col; ctx.lineWidth=2.5;
       ctx.globalAlpha=0.4+0.35*Math.sin(performance.now()/380);
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.55,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.55,0,7); ctx.stroke();
       ctx.globalAlpha=1;
       if(!(window.UI_ICONS && UI_ICONS.draw(ctx, d.pic, sx, sy, TS*0.66))){
         ctx.fillStyle=d.col;
-        ctx.beginPath(); ctx.arc(sx, sy, TS*0.20, 0, 7); ctx.fill();
+        ctx.beginPath(); pxArc(ctx,sx, sy, TS*0.20, 0, 7); ctx.fill();
       }
       ctx.restore();
       if(Math.hypot(W.ev.x-P.x, W.ev.y-P.y)<6) label(d.nm, sx, sy+TS*0.72, d.col, 1);
@@ -20686,9 +20707,9 @@ function draw(){
       const k=1-f.life/f.max;
       ctx.save();
       ctx.globalAlpha=(1-k)*0.9; ctx.strokeStyle=f.col; ctx.lineWidth=3.5;
-      ctx.beginPath(); ctx.arc(f.x*TS-camX, f.y*TS-camY, TS*(0.4+k*1.9), 0, 7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,f.x*TS-camX, f.y*TS-camY, TS*(0.4+k*1.9), 0, 7); ctx.stroke();
       ctx.globalAlpha=(1-k)*0.5; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(f.x*TS-camX, f.y*TS-camY, TS*(0.2+k*1.1), 0, 7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,f.x*TS-camX, f.y*TS-camY, TS*(0.2+k*1.1), 0, 7); ctx.stroke();
       ctx.restore();
     }
     if(f.t==='kinbeam'){       // 眷属：撃った線。弾を飛ばさないので線で伝える
@@ -20716,14 +20737,14 @@ function draw(){
       ctx.save();
       // 内側の塗り
       ctx.fillStyle=rgba(col, 0.22*fade);
-      ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,R,a0,a1); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,R,a0,a1); ctx.closePath(); ctx.fill();
       // 先端の帯（本体）
       ctx.lineCap='round';
       ctx.strokeStyle=rgba(col, 0.95*fade); ctx.lineWidth=TS*0.20;
-      ctx.beginPath(); ctx.arc(sx,sy,R,a0,a1); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,R,a0,a1); ctx.stroke();
       // 先端の白。ここが「今どこまで来たか」の芯になる
       ctx.strokeStyle=rgba('#ffffff', 0.65*fade); ctx.lineWidth=TS*0.07;
-      ctx.beginPath(); ctx.arc(sx,sy,R*0.99,a0,a1); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy,R*0.99,a0,a1); ctx.stroke();
       // 当たる角度の縁
       ctx.strokeStyle=rgba(col, 0.55*fade); ctx.lineWidth=TS*0.05;
       ctx.beginPath();
@@ -20742,9 +20763,9 @@ function draw(){
       ctx.save();
       ctx.globalAlpha=(1-k)*0.9;
       ctx.strokeStyle=f.col; ctx.lineWidth=4;
-      ctx.beginPath(); ctx.arc(f.x*TS-camX, f.y*TS-camY, rr*TS, 0, 7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,f.x*TS-camX, f.y*TS-camY, rr*TS, 0, 7); ctx.stroke();
       ctx.globalAlpha=(1-k)*0.22; ctx.fillStyle=f.col;
-      ctx.beginPath(); ctx.arc(f.x*TS-camX, f.y*TS-camY, rr*TS, 0, 7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,f.x*TS-camX, f.y*TS-camY, rr*TS, 0, 7); ctx.fill();
       ctx.restore();
     }
     if(f.t==='ultline'){       // 縮地：通った跡
@@ -20762,7 +20783,7 @@ function draw(){
       const k=f.life/f.max;
       ctx.save();
       ctx.globalAlpha=k*0.55; ctx.fillStyle=f.col;
-      ctx.beginPath(); ctx.arc(f.x*TS-camX, f.y*TS-camY, TS*0.30*k+TS*0.10, 0, 7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,f.x*TS-camX, f.y*TS-camY, TS*0.30*k+TS*0.10, 0, 7); ctx.fill();
       ctx.restore();
     }
     if(f.t==='ultbeam'){       // 灼髄：前方への柱
@@ -20797,7 +20818,7 @@ function draw(){
     if(f.t==='grave'){
       const p=1-f.life/f.max;
       ctx.strokeStyle='rgba(127,224,192,'+(1-p)+')'; ctx.lineWidth=3;
-      ctx.beginPath(); ctx.arc(f.x*TS-camX,f.y*TS-camY,TS*(0.4+p*2.2),0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,f.x*TS-camX,f.y*TS-camY,TS*(0.4+p*2.2),0,7); ctx.stroke();
     }
     if(f.t==='stoneImpact') drawFeelStoneMove(f.move,f,camX,camY,f.life/f.max,true);
     if(f.t==='shock'){          // ボスの叩きつけ（着弾）・咆哮・変身・部位破壊の輪
@@ -20809,31 +20830,31 @@ function draw(){
       const grow=1-(1-p)*(1-p), rad=f.r*TS*(0.18+0.92*grow), a=1-p;
       if(f.dot){ drawDotRing(bx, by, rad, a, f.col, f); return; }   // BREAK! の輪はドットで
       ctx.fillStyle=rgba(f.col, a*a*0.32);
-      ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,bx,by,rad,0,7); ctx.fill();
       ctx.strokeStyle=rgba('#ffffff', a*0.9); ctx.lineWidth=1.5+a*5;
-      ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,bx,by,rad,0,7); ctx.stroke();
     }
     if(f.t==='cleave'){         // ボスの薙ぎ払い（着弾）
       const p=1-f.life/f.max, bx=f.x*TS-camX, by=f.y*TS-camY, rad=f.r*TS;
       ctx.fillStyle=rgba(f.col,(1-p)*0.38);
-      ctx.beginPath(); ctx.moveTo(bx,by); ctx.arc(bx,by,rad,f.a-f.arc,f.a+f.arc); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx,by); pxArc(ctx,bx,by,rad,f.a-f.arc,f.a+f.arc); ctx.closePath(); ctx.fill();
       ctx.strokeStyle=rgba('#ffffff',(1-p)*0.85); ctx.lineWidth=3;
-      ctx.beginPath(); ctx.arc(bx,by,rad,f.a-f.arc,f.a+f.arc); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,bx,by,rad,f.a-f.arc,f.a+f.arc); ctx.stroke();
     }
     if(f.t==='wave'){           // 広がる輪。帯が通り過ぎた者だけ食らう
       const bx=f.x*TS-camX, by=f.y*TS-camY, rad=f.r*TS;
       const fade=1-f.r/f.max;
       ctx.strokeStyle=rgba(f.col, 0.25*fade); ctx.lineWidth=TS*1.10;
-      ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,bx,by,rad,0,7); ctx.stroke();
       ctx.strokeStyle=rgba(f.col, 0.95*fade); ctx.lineWidth=TS*0.22;
-      ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,bx,by,rad,0,7); ctx.stroke();
       ctx.strokeStyle=rgba('#ffffff', 0.5*fade); ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(bx,by,rad,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,bx,by,rad,0,7); ctx.stroke();
     }
     if(f.t==='bolt' && f.bubble){   // ブレヒトの泡：中の透けた輪と、左上の光
       const bx=f.x*TS-camX, by=f.y*TS-camY, br=TS*0.2;
-      ctx.fillStyle='rgba(150,220,240,0.22)'; ctx.beginPath(); ctx.arc(bx,by,br,0,7); ctx.fill();
-      ctx.strokeStyle='rgba(200,245,255,0.85)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(bx,by,br,0,7); ctx.stroke();
+      ctx.fillStyle='rgba(150,220,240,0.22)'; ctx.beginPath(); pxArc(ctx,bx,by,br,0,7); ctx.fill();
+      ctx.strokeStyle='rgba(200,245,255,0.85)'; ctx.lineWidth=1.5; ctx.beginPath(); pxArc(ctx,bx,by,br,0,7); ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.fillRect(Math.round(bx-br*0.45), Math.round(by-br*0.5), 2, 2);
     }
     else if(f.t==='bolt' && !f.artId){   // ドットの絵を持つ弾（ヴェラの矢・礫）は PixelArtFx が描く。二重に描かない
@@ -20877,7 +20898,7 @@ function draw(){
   ctx.setLineDash([4,5]);
   /* 半径は必ず 0 以上に丸める。ctx.arc は負の半径で**例外を投げ**、
      この位置で投げると主人公から後ろが丸ごと描かれないフレームになる。 */
-  ctx.beginPath(); ctx.arc(px,py,Math.max(0,pst.range*TS),0,7); ctx.stroke();
+  ctx.beginPath(); pxArc(ctx,px,py,Math.max(0,pst.range*TS),0,7); ctx.stroke();
   ctx.setLineDash([]);
 
   // 盾を構えている表示: 向いている側に弧を描く
@@ -20886,10 +20907,10 @@ function draw(){
     const parrying = (nowSec()-P.guardStart) <= pst.parryWin;
     ctx.strokeStyle = parrying ? '#ffe08a' : '#8fc7ff';
     ctx.lineWidth = TS*0.20;
-    ctx.beginPath(); ctx.arc(px,py,TS*0.72, ga-1.15, ga+1.15); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,px,py,TS*0.72, ga-1.15, ga+1.15); ctx.stroke();
     if(parrying){   // パリイ受付中はさらに光らせる（タイミングを覚えさせる）
       ctx.strokeStyle='rgba(255,224,138,.45)'; ctx.lineWidth=TS*0.34;
-      ctx.beginPath(); ctx.arc(px,py,TS*0.72, ga-1.15, ga+1.15); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,px,py,TS*0.72, ga-1.15, ga+1.15); ctx.stroke();
     }
   }
   // パリイ成功の閃光
@@ -20897,7 +20918,7 @@ function draw(){
     // 半径が負になり得る式は、描画側でも丸めておく（例外1つで1フレーム落ちるので）
     const p=clamp(1-P.parryFx/0.35, 0, 1);
     ctx.strokeStyle='rgba(255,224,138,'+(1-p)+')'; ctx.lineWidth=4;
-    ctx.beginPath(); ctx.arc(px,py,Math.max(0,TS*(0.5+p*1.9)),0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,px,py,Math.max(0,TS*(0.5+p*1.9)),0,7); ctx.stroke();
   }
 
   /* 落とし穴の演出。縮みながら回って消え（fallAnim）、
@@ -20920,7 +20941,7 @@ function draw(){
     /* 絵の後ろに暗い面を敷く。主人公も灰の大蛙もドット絵の明るい灰色なので、
        輪だけでは「どこからが自分か」が出ない。後ろを沈めると明るい画素が立つ。 */
     ctx.fillStyle='rgba(8,10,14,0.42)';
-    ctx.beginPath(); ctx.arc(hx, hy, TS*0.44*heroScale, 0, 7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,hx, hy, TS*0.44*heroScale, 0, 7); ctx.fill();
     // 足元。影で地面に着地させてから、細い輪で縁を立てる
     ctx.fillStyle='rgba(0,0,0,0.55)';
     ctx.beginPath(); ctx.ellipse(hx, hy+TS*0.30*heroScale, hr, hr*0.44, 0, 0, 7); ctx.fill();
@@ -20939,7 +20960,7 @@ function draw(){
       ctx.save();
       ctx.translate(px,py); if(heroRot) ctx.rotate(heroRot);
       ctx.fillStyle='#ffffff';
-      ctx.beginPath(); ctx.arc(0,0,TS*0.28*heroScale,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,0,0,TS*0.28*heroScale,0,7); ctx.fill();
       ctx.strokeStyle='#0d0f14'; ctx.lineWidth=2; ctx.stroke();
       ctx.restore();
     }
@@ -21172,8 +21193,7 @@ function drawBanner(){
   const cy=innerHeight*0.34;
   ctx.save();
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.strokeStyle=b.col; ctx.lineWidth=1.5; ctx.globalAlpha=a*0.5;
-  ctx.beginPath(); ctx.moveTo(innerWidth*0.5-96,cy+26); ctx.lineTo(innerWidth*0.5+96,cy+26); ctx.stroke();
+  // 見出しの下の線は引かない（2026-12-04 ユーザー指定）
   ctx.globalAlpha=a;
   ctx.font='bold '+Math.round(innerWidth*0.072)+'px '+FONT;
   ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillText(b.title, innerWidth*0.5+1.5, cy+1.5);
@@ -21408,7 +21428,7 @@ function shape(kind,x,y,r){
   }else if(kind==='turret'){// 四角＝動かない
     ctx.rect(x-r*0.9,y-r*0.9,r*1.8,r*1.8);
   }else{                    // 円＝群れる小型
-    ctx.arc(x,y,r*0.85,0,7);
+    pxArc(ctx,x,y,r*0.85,0,7);
   }
 }
 /* ---------- 攻撃エフェクト ----------
@@ -21477,16 +21497,16 @@ function drawSwing(f, camX, camY){
     // 突き切った瞬間の白い衝撃点
     if(p<0.5){
       ctx.fillStyle=rgba('#ffffff', (0.5-p)*1.6);
-      ctx.beginPath(); ctx.arc(tipX+Math.cos(a)*w*1.6, tipY+Math.sin(a)*w*1.6, TS*0.09, 0, 7);
+      ctx.beginPath(); pxArc(ctx,tipX+Math.cos(a)*w*1.6, tipY+Math.sin(a)*w*1.6, TS*0.09, 0, 7);
       ctx.fill();
     }
 
   }else if(dt==='blunt'){
     // 打撃: 衝撃波の輪が外へ抜ける＋短くて太い楔
     ctx.strokeStyle=rgba(col, 0.55*fade); ctx.lineWidth=TS*(0.10+0.10*fade);
-    ctx.beginPath(); ctx.arc(sx,sy, r*(0.45+p*0.75), a-half, a+half); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r*(0.45+p*0.75), a-half, a+half); ctx.stroke();
     ctx.strokeStyle=rgba(col, 0.9*fade); ctx.lineWidth=TS*0.26;
-    ctx.beginPath(); ctx.arc(sx,sy, r*0.72, a-half*0.5+p*half, a+half*0.15+p*half); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r*0.72, a-half*0.5+p*half, a+half*0.15+p*half); ctx.stroke();
 
   }else if(dt==='shock'){
     // 雷: 弧の上をギザギザに折る
@@ -21528,13 +21548,13 @@ function drawSwing(f, camX, camY){
       const q=clamp(p*1.3-k*0.28,0,1);
       if(q<=0) continue;
       ctx.strokeStyle=rgba(col, (1-q)*0.85); ctx.lineWidth=TS*0.08;
-      ctx.beginPath(); ctx.arc(sx,sy, r*(0.35+q*0.85), a-half, a+half); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,sx,sy, r*(0.35+q*0.85), a-half, a+half); ctx.stroke();
     }
 
   }else if(dt==='fire'){
     // 炎: 弧＋舞い上がる火の粉
     ctx.strokeStyle=rgba(col, 0.8*fade); ctx.lineWidth=TS*(0.22*fade+0.06);
-    ctx.beginPath(); ctx.arc(sx,sy, r*0.78, a-half+p*half*1.4, a-half*0.4+p*half*1.4); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r*0.78, a-half+p*half*1.4, a-half*0.4+p*half*1.4); ctx.stroke();
     emberBurst(sx, sy, a, half, r, p, col, 6);
 
   }else{
@@ -21542,11 +21562,11 @@ function drawSwing(f, camX, camY){
     // 先端だけを太く光らせる。打撃の「短く重い一撃」と動きで区別する。
     const lead = a-half*0.55+p*half*1.6;          // 刃の先端の角度
     ctx.strokeStyle=rgba(col, 0.30*fade); ctx.lineWidth=TS*0.07;
-    ctx.beginPath(); ctx.arc(sx,sy, r, a-half, lead); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r, a-half, lead); ctx.stroke();
     ctx.strokeStyle=rgba(col, 0.85*fade); ctx.lineWidth=TS*0.20;
-    ctx.beginPath(); ctx.arc(sx,sy, r, Math.max(a-half, lead-half*0.45), lead); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r, Math.max(a-half, lead-half*0.45), lead); ctx.stroke();
     ctx.strokeStyle=rgba('#ffffff', 0.55*fade); ctx.lineWidth=TS*0.045;
-    ctx.beginPath(); ctx.arc(sx,sy, r*1.07, Math.max(a-half, lead-half*0.45), lead); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r*1.07, Math.max(a-half, lead-half*0.45), lead); ctx.stroke();
   }
 
   // 追加属性（接尾辞や恩寵で乗った炎・雷・冷気）を粒として重ねる
@@ -21555,7 +21575,7 @@ function drawSwing(f, camX, camY){
   // 味方の攻撃は外周に細いジョブ色のリングを足して、敵の攻撃と取り違えないようにする
   if(f.ally){
     ctx.strokeStyle=rgba('#ffffff', 0.3*fade); ctx.lineWidth=1.5;
-    ctx.beginPath(); ctx.arc(sx,sy, r*1.14, a-half, a+half); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy, r*1.14, a-half, a+half); ctx.stroke();
   }
   ctx.restore();
 }
@@ -21585,9 +21605,9 @@ function drawShot(f, camX, camY, isAlly){
     ctx.beginPath(); ctx.moveTo(bx,by);
     ctx.lineTo(bx-f.vx*0.05*TS, by-f.vy*0.05*TS); ctx.stroke();
     ctx.fillStyle=col;
-    ctx.beginPath(); ctx.arc(bx,by,TS*0.13,0,7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,bx,by,TS*0.13,0,7); ctx.fill();
     ctx.fillStyle='rgba(255,255,255,.75)';
-    ctx.beginPath(); ctx.arc(bx,by,TS*0.05,0,7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,bx,by,TS*0.05,0,7); ctx.fill();
   }
   ctx.restore();
 }
@@ -21602,7 +21622,7 @@ function emberBurst(sx, sy, a, half, r, p, col, n){
     if(size<=0.2) continue;
     ctx.fillStyle=rgba(col, (1-p)*0.9);
     ctx.beginPath();
-    ctx.arc(sx+Math.cos(ang)*rr, sy+Math.sin(ang)*rr - p*TS*0.35, size, 0, 7);
+    pxArc(ctx,sx+Math.cos(ang)*rr, sy+Math.sin(ang)*rr - p*TS*0.35, size, 0, 7);
     ctx.fill();
   }
 }
@@ -21621,10 +21641,10 @@ function drawDeco(Z, sx, sy, lit, gx, gy){
 
   }else if(Z.deco==='silt'){                 // 水の層: 丸い沈殿だまり
     ctx.beginPath();
-    ctx.arc(sx+TS*(0.30+h*0.09), sy+TS*(0.34+(h%2)*0.20), TS*0.11, 0, 7);
+    pxArc(ctx,sx+TS*(0.30+h*0.09), sy+TS*(0.34+(h%2)*0.20), TS*0.11, 0, 7);
     ctx.fill();
     ctx.globalAlpha=0.5;
-    ctx.beginPath(); ctx.arc(sx+TS*0.62, sy+TS*0.60, TS*0.07, 0, 7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,sx+TS*0.62, sy+TS*0.60, TS*0.07, 0, 7); ctx.fill();
     ctx.globalAlpha=1;
 
   }else if(Z.deco==='crack'){                // 炉の層: 床の亀裂（まだ赤い）
@@ -21652,8 +21672,8 @@ function drawDeco(Z, sx, sy, lit, gx, gy){
   }else{                                     // 白の層: 床の継ぎ目（薄く明滅する）
     ctx.globalAlpha=0.55+0.35*Math.sin(performance.now()/900 + gx*0.7 + gy*0.4);
     ctx.strokeStyle=c; ctx.lineWidth=Math.max(1,TS*0.05);
-    ctx.beginPath(); ctx.arc(sx+TS*0.5, sy+TS*0.5, TS*0.16, 0.6, 4.4); ctx.stroke();
-    ctx.beginPath(); ctx.arc(sx+TS*0.5, sy+TS*0.5, TS*0.07, 3.7, 7.5); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx+TS*0.5, sy+TS*0.5, TS*0.16, 0.6, 4.4); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx+TS*0.5, sy+TS*0.5, TS*0.07, 3.7, 7.5); ctx.stroke();
     ctx.globalAlpha=1;
   }
 }
@@ -21925,7 +21945,7 @@ function drawLanternSprite(cx, cy, sway, bright, lid, shut, pal){
 function lanternGlow(cx, cy, r, a){
   const g=ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
   g.addColorStop(0, 'rgba(111,232,184,'+a+')'); g.addColorStop(0.4, 'rgba(111,232,184,'+(a*0.34)+')'); g.addColorStop(1, 'rgba(111,232,184,0)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.fillStyle=g; ctx.beginPath(); pxArc(ctx,cx, cy, r, 0, 7); ctx.fill();
 }
 /* 床に置かれているランタン（拾う前）。蛍石と同じく闇の外でも見える */
 function drawLanternOnGround(sx, sy, d){
@@ -22067,7 +22087,7 @@ function drawLantern(camX, camY, dt, dropY){
     for(let i=0;i<2;i++){
       const r=e*1.25-i*0.28; if(r<=0||r>=1) continue;
       ctx.globalAlpha=(1-r)*0.9; ctx.strokeStyle= i ? '#6fe8b8' : '#e4fff4'; ctx.lineWidth=Math.max(2,q*1.5);
-      ctx.beginPath(); ctx.arc(cx, cy, TS*(0.4+r*3.4), 0, 7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,cx, cy, TS*(0.4+r*3.4), 0, 7); ctx.stroke();
     }
     if(e<0.5){
       const arm=Math.round(2+6*Math.sin(e/0.5*Math.PI)), qx=Math.round(cx)-(q>>1), qy=Math.round(cy);
@@ -22089,10 +22109,10 @@ function drawFluorite(sx, sy, d){
   ctx.globalCompositeOperation='lighter';
   let g=ctx.createRadialGradient(cx, cy, 0, cx, cy, TS*1.35);
   g.addColorStop(0, 'rgba(120,240,190,'+(0.42*pulse)+')'); g.addColorStop(0.45, 'rgba(90,220,170,'+(0.16*pulse)+')'); g.addColorStop(1, 'rgba(80,200,160,0)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx, cy, TS*1.35, 0, 7); ctx.fill();
+  ctx.fillStyle=g; ctx.beginPath(); pxArc(ctx,cx, cy, TS*1.35, 0, 7); ctx.fill();
   g=ctx.createRadialGradient(cx, cy, 0, cx, cy, TS*0.55);
   g.addColorStop(0, 'rgba(220,255,240,'+(0.45*pulse)+')'); g.addColorStop(1, 'rgba(160,255,210,0)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx, cy, TS*0.55, 0, 7); ctx.fill();
+  ctx.fillStyle=g; ctx.beginPath(); pxArc(ctx,cx, cy, TS*0.55, 0, 7); ctx.fill();
   ctx.globalCompositeOperation='source-over';
   /* 2) 結晶。2026-10-16「蛍石のグラフィックは前のに戻して」——3本の結晶の絵はやめ、
      前の形（暗い外枠＋明るい芯＋明滅する光）に戻した。にじみ・ゆらめき・きらめきは残す */
@@ -25816,21 +25836,21 @@ function drawBossCast(e, sx, sy, R){
   if(e.cast.id==='slam' || e.cast.id==='wave'){
     const rad = (e.cast.id==='slam' ? m.rad + e.r : m.rad*0.45) * TS;
     ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')';
-    ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.fill();
     ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3;
-    ctx.beginPath(); ctx.arc(sx,sy,rad,0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke();
     // 内側から満ちる輪で「あと何秒か」を出す
     ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.arc(sx,sy,rad*p,0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy,rad*p,0,7); ctx.stroke();
 
   }else if(e.cast.id==='cleave'){
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir;
     ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
     ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
 
   }else if(e.cast.id==='burst'){
     // 放射状の線が伸びて「全方位に来る」を予告する
@@ -25877,24 +25897,24 @@ function drawBossCast(e, sx, sy, R){
     const c=e.cast, ox=c.ox*TS-(P.x*TS-innerWidth/2), oy=c.oy*TS-(P.y*TS-innerHeight/2), half=m.arc*Math.PI/180, a=c.dir;
     const big=m.len*TS, rad=m.rad*TS;
     ctx.fillStyle='rgba(200,230,225,0.06)';
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,big,a-half,a+half); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,big,a-half,a+half); ctx.closePath(); ctx.fill();
     ctx.setLineDash([8,8]); ctx.lineDashOffset=nowSec()*40;
     ctx.strokeStyle='rgba(215,235,230,0.55)'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,big,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,big,a-half,a+half); ctx.closePath(); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
     ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(ox,oy); ctx.arc(ox,oy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
 
   }else if(e.cast.id==='spawn'){
     // 卵の落ちる所。当たらないので赤くしない（白い破線の小さな輪）
     (e.cast.spots||[]).forEach(sp=>{
       const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
       ctx.setLineDash([5,5]); ctx.strokeStyle='rgba(230,235,220,'+(0.4+p*0.4)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(px2,py2,m.rad*TS,0,7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); pxArc(ctx,px2,py2,m.rad*TS,0,7); ctx.stroke(); ctx.setLineDash([]);
     });
 
   }else if(e.cast.id==='stomp'){
@@ -25902,9 +25922,9 @@ function drawBossCast(e, sx, sy, R){
     const c=e.cast, el=c.max-c.t, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
     stompVisible(e, c).forEach(st=>{
       const q=Math.max(0, Math.min(1, (el-(st.T-st.lead))/st.lead)), px2=st.x*TS-ox0, py2=st.y*TS-oy0, rad=st.r*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+q*0.24)+')'; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+q*0.45)+')'; ctx.lineWidth=2+q*2.5; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+q*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*q),0,7); ctx.stroke();
+      ctx.fillStyle='rgba('+warn+','+(0.10+q*0.24)+')'; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
+      ctx.strokeStyle='rgba('+warn+','+(0.55+q*0.45)+')'; ctx.lineWidth=2+q*2.5; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,'+(0.25+q*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*q),0,7); ctx.stroke();
     });
 
   }else if(e.cast.id==='scuttle'){
@@ -25922,13 +25942,13 @@ function drawBossCast(e, sx, sy, R){
     const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
     c.spots.forEach(sp=>{
       const px2=sp.x*TS-ox0, py2=sp.y*TS-oy0, rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')'; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
+      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')'; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
+      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
     });
     const cx2=c.cx*TS-ox0, cy2=c.cy*TS-oy0, rs=m.spike*TS;
-    ctx.fillStyle='rgba('+warn+','+(0.06+p*0.14)+')'; ctx.beginPath(); ctx.arc(cx2,cy2,rs,0,7); ctx.fill();
-    ctx.setLineDash([5,5]); ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx2,cy2,rs,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx2,cy2,Math.max(0,rs*p),0,7); ctx.stroke();
+    ctx.fillStyle='rgba('+warn+','+(0.06+p*0.14)+')'; ctx.beginPath(); pxArc(ctx,cx2,cy2,rs,0,7); ctx.fill();
+    ctx.setLineDash([5,5]); ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,cx2,cy2,rs,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,cx2,cy2,Math.max(0,rs*p),0,7); ctx.stroke();
 
   }else if(e.cast.id==='pillars' || e.cast.id==='gravel' ){
     // 落ちる場所を全部見せる。逃げ先を選ばせるのがこの技の本体なので。
@@ -25936,11 +25956,11 @@ function drawBossCast(e, sx, sy, R){
       const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
       const rad=m.rad*TS;
       ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
       ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
       ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
     });
 
   }else if(e.cast.id==='anvil'){
@@ -25957,11 +25977,11 @@ function drawBossCast(e, sx, sy, R){
   }else if(e.cast.id==='throw' || e.cast.id==='splitslam'){
     const sp=e.cast.spot, px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2), rad=m.rad*TS;
     ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
+    ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
     ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
 
   }else if(e.cast.id==='inout'){
     /* 内と外。鋏の扇（近く）と触手の帯3本（遠く）を同時に見せる */
@@ -25973,11 +25993,11 @@ function drawBossCast(e, sx, sy, R){
       ctx.restore();
     });
     ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
     ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
 
   }else if(e.cast.id==='tentacle' || e.cast.id==='grab' || e.cast.id==='roll' || e.cast.id==='spinroll'){
     /* 帯（触手は扇に3本）。当たる範囲そのもの（bossMoveHits の bandHits と同じ形） */
@@ -25995,23 +26015,23 @@ function drawBossCast(e, sx, sy, R){
     /* 鋏。扇を真ん中の線で左右に分けて見せる（左→右の順に挟む） */
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir;
     ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
     ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx+Math.cos(a)*rad, sy+Math.sin(a)*rad); ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.arc(sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
 
   }else if(e.cast.id==='ink'){
     // 墨の落ちる場所を全部見せる（落石と同じ読み方）
     (e.cast.spots||[]).forEach(sp=>{
       const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2), rad=m.rad*TS;
       ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
       ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-      ctx.beginPath(); ctx.arc(px2,py2,rad,0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
       ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
     });
 
   }else if(e.cast.id==='bubble' || e.cast.id==='inkbubble'){
@@ -26029,7 +26049,7 @@ function drawBossCast(e, sx, sy, R){
   }else if(e.cast.id==='summon'){
     // 呼び出しは当たり判定が無い。だから輪だけを出して「何か来る」と伝える。
     ctx.strokeStyle='rgba(200,138,223,'+(0.35+p*0.5)+')'; ctx.lineWidth=2+p*2;
-    ctx.beginPath(); ctx.arc(sx,sy,R+TS*(0.6+p*1.6),0,7); ctx.stroke();
+    ctx.beginPath(); pxArc(ctx,sx,sy,R+TS*(0.6+p*1.6),0,7); ctx.stroke();
   }
   /* 技名は頭上に出さない（2026-12-01 作者判断：ボス戦では技名など説明の文字を出さない。全ボス）。
      何が来るかは予兆の形と構えで読ませる。 */

@@ -59,15 +59,15 @@ function drawFeelStoneMove(m,c,camX,camY,progress,impact){
     if(m.kind==='charge'){
       ctx.roundRect(-m.width,-m.width,c.length+2*m.width,2*m.width,m.width);
     }else if(m.kind==='sweep'){
-      ctx.moveTo(0,0); ctx.arc(0,0,m.radius,-m.arc,m.arc); ctx.closePath();
+      ctx.moveTo(0,0); pxArc(ctx,0,0,m.radius,-m.arc,m.arc); ctx.closePath();
     }else{
-      ctx.arc(0,0,m.radius,0,Math.PI*2); ctx.closePath();
+      pxArc(ctx,0,0,m.radius,0,Math.PI*2); ctx.closePath();
       if(m.inner){ ctx.moveTo(m.inner,0); ctx.arc(0,0,m.inner,0,Math.PI*2,true); ctx.closePath(); }
     }
     ctx.fill('evenodd'); ctx.stroke();
     if(m.kind==='mark' && !impact){
       const r=.10+.42*(1-p);
-      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); pxArc(ctx,0,0,r,0,Math.PI*2); ctx.stroke();
     }else if(m.kind==='charge'){
       const tip=Math.max(.28,c.length-.15);
       ctx.beginPath(); ctx.moveTo(tip-.26,-.18); ctx.lineTo(tip,0); ctx.lineTo(tip-.26,.18); ctx.stroke();
@@ -120,7 +120,7 @@ function drawFeelKins(camX,camY){
       const pl=0.6+0.4*Math.sin(performance.now()/170+k.ang);
       ctx.save();
       ctx.globalAlpha=0.20*pl; ctx.fillStyle='#8fd8ff';     // 足もとの淡い光は残す（撃つ線と同じ色）
-      ctx.beginPath(); ctx.arc(sx,sy,TS*0.32,0,7); ctx.fill();
+      ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.32,0,7); ctx.fill();
       ctx.globalAlpha=1;
       if(!k.look) k.look=pickKinLook(h.kins);               // 前のセーブから来た眷属にも絵を配る
       /* 6種のドット絵（鬼火・蝙蝠・梟・目玉・骸骨・海月）。ふわふわ上下させる。
@@ -129,7 +129,7 @@ function drawFeelKins(camX,camY){
       // 24px canvas = 16px body grid + 4px glow padding per side; preserve body scale.
       if(!CharacterArt.put('kin-'+k.look, sx, sy-TS*0.08+bob, TS*24/16)){
         ctx.globalAlpha=0.95; ctx.fillStyle='#dff2ff';
-        ctx.beginPath(); ctx.arc(sx,sy,TS*0.14,0,7); ctx.fill();
+        ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.14,0,7); ctx.fill();
       }
       ctx.restore();
     });
