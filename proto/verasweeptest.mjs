@@ -1,6 +1,6 @@
 /* ヴェラ第二形態の薙ぎ払い（eyesweep・2026-12-04、作者修正で2往復・ease-in。着弾の火柱・爆発は作者判断でやめた）。脚を全部壊されて動けない間だけ撃つ大技。
    ・全脚破壊→少し間→溜め（目の明滅だけ。範囲の予兆は出さない）→画面停止→目から光線が200°を片道0.2秒×4片道（2往復）で薙ぐ（各片道は ph^3 の ease-in＝ゆっくり→急加速）→隙
-   ・片道ごとに同じ相手へ1回まで（最大4回・各 mult 0.75）／柱の陰・懐は当たらない／脚が残っている間は撃たない
+   ・片道ごとに同じ相手へ1回まで（最大4回・各 mult 0.75）／柱の陰は当たらない／懐（体に張り付く）も当たる／当たると目から外へ弾かれる／脚が残っている間は撃たない
    ・光線の根元・安全地帯の中心は絵の目の位置（eyeOy）。絵（VERA2）の目のドットから検算する */
 import { boot, install, done } from './_h.mjs';
 import { readFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const setup = `
 R.flow = await pg.evaluate((setup)=>{
   eval(setup); centerRow(); breakLegs(4);
   P.x=E.x+5; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+0.2;
-  const m=BOSS_MOVES.eyesweep;
+  const m=BOSS_MOVES.eyesweep, push0=m.push; m.push=0;   // 片道ごとの当たりを数えるのでノックバックは切る
   const out={ allBroken:E.parts.every(q=>q.broken), ready:eyesweepReady(E) };
   const nWait=runUntil(()=>E.cast, 120); const waitS=nWait/30;
   out.casts=!!E.cast && E.cast.id==='eyesweep'; out.waitOk=waitS>=m.first-0.1 && waitS<=m.first+0.2;
@@ -46,6 +46,7 @@ R.flow = await pg.evaluate((setup)=>{
   out.hurt=window.dmg>0;
   out.recover=Math.abs(E.recover-m.rec)<1e-6;
   out.timeRuns=S.run.elapsed>el0;
+  m.push=push0;
   return out;
 }, setup);
 /* 激昂中でも溜めは1.0秒のまま */
@@ -54,10 +55,10 @@ R.rageTele = await pg.evaluate((setup)=>{
   bossBeginCast(E,'eyesweep',{x:P.x,y:P.y},false);
   return {fixed: Math.abs(E.cast.max-1.0)<1e-6 && Math.abs(E.cast.t-1.0)<1e-6};
 }, setup);
-/* 当たり：扇の外・懐は当たらない／刻みを変えても1回だけ */
+/* 当たり：扇の外は当たらない／懐も当たる／刻みを変えても片道1回だけ（数を数えるためノックバックは切って測る） */
 R.beamHits = await pg.evaluate((setup)=>{
   eval(setup); centerRow(); breakLegs(4);
-  const out={}, m=BOSS_MOVES.eyesweep;
+  const out={}, m=BOSS_MOVES.eyesweep, push0=m.push; m.push=0;
   const sweepAt=(px,py,dt,afterStart)=>{
     breakLegs(4); window.hits=0; window.boomHits=0; window.hitLegs=[]; S.hero.hpNow=stats(S.hero).maxHp; E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; centerRow();
     P.x=E.x+px; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+py;
@@ -74,10 +75,17 @@ R.beamHits = await pg.evaluate((setup)=>{
   out.mid10=sweepAt(5,0.2,1/10)===4;
   out.near10=sweepAt(3.8,0.2,1/10)===4;      // 速い区間でもすり抜けない
   out.near=sweepAt(3.8,0.2,1/60)===4;                       // 懐のすぐ外（体の横）
-  out.belly=sweepAt(0,-2.45,1/30)===0;                      // 懐（体のすぐ上。目から3.4マス以内）
+  out.belly=sweepAt(0,-2.45,1/30)>=1;                       // 懐（体のすぐ上）にも当たる（2026-12-04）
   out.behindFan=sweepAt(5,0.2,1/30,()=>{ P.x=E.x-5; P.y=E.y; })===0;   // 溜めの途中で扇の反対側へ
   out.farOut=sweepAt(5,0.2,1/30,()=>{ P.x=E.x+5; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+10; })===0; // 長さ（9マス）の外
   out.dmgMult=Math.abs(m.mult-0.75)<1e-9;
+  m.push=push0;
+  // ノックバック：当たると目から遠ざかる向きに弾かれる
+  { breakLegs(4); window.hits=0; S.hero.hpNow=stats(S.hero).maxHp; E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; centerRow();
+    P.x=E.x+5; P.y=E.y+m.eyeOy+0.2; runUntil(()=>E.cast, 120); runUntil(()=>E.sweep, 200);
+    const o=eyeOrigin(E), d0=Math.hypot(P.x-o.x,P.y-o.y); let i=0;
+    while(window.hits<1 && (E.sweep||S.run.sweepFx) && i<3000){ step1(1/60); i++; }
+    out.knockedAway = window.hits>=1 && Math.hypot(P.x-o.x,P.y-o.y) > d0+0.8; }
   return out;
 }, setup);
 /* 柱の陰は当たらない（柱を消した対照では当たる） */
