@@ -918,7 +918,7 @@
 </div>
 <noscript><style>#nojs{display:flex!important}</style></noscript>
 
-<div id="wrap"><canvas id="cv"></canvas></div>
+<div id="wrap"><canvas id="cv"></canvas><canvas id="cvui" aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;display:none"></canvas></div>
 
 <!-- ============ タイトル ============ -->
 <div class="screen on" id="scr-title">
@@ -19501,6 +19501,53 @@ function resize(){
   cv.width=innerWidth*dpr; cv.height=innerHeight*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   TS = clamp(Math.round(Math.min(innerWidth,innerHeight)/13), 28, 60);
+  uiLayerResize();
+}
+/* ---------- 文字の層（2026-12-04） ----------
+   重い端末で描画解像度を落とす（PERF の段1・2）と、盤面の文字（次の階へ・名前・HP帯・予兆）まで粗い格子に
+   乗って滲んだ（ユーザー指摘）。段を落としている間だけ、控えておいた文字（_uiQ）を本来の解像度（段0）の
+   別のキャンバスに描く。絵は落とした解像度のまま、文字だけ元の細かさに戻す。段0の端末では今までどおり1枚。
+   控えた描画は主キャンバスの変換（_dpr 倍）で書かれているので、この層の setTransform/getTransform を
+   k=本来の倍率/_dpr で掛け直して、そのまま流す。 */
+const cvui=el('cvui'), uictx=cvui.getContext('2d');
+const UIL={on:false, k:1, dirty:false};
+(()=>{
+  const oSet=uictx.setTransform.bind(uictx), oGet=uictx.getTransform.bind(uictx);
+  uictx.setTransform=function(a,b,c,d,e,f){
+    const k=UIL.k;
+    if(a && typeof a==='object') return oSet(a.a*k,a.b*k,a.c*k,a.d*k,a.e*k,a.f*k);
+    return oSet(a*k,b*k,c*k,d*k,e*k,f*k);
+  };
+  uictx.getTransform=function(){ const m=oGet(), k=UIL.k; return new DOMMatrix([m.a/k,m.b/k,m.c/k,m.d/k,m.e/k,m.f/k]); };
+})();
+function uiLayerResize(){
+  const full=Math.min(PERF.levels[0], devicePixelRatio||1);
+  UIL.on = _dpr < full-1e-6;
+  UIL.k = full/_dpr;
+  if(UIL.on){
+    cvui.width=Math.round(innerWidth*full); cvui.height=Math.round(innerHeight*full);
+    cvui.style.width=innerWidth+'px'; cvui.style.height=innerHeight+'px'; cvui.style.display='block';
+  }else{ cvui.width=cvui.height=1; cvui.style.display='none'; }
+  UIL.dirty=false;
+}
+/* 控えておいた描画を流す。段を落としている間は文字の層へ */
+function flushUiQ(uq){
+  if(UIL.on){
+    uictx.save(); uictx.setTransform(1/UIL.k,0,0,1/UIL.k,0,0); uictx.clearRect(0,0,cvui.width,cvui.height); uictx.restore();
+    UIL.dirty=true;
+    uictx.imageSmoothingEnabled=ctx.imageSmoothingEnabled;
+    const main=ctx; ctx=uictx;
+    try{ for(const f of uq){ ctx.save(); try{ f(); }catch(err){ console.error(err); } ctx.restore(); } }
+    finally{ ctx=main; }
+  }else{
+    for(const f of uq){ ctx.save(); try{ f(); }catch(err){ console.error(err); } ctx.restore(); }
+  }
+}
+/* 文字の層を使わないコマ（街・メニューなど draw() が途中で帰るとき）は、前のコマの文字を残さない */
+function clearUiLayer(){
+  if(!UIL.dirty) return;
+  uictx.save(); uictx.setTransform(1/UIL.k,0,0,1/UIL.k,0,0); uictx.clearRect(0,0,cvui.width,cvui.height); uictx.restore();
+  UIL.dirty=false;
 }
 addEventListener('resize',resize);
 
@@ -19572,7 +19619,10 @@ function draw(){
   _drawStage='画面消し';
   _drawSerial++;
   ctx.fillStyle='#0d0f14'; ctx.fillRect(0,0,innerWidth,innerHeight);
-  if(S.screen!=='game'||!W.fl||!S.hero||!S.run) return;
+  if(S.screen!=='game'||!W.fl||!S.hero||!S.run){ clearUiLayer(); return; }
+  /* 床の上の文字（次の階へ・落とし物の名前など）も控えて最後に描く。ここで控え始めないと、
+     ティルトシフトのぼかしとビネットが掛かって滲む（2026-12-04 ユーザー指摘） */
+  _uiQ = [];
   _drawStage='地形';
   beginFeelWorld();
   const f=W.fl;
@@ -19838,8 +19888,8 @@ function draw(){
   if(typeof drawFeelArtGround==='function') drawFeelArtGround(camX,camY);
   for(const f of W.fx) if(f.t==='ink' && f.life>0) drawInkPool(f, camX, camY);   // ブレヒトの墨溜まり（キャラより下）
   /* ここから主人公までを描くあいだ、名前・HP帯・予兆は控えておき、ビネット（と、ランタンの網の暗がり）の
-     あとに描く。ビネットの下に UI を沈めない（ユーザー指定）。ティルトシフトのぼかしにも掛からない。 */
-  _uiQ = [];
+     あとに描く。ビネットの下に UI を沈めない（ユーザー指定）。ティルトシフトのぼかしにも掛からない。
+     （控え始めは draw() の頭。床の上の文字もそこから控える） */
   // 敵（アーキタイプごとに形を変える。色だけだと種類が判別できない）
   _drawStage='敵';
   /* 立ち物（鍾乳石・柱）の描き戻しは、1人描くたびにその1人のぶんだけ（cave-look.js の occludeOne）。
@@ -20878,7 +20928,7 @@ function draw(){
   // 控えておいた名前・HP帯・予兆は、ビネットのあとに描く（描いた時のカメラの揺れ込みの位置で）
   if(_uiQ){
     const uq=_uiQ; _uiQ=null;
-    for(const f of uq){ ctx.save(); try{ f(); }catch(err){ console.error(err); } ctx.restore(); }
+    flushUiQ(uq);
   }
   // 被弾フラッシュ
   const hu=W.fx.find(f=>f.t==='hurt');
