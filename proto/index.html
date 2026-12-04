@@ -18404,7 +18404,7 @@ function openStairs(){
   /* 最深部には下が無い。ここは穴ではなく、引き返すためだけの場所。 */
   const bottom = !canDescendFrom(S.run.depth);
   /* 穴は降りるだけ。帰還ポータルは穴とは別の物で、穴のそばに立っている（openPortal）。 */
-  el('st-title').textContent = bottom ? '底' : '降りる穴';
+  el('st-title').textContent = bottom ? '底' : '深みへ';   // 2026-12-04 ユーザー指定で「降りる穴」から
   // 次の階で層が変わるなら予告する。「あと1階で景色が変わる」は降りる理由になる。
   const nz = zoneAt(S.run.depth+1), cz = zoneAt(S.run.depth);
   const zoneLine = bottom
@@ -18412,7 +18412,7 @@ function openStairs(){
       + 'これより深くへは行けない</div>'
     : nz.id!==cz.id
     ? '<div style="margin-top:8px;color:'+nz.accent+'">この先は <b>'+nz.nm+'</b></div>'
-    : '<div style="margin-top:8px;color:var(--dim);font-size:12px">'+floorPlaceName(S.run.depth)+'</div>';
+    : '';   // 同じ層の中では層の名前を出さない（2026-12-04 ユーザー指定）
   /* 巡回者が起きているなら、ここで必ず一度言う。
      この画面は「降りる／帰る」を選ぶ唯一の場所なので、
      帰る理由を渡すならここ以外に置き場所が無い。
@@ -18427,13 +18427,12 @@ function openStairs(){
                   : '<br>これ以上は強くならないが、もう足では逃げ切れない')
       + '</div>';
   }
-  el('st-body').innerHTML = '第'+S.run.depth+'階層<br>戦利品 '+S.run.loot.length+'点 / '+S.run.gold+'G<br>'+
-    (bottom?'ここから先は無い。<br>帰るなら、そばの<b>帰還ポータル</b>から。'
-     :safe?'深いほど良い物が出る。だが死ねば全て失う。<br>'
-         +'<span style="color:#8fe6ff;font-size:12px">帰るなら、そばの帰還ポータルから（戦利品を確定）</span>'
-        :'深いほど良い物が出る。だが死ねば全て失う。<br>'
-         +'<span style="color:var(--dim);font-size:12px">街へ帰れるのは第'
-         +nextPortalDepth(S.run.depth)+'階層の帰還ポータル</span>')
+  /* 2026-12-04 ユーザー指定：戦利品の点数・金、「深いほど良い物が出る…」、
+     「街へ帰れるのは第N階層の帰還ポータル」、同じ層の名前は出さない。階数と、要る時だけの知らせを残す */
+  el('st-body').innerHTML = '第'+S.run.depth+'階層'+
+    (bottom?'<br>ここから先は無い。<br>帰るなら、そばの<b>帰還ポータル</b>から。'
+     :safe?'<br><span style="color:#8fe6ff;font-size:12px">帰るなら、そばの帰還ポータルから（戦利品を確定）</span>'
+        :'')
     +zoneLine+intrLine;
   /* 帰れるのはポータル階だけ。**押せないボタンを残さずに、消す。**
      いつでも帰れるなら、どこまで潜るかは決断ではなくただの気分になる。

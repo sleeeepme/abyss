@@ -833,7 +833,7 @@ R.portalApartFromHole = await pg.evaluate(()=>{
   S.hero=newHero(); startRun(3);
   const noneOff = W.portal===null;
   return {hole, portal, closedFirst, besideHole, standOn, opensOnKill, wentHome, noneOff,
-          holeOnlyDescends: hole.title==='降りる穴' && hole.down && hole.noReturn,
+          holeOnlyDescends: hole.title==='深みへ' && hole.down && hole.noReturn,
           portalOnlyReturns: portal.title==='帰還ポータル' && portal.noDown && portal.ret && portal.noHeal,
           ok: closedFirst && besideHole && standOn && opensOnKill && wentHome && noneOff
               && hole.down && hole.noReturn && portal.ret && portal.noDown};
