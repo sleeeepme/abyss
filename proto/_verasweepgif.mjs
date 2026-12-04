@@ -36,7 +36,7 @@ for(let i=0;i<2000*SLOW && f<150*SLOW;i++){
     _hold(); FEEL.slow=0; FEEL.slowScale=1; window.__go=true; stepSim(1/(25*SLOW),{dt:1/(25*SLOW)}); window.__go=false; draw();
     const cam={x:P.x*TS-innerWidth/2, y:P.y*TS-innerHeight/2};
     const st=E.cast?'tele':(S.run.sweepFx?'freeze':(E.sweep?'beam':(W.fx.some(q=>q.t==='sweepmines')?'boom':'idle')));
-    if(E.cast && !window._pm){ window._pm=1; console.log('cast', E.cast.max, E.teleMul); } return {x:E.x*TS-cam.x, y:E.y*TS-cam.y, ey:(E.y+BOSS_MOVES.eyesweep.eyeOy)*TS-cam.y, st, leg:E.sweep?E.sweep.leg:-1, ang:E.sweep?eyesweepAngle(E.sweep):0, hp:S.hero.hpNow};
+    if(E.cast && !window._pm){ window._pm=1; console.log('cast', E.cast.max, E.teleMul); } return {x:E.x*TS-cam.x, y:E.y*TS-cam.y, ey:(E.y+BOSS_MOVES.eyesweep.eyeOy)*TS-cam.y, st, leg:E.sweep?E.sweep.leg:-1, ang:E.sweep?eyesweepAngle(E.sweep):0, hp:S.hero.hpNow, swt:E.sweep?+E.sweep.t.toFixed(3):-1, nfx:W.fx.filter(q=>q.t==="sweepmines").length};
   }, SLOW);
   if(!castSeen && c.st==='idle') continue;       // 溜めが始まるまで
   castSeen=true;

@@ -6952,7 +6952,7 @@ const BOSS_MOVES={
      懐（目から safe マス以内＝体のすぐ際。体は絵の形で入れず、立てる最短は目から 2.1〜3.2 マス）は光線の根元より内側で当たらない／柱の陰は当たらない（貫きと同じ規則）／1回の薙ぎで同じ相手には1回だけ。
      mult は貫き（1.25）の 1.8 倍。first＝全脚破壊（ダウン明け）から最初の1回までの間、again＝動けないままの再使用待ち。
      乱数は使わない（向きは溜めの始めの標的の方向・回る向きは時計回りに固定）。 */
-  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:3.4, eyeOy:-0.30, freeze:0.5, dur:0.1556, legs:6, rec:1.0, mult:0.75, boom:{delay:0.35, step:0.9, gap:1.0, rad:0.8, mult:0.5, life:0.35}, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
+  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:3.4, eyeOy:-0.30, freeze:0.5, dur:0.2, legs:4, rec:1.0, mult:0.75, boom:{delay:0.04, n:12, minStep:0.9, rad:0.8, mult:0.5, life:0.4, h:1.7, w:0.6}, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -16877,70 +16877,82 @@ function eyesweepStart(e, m, dir){
   if(typeof feelKick==='function') feelKick(3.4, 0.3);
   eyesweepMines(e, m, e.sweep, 0);
 }
-/* 薙いだ地面の爆発。片道ごとに点を置く（決定的：乱数なし）。懐の外側（safe+0.3）から coverReach まで step 刻み、角度は隣が gap マス程度に。
-   点ごとに「光線が通った時刻 tc」と「爆発の時刻 at＝tc+delay（外側ほどわずかに遅れる）」を持つ。柱に遮られた先には置かない。 */
+/* 光線の先端が描く軌跡に火柱を立てる（決定的：乱数なし）。先端＝coverReach（柱に当たって止まった所は手前の面）か最大長。
+   先端の軌跡を細かく刻んで道のりを測り、等間隔に最大 b.n 本（隙間は minStep 以上）。懐（safe）の内側には立てない。
+   点ごとに「光線が先端を通った時刻 tc（片道の頭から）」と「立つ時刻 at＝tc+delay」を持つ。 */
+function eyesweepTip(e, m, sw, ang){
+  const o=eyeOrigin(e); let d=coverReach(o.x,o.y,ang,m.len);
+  if(d<m.len) d=Math.max(0, d-0.25);                       // 柱の手前の面
+  for(let k=0;k<40 && d>0 && solid(o.x+Math.cos(ang)*d, o.y+Math.sin(ang)*d); k++) d-=0.2;   // 壁の中なら手前へ
+  return {x:o.x+Math.cos(ang)*d, y:o.y+Math.sin(ang)*d, d};
+}
 function eyesweepMines(e, m, sw, leg){
-  const b=m.boom, o=eyeOrigin(e), mines=[]; let maxAt=0;
-  for(let r=m.safe+0.3, ri=0; r<=m.len+1e-9; r+=b.step, ri++){
-    const n=Math.max(1, Math.ceil(sw.span*r/b.gap));
-    for(let j=0;j<=n;j++){
-      const ang=sw.a0+sw.span*j/n;
-      if(r>coverReach(o.x,o.y,ang,m.len)-0.05) continue;       // 柱の向こうには置かない
-      const x=o.x+Math.cos(ang)*r, y=o.y+Math.sin(ang)*r;
-      if(solid(x,y)) continue;
-      const fr=(leg%2===0)?j/n:1-j/n, tc=fr*sw.dur, at=tc+b.delay+(r-m.safe)*0.01;
-      mines.push({x,y,tc,at,k:mines.length,b:false}); if(at>maxAt) maxAt=at;
-    }
+  const b=m.boom, o=eyeOrigin(e), N=240, pts=[], cum=[0], cand=[]; let maxAt=0;
+  for(let i=0;i<=N;i++){ pts.push(eyesweepTip(e, m, sw, sw.a0+sw.span*i/N)); if(i){ const sg=Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y); cum.push(cum[i-1]+(sg<1.0?sg:0)); } }   // 柱の縁で先端が跳ぶ所は道のりに数えない
+  const tot=cum[N], cnt=Math.max(2, Math.min(b.n, Math.floor(tot/b.minStep)+1));
+  for(let k=0, j=0;k<cnt;k++){
+    const s=tot*k/(cnt-1); while(j<N-1 && cum[j+1]<s) j++;
+    const seg=cum[j+1]-cum[j], w=seg>1e-9?Math.max(0,Math.min(1,(s-cum[j])/seg)):0;
+    cand.push({u:(j+w)/N, x:pts[j].x+(pts[j+1].x-pts[j].x)*w, y:pts[j].y+(pts[j+1].y-pts[j].y)*w});   // 先端の軌跡の道のりから、角度の割合 u へ
   }
+  for(let i=0;i<=N;){                                       // 柱・壁に止められた区間（最大長に届かない所）には、その真ん中に必ず1本
+    if(pts[i].d>=m.len-0.3){ i++; continue; }
+    let i2=i; while(i2<N && pts[i2+1].d<m.len-0.3) i2++;
+    const jm=(i+i2)>>1;
+    for(let q=cand.length-1;q>=0;q--) if(Math.hypot(cand[q].x-pts[jm].x, cand[q].y-pts[jm].y)<b.minStep) cand.splice(q,1);
+    cand.push({u:jm/N, x:pts[jm].x, y:pts[jm].y}); i=i2+1;
+  }
+  const mines=[];
+  for(const c of cand){
+    if(Math.hypot(c.x-o.x,c.y-o.y)<=m.safe) continue;
+    const prog=(leg%2===0)?c.u:1-c.u, tc=Math.cbrt(Math.max(0,prog))*sw.dur, at=tc+b.delay;   // 角度は ph^3 で進む（eyesweepLegAngle）。通過時刻は逆算
+    mines.push({x:c.x,y:c.y,tc,at,k:0,b:false}); if(at>maxAt) maxAt=at;
+  }
+  mines.sort((p,q)=>p.at-q.at); mines.forEach((q,i)=>q.k=i);
   W.fx.push({t:'sweepmines', src:e, el:0, mines, hit:new Set(), kicked:false, rad:b.rad, mult:b.mult, blife:b.life, life:maxAt+b.life+0.1, max:maxAt+b.life+0.1});
 }
-/* 爆発の時計。時刻になった点が弾け、半径内の主人公・仲間に当てる（柱の陰は関係なし。同じ相手には1波＝片道につき1回） */
+/* 火柱の時計。立っているあいだ（at〜at+life）に半径内へ入った主人公・仲間に当てる（柱の陰は関係なし＝地面の炎。同じ相手には1波＝片道につき1回） */
 function tickSweepMines(f, dt){
   f.el+=dt;
   for(const mn of f.mines){
-    if(mn.b || f.el<mn.at) continue;
-    mn.b=true;
-    if(!f.kicked){ f.kicked=true; if(typeof feelKick==='function') feelKick(1.0, 0.1); }
+    if(f.el<mn.at) continue;
+    if(!mn.b){ mn.b=true; if(!f.kicked){ f.kicked=true; if(typeof feelKick==='function') feelKick(1.0, 0.1); } }
+    if(f.el>mn.at+f.blife) continue;
     aoeTargets().forEach(t=>{
       const key=t.ent||'hero'; if(f.hit.has(key)) return;
       if(Math.hypot(t.x-mn.x, t.y-mn.y) - t.r < f.rad){ f.hit.add(key); window.__boomNow=true; try{ aoeHit(f.src, t, f.mult); } finally{ window.__boomNow=false; } }
     });
   }
 }
-/* 爆発の絵。通った跡は赤熱（暗赤→橙へ強まり明滅）、弾けたら白→黄→橙→暗赤の粒が散り、灰色の短い煙が昇る。1ドット＝TS/16 */
+/* 火柱の絵。根元から上へ、白→黄→橙→暗赤のドット列（1ドット＝TS/16、行ごとに1本の矩形）。
+   立ち上がる(0〜0.3)→燃える→根元から消えて、てっぺんに灰色の短い煙。幅は上ほど細く、縁は番号から決めた揺らぎ */
 function drawSweepMines(f, camX, camY){
-  const D=TS/16, kk=_dpr||1, sn=v=>Math.round(v*kk)/kk, bl=f.blife;
+  const D=TS/16, kk=_dpr||1, sn=v=>Math.round(v*kk)/kk, bl=f.blife, b=BOSS_MOVES.eyesweep.boom;
+  const HD=Math.round(b.h*16), WD=Math.max(4,Math.round(b.w*16));
   ctx.save();
   for(const mn of f.mines){
-    if(f.el<mn.tc) continue;
+    const q=(f.el-mn.at)/bl; if(q<0 || q>=1) continue;
     const bx=mn.x*TS-camX, by=mn.y*TS-camY;
-    if(bx<-TS || by<-TS || bx>innerWidth+TS || by>innerHeight+TS) continue;
-    if(f.el<mn.at){                                           // 赤熱
-      const p=(f.el-mn.tc)/Math.max(1e-6,mn.at-mn.tc), on=((Math.floor(f.el*40)+mn.k)&1)===0;
-      ctx.fillStyle = p<0.35 ? '#7a1c10' : (p<0.75 ? '#d6401c' : (on?'#ffb347':'#ff7a2a'));
-      ctx.globalAlpha = 0.45+0.5*p;
-      const w=D*(p<0.5?2:3); ctx.fillRect(sn(bx-w/2), sn(by-w/2), w, w);
-      if(p>0.45){ ctx.fillRect(sn(bx-w*1.5), sn(by-D/2), D, D); ctx.fillRect(sn(bx+w*1.5-D), sn(by-D/2), D, D); ctx.fillRect(sn(bx-D/2), sn(by-w*1.2), D, D); ctx.fillRect(sn(bx-D/2), sn(by+w*1.2-D), D, D); }
-      continue;
+    if(bx<-TS || by<-TS*3 || bx>innerWidth+TS || by>innerHeight+TS) continue;
+    const gr=q<0.3?1-(1-q/0.3)*(1-q/0.3):1, hi=Math.max(1,Math.round(HD*gr)), lo=q>0.55?Math.round(hi*(q-0.55)/0.45):0;
+    for(let r=lo;r<hi;r++){
+      const t=r/HD, wob=(((r*7+mn.k*5)>>0)%3)-1;
+      const wd=Math.max(2, Math.round(WD*(1-0.7*t)*(q<0.3?0.6+0.4*q/0.3:1)) + wob);
+      ctx.fillStyle = t<0.12?'#ffffff':(t<0.3?'#ffe27a':(t<0.55?'#ff9a2a':(t<0.8?'#d6401c':'#7a1c10')));
+      ctx.globalAlpha = Math.min(1, 1.6*(1-q)+0.15);
+      ctx.fillRect(sn(bx-wd*D/2), sn(by-(r+1)*D), wd*D, D);
     }
-    const q=(f.el-mn.at)/bl; if(q>=1) continue;
-    const col = q<0.18?'#ffffff':(q<0.4?'#ffe27a':(q<0.7?'#ff8a2a':'#8a2412'));
-    const ease=1-(1-q)*(1-q);
-    ctx.fillStyle=col; ctx.globalAlpha=Math.min(1, 1.4*(1-q)+0.2);
-    if(q<0.3){ const w=D*(q<0.12?5:3); ctx.fillRect(sn(bx-w/2), sn(by-w/2), w, w); }
-    for(let i=0;i<7;i++){                                     // 爆炎の粒（向きと距離は点の番号から決める）
-      const a=i*0.8976+mn.k*1.37, d=f.rad*TS*ease*(0.45+0.55*(((i*37+mn.k*11)%10)/10)), sz=D*(q<0.5?2:1);
-      ctx.fillRect(sn(bx+Math.cos(a)*d-sz/2), sn(by+Math.sin(a)*d*0.9-sz/2), sz, sz);
-    }
-    if(q>0.3){                                                // 短い煙
-      ctx.fillStyle='#6a625c'; ctx.globalAlpha=0.55*(1-q);
-      for(let i=0;i<2;i++){ const sz=D*2; ctx.fillRect(sn(bx+(i?D*3:-D*3)-sz/2), sn(by-D*(2+8*(q-0.3))-i*D*2), sz, sz); }
+    if(q<0.2){ ctx.fillStyle='#ffffff'; ctx.globalAlpha=1-q/0.2; const w=D*(WD+4); ctx.fillRect(sn(bx-w/2), sn(by-D*2), w, D*2); }   // 着弾の閃き（根元）
+    if(q>0.45){                                               // 短い煙
+      ctx.fillStyle='#6a625c'; ctx.globalAlpha=0.6*(1-q);
+      for(let i=0;i<3;i++){ const sz=D*2; ctx.fillRect(sn(bx+(i-1)*D*3-sz/2), sn(by-hi*D-D*(2+10*(q-0.45))-i*D*2), sz, sz); }
     }
   }
   ctx.restore();
 }
-/* 片道（leg）ごとに行って戻る。偶数番目は a0→a0+span、奇数番目は逆。折り返しで止まらない */
-function eyesweepLegAngle(sw, leg, ph){ ph=Math.max(0,Math.min(1,ph)); return sw.a0 + sw.span*((leg%2===0)?ph:1-ph); }
+/* 片道（leg）ごとに行って戻る（偶数番目は a0→a0+span、奇数番目は逆）。各片道は ease-in（ph^3）：動き始めはゆっくり、終わりに向けて急加速。折り返しでまたゆっくりから */
+function eyesweepEase(ph){ return ph*ph*ph; }
+function eyesweepLegAngle(sw, leg, ph){ ph=Math.max(0,Math.min(1,ph)); const g=eyesweepEase(ph); return sw.a0 + sw.span*((leg%2===0)?g:1-g); }
 function eyesweepAngle(sw){ return eyesweepLegAngle(sw, sw.leg, (sw.t-sw.leg*sw.dur)/sw.dur); }
 function eyesweepTick(e, dt){
   const sw=e.sweep, m=BOSS_MOVES.eyesweep; e.vx=0; e.vy=0;

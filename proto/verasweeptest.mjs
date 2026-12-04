@@ -1,6 +1,7 @@
-/* ヴェラ第二形態の薙ぎ払い（eyesweep・2026-12-04、作者修正で3往復に）。脚を全部壊されて動けない間だけ撃つ大技。
-   ・全脚破壊→少し間→溜め（目の明滅だけ。範囲の予兆は出さない）→画面停止→目から光線が 0.47秒で200°を行って戻って3往復（6回薙ぐ）→隙
-   ・片道ごとに同じ相手へ1回まで（最大6回・各 mult 0.75）／柱の陰・懐は当たらない／脚が残っている間は撃たない
+/* ヴェラ第二形態の薙ぎ払い（eyesweep・2026-12-04、作者修正で2往復・ease-in・火柱に）。脚を全部壊されて動けない間だけ撃つ大技。
+   ・全脚破壊→少し間→溜め（目の明滅だけ。範囲の予兆は出さない）→画面停止→目から光線が200°を片道0.2秒×4片道（2往復）で薙ぐ（各片道は ph^3 の ease-in＝ゆっくり→急加速）→隙
+   ・火柱は光線の先端（柱で止まればその手前）の軌跡にだけ、着弾直後に立つ（半径0.8・mult 0.5・1波1回・柱の陰でも当たる）
+   ・片道ごとに同じ相手へ1回まで（最大4回・各 mult 0.75）／柱の陰・懐は当たらない／脚が残っている間は撃たない
    ・光線の根元・安全地帯の中心は絵の目の位置（eyeOy）。絵（VERA2）の目のドットから検算する */
 import { boot, install, done } from './_h.mjs';
 import { readFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ const setup = `
   window.step1=(dt)=>stepSim(dt,{dt});
   window.runUntil=(f,max)=>{ let i=0; while(!f() && i<max){ step1(1/30); i++; } return i; };`;
 
-/* 流れ：全脚破壊→0.8秒→溜め1.0秒→画面停止0.5秒→光線 0.1556秒×6片道（約0.93秒）→隙。主人公は扇の中（右5マス） */
+/* 流れ：全脚破壊→0.8秒→溜め1.0秒→画面停止0.5秒→光線 0.2秒×4片道（0.8秒）→隙。主人公は扇の中（右5マス） */
 R.flow = await pg.evaluate((setup)=>{
   eval(setup); centerRow(); breakLegs(4);
   P.x=E.x+5; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+0.2;
@@ -37,11 +38,12 @@ R.flow = await pg.evaluate((setup)=>{
   // 薙ぎ払い
   const legsSeen=new Set(), angs=[]; let n2=0;
   while(E.sweep && n2<400){ legsSeen.add(E.sweep.leg); angs.push(eyesweepAngle(E.sweep)); step1(1/30); n2++; }
-  out.sweepSecs=Math.abs(n2/30-m.dur*m.legs)<0.15 && Math.abs(m.dur*m.legs-0.9336)<0.01;
-  out.sixLegs=legsSeen.size===6 && m.legs===6;
-  let cont=true, turns=0; for(let i=1;i<angs.length;i++){ if(Math.abs(angs[i]-angs[i-1])>m.arc*Math.PI/180*(1/30)/m.dur*1.05+1e-6) cont=false; if(i>1 && (angs[i]-angs[i-1])*(angs[i-1]-angs[i-2])<0) turns++; }
-  out.noStopAtTurn=cont && turns===5;                       // 6片道＝折り返し5回、角度は連続
-  out.hitPerLeg=window.hits===6 && window.hitLegs.join()==='0,1,2,3,4,5';
+  out.sweepSecs=Math.abs(n2/30-m.dur*m.legs)<0.15 && Math.abs(m.dur*m.legs-0.8)<0.01;
+  out.fourLegs=legsSeen.size===4 && m.legs===4;
+  let cont=true, turns=0; for(let i=1;i<angs.length;i++){ if(Math.abs(angs[i]-angs[i-1])>3*m.arc*Math.PI/180*(1/30)/m.dur*1.05+1e-6) cont=false; if(i>1 && (angs[i]-angs[i-1])*(angs[i-1]-angs[i-2])<0) turns++; }
+  out.noStopAtTurn=cont && turns===3;                       // 4片道＝折り返し3回、角度は連続
+  out.hitPerLeg=window.hits===4 && window.hitLegs.join()==='0,1,2,3';
+  { const d=(i,j)=>Math.abs(angs[j]-angs[i]); out.easeIn = d(3,6) > 4*d(0,3); }   // 片道の前半（0〜0.1秒）より後半の角速度が大きい
   out.hurt=window.dmg>0;
   out.recover=Math.abs(E.recover-m.rec)<1e-6;
   out.timeRuns=S.run.elapsed>el0;
@@ -66,10 +68,13 @@ R.beamHits = await pg.evaluate((setup)=>{
     let i=0; while((E.sweep||S.run.sweepFx) && i<3000){ step1(dt); i++; }
     return window.hits;
   };
-  out.mid=sweepAt(5,0.2,1/30)===6;
-  out.mid240=sweepAt(5,0.2,1/240)===6;
-  out.mid10=sweepAt(5,0.2,1/10)===6;
-  out.near=sweepAt(3.8,0.2,1/60)===6;                       // 懐のすぐ外（体の横）
+  out.mid=sweepAt(5,0.2,1/30)===4;
+  out.mid240=sweepAt(5,0.2,1/240)===4;
+  out.mid120=sweepAt(5,0.2,1/120)===4;
+  out.mid60=sweepAt(5,0.2,1/60)===4;
+  out.mid10=sweepAt(5,0.2,1/10)===4;
+  out.near10=sweepAt(3.8,0.2,1/10)===4;      // 速い区間でもすり抜けない
+  out.near=sweepAt(3.8,0.2,1/60)===4;                       // 懐のすぐ外（体の横）
   out.belly=sweepAt(0,-2.45,1/30)===0;                      // 懐（体のすぐ上。目から3.4マス以内）
   out.behindFan=sweepAt(5,0.2,1/30,()=>{ P.x=E.x-5; P.y=E.y; })===0;   // 溜めの途中で扇の反対側へ
   out.farOut=sweepAt(5,0.2,1/30,()=>{ P.x=E.x+5; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+10; })===0; // 長さ（9マス）の外
@@ -103,53 +108,63 @@ R.ally = await pg.evaluate((setup)=>{
   let i=0; while((E.sweep||S.run.sweepFx) && i<400){ a.x=E.x-5; a.y=E.y+BOSS_MOVES.eyesweep.eyeOy; a.vx=a.vy=0; step1(1/30); i++; }
   return {allyHurt:a.hpNow<hp0 || a.dead};
 }, setup);
-/* 薙いだ地面の爆発：通った跡に点を置き、通過の0.35秒後に通った順に弾ける。当たりは1波（片道）につき1回、mult 0.5。懐・扇の外・柱の向こうには点が無い */
+/* 火柱：光線の先端の軌跡にだけ、着弾直後に立つ。当たりは根元から半径0.8・mult 0.5・1波（片道）につき1回。柱の陰でも当たる。懐・扇の外には立たない */
 R.boom = await pg.evaluate((setup)=>{
   eval(setup); centerRow(); breakLegs(4);
   const m=BOSS_MOVES.eyesweep, b=m.boom, o=eyeOrigin(E), out={};
-  out.cfg = b.delay===0.35 && b.rad===0.8 && b.mult===0.5;
+  out.cfg = b.delay>=0 && b.delay<=0.1 && b.rad===0.8 && b.mult===0.5 && b.n<=12 && b.life>=0.35 && b.life<=0.45 && m.dur===0.2 && m.legs===4;
   P.x=E.x+5; P.y=o.y+0.2; P.invuln=0;
-  const spawn=()=>{ W.fx.length=0; eyesweepMines(E, m, {a0:-Math.PI/2*0.0-1.745, span:m.arc*Math.PI/180, dur:m.dur}, 0); return W.fx.find(f=>f.t==='sweepmines'); };
-  const f0=spawn(); const mi=f0.mines;
-  out.count = mi.length>=20 && mi.length<=140;
+  const SW={a0:-1.745, span:m.arc*Math.PI/180, dur:m.dur};
+  const spawn=(leg)=>{ W.fx.length=0; eyesweepMines(E, m, SW, leg||0); return W.fx.find(f=>f.t==='sweepmines'); };
+  const cov0=W.fl.cover; W.fl.cover=[];
+  const mi=spawn(0).mines;
+  out.count = mi.length>=8 && mi.length<=14;
   out.noneInside = mi.every(q=>Math.hypot(q.x-o.x,q.y-o.y)>m.safe);
-  out.maxReach = mi.every(q=>Math.hypot(q.x-o.x,q.y-o.y)<=m.len+1e-6);
-  out.delayAfterPass = mi.every(q=>q.at-q.tc>=b.delay-1e-9);
-  const sorted=mi.slice().sort((p,q)=>p.tc-q.tc); out.inPassOrder = sorted.every((q,i)=>i===0||q.at>=sorted[i-1].at-0.07);
-  const ring=mi.filter(q=>Math.abs(Math.hypot(q.x-o.x,q.y-o.y)-(m.safe+0.3))<1e-6).sort((p,q)=>p.tc-q.tc);
-  let gapOk=ring.length>3; for(let i=1;i<ring.length;i++){ const d=Math.hypot(ring[i].x-ring[i-1].x, ring[i].y-ring[i-1].y); if(d>1.05||d<0.3) gapOk=false; } out.angularGap=gapOk;
-  const r2=[...new Set(mi.map(q=>Math.round(Math.hypot(q.x-o.x,q.y-o.y)*100)))].sort((p,q)=>p-q); out.radialStep = r2.length>=5 && Math.abs((r2[1]-r2[0])-90)<=1;
-  const a1=spawn().mines, a2=spawn().mines; out.deterministic = a1.length===a2.length && a1.every((q,i)=>q.x===a2[i].x&&q.y===a2[i].y&&q.at===a2[i].at);
-  // 柱の向こうには点が無い：東 3.2 マスに柱を1本置く
-  const cov=W.fl.cover; { const tx=Math.floor(o.x+4.2), ty=Math.floor(o.y); W.fl.cover=[{tx,ty,x:tx+0.5,y:ty+0.5,h:10.5}]; }
-  const fc=spawn(); const pxs=W.fl.cover[0];
-  out.pillarBlocks = fc.mines.length<mi.length && fc.mines.every(q=>!(Math.abs(q.y-o.y)<0.4 && q.x>pxs.x+0.6));
+  out.onTipOnly = mi.every(q=>Math.abs(Math.hypot(q.x-o.x,q.y-o.y)-m.len)<0.05);          // 先端の軌跡（最大長の円弧）にだけ。内側の地面には立たない
+  const srt=mi.slice().sort((p,q)=>Math.atan2(p.y-o.y,p.x-o.x)-Math.atan2(q.y-o.y,q.x-o.x));
+  out.spacing = srt.every((q,i)=>i===0||Math.hypot(q.x-srt[i-1].x,q.y-srt[i-1].y)>=0.85);
+  out.spans = Math.abs(Math.atan2(srt[0].y-o.y,srt[0].x-o.x)-SW.a0)<0.05 && Math.abs(Math.atan2(srt[srt.length-1].y-o.y,srt[srt.length-1].x-o.x)-(SW.a0+SW.span))<0.05;
+  out.delayAfterPass = mi.every(q=>q.at-q.tc>=0 && q.at-q.tc<=0.1);                         // 通過の直後（赤熱の待ちは無い）
+  out.tcMatchesBeam = mi.every(q=>{ const a=eyesweepLegAngle(SW,0,q.tc/m.dur); return Math.abs(a-Math.atan2(q.y-o.y,q.x-o.x))<0.02; });
+  const sorted=mi.slice().sort((p,q)=>p.tc-q.tc); out.inPassOrder = sorted.every((q,i)=>i===0||q.at>=sorted[i-1].at-1e-9);
+  const m1=spawn(1).mines; out.backLeg = m1.every(q=>{ const a=eyesweepLegAngle(SW,1,q.tc/m.dur); return Math.abs(a-Math.atan2(q.y-o.y,q.x-o.x))<0.02; });
+  const a1=spawn(0).mines, a2=spawn(0).mines; out.deterministic = a1.length===a2.length && a1.every((q,i)=>q.x===a2[i].x&&q.y===a2[i].y&&q.at===a2[i].at);
+  W.fl.cover=cov0;
+  // 柱に当たって止まった所にも立つ（柱の手前の面）：東 4.2 マスに柱を1本置く
+  const cov=W.fl.cover; const tx=Math.floor(o.x+4.2), ty=Math.floor(o.y); W.fl.cover=[{tx,ty,x:tx+0.5,y:ty+0.5,h:10.5}];
+  const fc=spawn(0).mines;
+  window.__fc=fc.map(q=>[+q.x.toFixed(2),+q.y.toFixed(2)]); out.pillarStops = fc.some(q=>Math.hypot(q.x-o.x,q.y-o.y)<m.len-1 && q.x<tx+0.01 && !coverAt(Math.floor(q.x),Math.floor(q.y))) && fc.every(q=>!coverAt(Math.floor(q.x),Math.floor(q.y)));
   W.fl.cover=cov;
-  // 実際に撃つ：光線が通る前は爆発せず、通った後に弾ける。主人公に当たり、波ごとに1回まで
+  // 実際に撃つ：光線が通る前は立たず、通った直後に立つ。主人公に当たり、波ごとに1回まで
   E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; W.fx.length=0; centerRow();
   P.x=E.x+5; P.y=E.y+m.eyeOy+0.2; window.hits=0; window.boomHits=0; window.dmg=0;
-  runUntil(()=>E.cast,120); runUntil(()=>E.sweep,200);
   const fxs=()=>W.fx.filter(f=>f.t==='sweepmines');
+  runUntil(()=>E.cast,120); runUntil(()=>E.sweep,200);
+  { const q=fxs()[0].mines[Math.floor(fxs()[0].mines.length/2)]; P.x=q.x; P.y=q.y; }                                       // 先端の軌跡の上（火柱の根元）に立つ
   out.spawnedFirst = fxs().length===1;
-  step1(1/30); step1(1/30);
-  out.noBoomBeforePass = fxs().every(f=>f.mines.every(q=>!q.b));
-  let waves=0, maxBoom=0, i=0, first=-1; const seenFx=new Set();
-  while((E.sweep||fxs().length) && i<600){ step1(1/60); i++; fxs().forEach(f=>seenFx.add(f)); const nb=fxs().reduce((a,f)=>a+f.mines.filter(q=>q.b).length,0); if(nb>0 && first<0) first=i; maxBoom=Math.max(maxBoom,nb); }
-  out.explodes = maxBoom>10 && seenFx.size===6;
-  out.delayedFirst = first/60 >= b.delay-0.05;
-  out.allBurst = [...seenFx].every(f=>f.mines.every(q=>q.b));
-  out.boomHurt = window.boomHits>=1 && window.boomHits<=6;
-  out.oncePerWave = window.boomHits<=seenFx.size;
-  // 懐の中・扇の外・長さの外は爆発に当たらない（静止した位置に全点を弾かせる。対照の扇の中では当たる）
+  let seen=new Set(), maxUp=0, i=0, early=false, lateOk=true;
+  while((E.sweep||fxs().length) && i<1200){
+    step1(1/60); i++;
+    const sw=E.sweep; fxs().forEach(f=>seen.add(f));
+    fxs().forEach(f=>f.mines.forEach(q=>{ if(q.b && f.el<q.tc) early=true; }));      // 光線が通る前に燃えない
+    maxUp=Math.max(maxUp, fxs().reduce((a,f)=>a+f.mines.filter(q=>f.el>=q.at&&f.el<q.at+f.blife).length,0));
+  }
+  out.noEarly = !early;
+  out.explodes = maxUp>=3 && seen.size===4;
+  out.allUp = [...seen].every(f=>f.mines.every(q=>q.b));
+  out.boomHurt = window.boomHits>=1;
+  out.oncePerWave = window.boomHits<=seen.size;
+  // 静止した位置に立たせて、当たる所・当たらない所を確かめる（火柱が立つあいだ時計を進める）
   const staticHit=(px,py)=>{ E.sweep=null; E.cast=null; S.run.sweepFx=null; W.fx.length=0; centerRow(); window.boomHits=0; window.hits=0; P.invuln=0;
-    const o2=eyeOrigin(E); P.x=o2.x+px; P.y=o2.y+py; const ff=eyesweepMines(E, m, {a0:-1.745, span:m.arc*Math.PI/180, dur:m.dur}, 0)||W.fx.find(q=>q.t==='sweepmines'); tickSweepMines(ff, 10); return window.boomHits>0; };
-  out.control = staticHit(5,0);
+    const o2=eyeOrigin(E); P.x=o2.x+px; P.y=o2.y+py; const cv=W.fl.cover; W.fl.cover=[]; const ff=spawn(0); W.fl.cover=cv; for(let k=0;k<100;k++) tickSweepMines(ff, 0.02); return window.boomHits>0; };
+  const mk=mi[Math.floor(mi.length/2)]; out.control = staticHit(mk.x-o.x, mk.y-o.y);
+  out.innerSafe = !staticHit(5,0) && !staticHit(6.5,0);                                    // 内側の地面には立たない
   out.bellySafe = !staticHit(0,-2.45) && !staticHit(-2.4,0.2) && !staticHit(2.4,0);
   out.behindSafe = !staticHit(-5,0);
-  out.farSafe = !staticHit(5,10) && !staticHit(11,0);
-  // 柱の陰でも爆発は当たる（地面の爆発）：柱の陰に立つ主人公のすぐ横の点が弾ければ当たる
+  out.farSafe = !staticHit(5,10) && !staticHit(12,0);
+  // 柱の陰でも当たる（地面の炎）
   E.sweep=null; E.cast=null; S.run.sweepFx=null; E.sweepCd=null; W.fx.length=0; centerRow();
-  const cov2=W.fl.cover; { const tx=Math.floor(E.x+4), ty=Math.floor(E.y+m.eyeOy); W.fl.cover=[{tx,ty,x:tx+0.5,y:ty+0.5,h:10.5}]; }
+  const cov2=W.fl.cover; { const tx2=Math.floor(E.x+4), ty2=Math.floor(E.y+m.eyeOy); W.fl.cover=[{tx:tx2,ty:ty2,x:tx2+0.5,y:ty2+0.5,h:10.5}]; }
   P.x=E.x+6.5; P.y=E.y+m.eyeOy+0.05; P.invuln=0; window.boomHits=0;
   out.shadowed = coverBlocks(E.x,E.y+m.eyeOy,P.x,P.y);
   W.fx.push({t:'sweepmines', src:E, el:0, mines:[{x:P.x+0.3,y:P.y,tc:0,at:0.1,k:0,b:false}], hit:new Set(), kicked:false, rad:m.boom.rad, mult:m.boom.mult, blife:m.boom.life, life:1, max:1});
@@ -218,6 +233,7 @@ R.draw = await pg.evaluate((setup)=>{
     runUntil(()=>E.cast, 120); stepSim(0.5,{draw:true}); out.tele=true;
     runUntil(()=>S.run.sweepFx, 60); stepSim(0.1,{draw:true}); out.frozen=!!S.run.sweepFx;
     runUntil(()=>!S.run.sweepFx, 60); stepSim(0.15,{draw:true}); out.beam=!!E.sweep; stepSim(0.3,{draw:true}); out.beamMid=!!E.sweep;
+    for(let k=0;k<30;k++) stepSim(1/30,{draw:true}); out.pillarsDrawn=true;
     out.moves=!E.moves.includes('eyesweep');
   }catch(err){ out.threw=String(err&&err.message||err).slice(0,100); }
   return out;
