@@ -24318,7 +24318,7 @@ function renderAllyEquip(){
     `<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('HP',st.maxHp)}${kv('攻撃',Math.round(st.atk))}${kv('防御',Math.round(st.def))}</div>`
    +`<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('攻速',st.aspd.toFixed(2))}${kv('範囲',st.range.toFixed(2))}${kv('会心',Math.round(st.crit)+'%')}</div>`
    +(st.allyDR?`<div class="row" style="justify-content:flex-start">${kv('被ダメージ軽減','<span style="color:#7fe0c0">-'+st.allyDR+'%</span>')}</div>`:'')
-   +`<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
+   +`<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
        <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>`
    +`<div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
        <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
@@ -26737,7 +26737,7 @@ function openAllyInspect(){
         : '');
   /* 仲間の画面と同じ並べ方（2026-12-02 作者指定）：固有スキルは見出しと技名の高さを揃え、武器種は左詰め */
   el('ally-skill').innerHTML =
-    `<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
+    `<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">固有スキル:</span><span style="line-height:1.6"><b style="color:${j.col}">${j.sk.nm}</b><br>
       <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>
      <div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
       <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
