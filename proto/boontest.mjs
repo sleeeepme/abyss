@@ -436,10 +436,20 @@ R.spRevive = await pg.evaluate(()=>{
   S.shards=cost;openFallen(a);
   const gear=JSON.stringify(a.equip),gold=S.gold;
   el('fal-revive-sp').click();
-  const paid=!a.dead && S.shards===0 && S.gold===gold && revivesLeft()===left-1 && a.lv===10 && JSON.stringify(a.equip)===gear;
+  const paid=!a.dead && S.shards===0 && S.gold===gold && revivesLeft()===left && a.lv===10 && JSON.stringify(a.equip)===gear;
   const once=!completeFallenRevive(a,true) && S.shards===0;
+  S.run.revLeft=0;
+  const rounds=REVIVE_PER_BAND+1;
+  S.shards=rounds*cost;
+  let repeat=true;
+  for(let i=0;i<rounds;i++){
+    a.dead=true;a.hpNow=0;openFallen(a);
+    repeat=repeat && el('fal-revive').disabled && !el('fal-revive-sp').disabled && !completeFallenRevive(a);
+    el('fal-revive-sp').click();
+    repeat=repeat && !a.dead && S.shards===(rounds-i-1)*cost && revivesLeft()===0;
+  }
   const prices=[10,20,40,60].map(lv=>[memCost({lv}),fallenReviveCost({lv})]);
-  return {poor,paid,once,prices,ok:poor&&paid&&once&&JSON.stringify(prices)==='[[20,30],[40,60],[100,150],[180,270]]'};
+  return {poor,paid,once,repeat,prices,ok:poor&&paid&&once&&repeat&&JSON.stringify(prices)==='[[20,30],[40,60],[100,150],[180,270]]'};
 });
 
 /* ================= 5. 実プレイで例外なく回る ================= */
