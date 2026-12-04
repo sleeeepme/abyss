@@ -21423,10 +21423,9 @@ function pxLabel(text,x,y,color,s){
      ドット単位で太らせると画数の多い字（封鎖）が潰れるので、太らせるのは端末の1画素だけ。
      見比べ用：PXLABEL_MUL / PXLABEL_BOLD を window に置くと上書きできる。 */
   const MUL=window.PXLABEL_MUL ?? 1.25, BOLD=window.PXLABEL_BOLD ?? 1;
-  let q=Math.max(1, Math.round(s/10*sc*MUL));       // 1ドットの画素数
-  /* 英数字だけの文字（敵の Lv）は字の背が5ドットしかなく小さすぎた（同日ユーザー指定「2pt上げて」）：
-     字の高さが 2 CSS px 高くなる大きさのドットにする */
-  if(Array.isArray(text) && text.every(p=>p[1]==='en')) q=Math.max(q+1, Math.round((5*q/sc+2)/5*sc));
+  const q=Math.max(1, Math.round(s/10*sc*MUL));     // 1ドットの画素数
+  /* 英数字だけの文字（敵の Lv）を2px上げた回があった（同日）
+  // →「やはりもう1pt下げて」：整数画素の中間は滲むので、作者の選択で元の大きさに戻した（ドットは日本語の字と同じ）
   const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
   const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
   ctx.save();
