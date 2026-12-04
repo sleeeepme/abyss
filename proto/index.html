@@ -4303,6 +4303,22 @@ const TRIAL_WAVE      = 3.2;    // 何秒ごとに湧くか
 const TRIAL_PER_WAVE  = 2;      // 1回に湧く数
 const TRIAL_SPAWN_MIN = 5.5;    // 湧く距離（近すぎると理不尽になる）
 const TRIAL_SPAWN_MAX = 9.0;
+const TRIAL_SPAWN_WALK = 13;   // 主人公から歩いて何マス以内に湧かせるか（壁の向こうに湧かせない）
+/* 主人公のマスから、歩ける床を TRIAL_SPAWN_WALK マスまで辿った歩数（"x,y" → 歩数） */
+function trialWalkDist(){
+  const fl=W.fl, out=new Map(), q=[[Math.floor(P.x),Math.floor(P.y)]];
+  out.set(q[0][0]+','+q[0][1], 0);
+  for(let h=0;h<q.length;h++){
+    const [x,y]=q[h], d=out.get(x+','+y);
+    if(d>=TRIAL_SPAWN_WALK) continue;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx, ny=y+dy, k=nx+','+ny;
+      if(out.has(k) || !standable(nx+.5, ny+.5)) continue;
+      out.set(k, d+1); q.push([nx,ny]);
+    }
+  }
+  return out;
+}
 /* 枷は5種。どれも「戦い方を変えさせる」物にしてある——
    ただ弱くするだけの枷は、耐える時間が延びるだけで判断が増えない。 */
 /* 暗幕の見え方。層ごとの明かりに関係なく、この2つの距離だけで決まる。 */
@@ -18382,10 +18398,22 @@ function spawnTrialEnemy(){
   const depth=S.run.depth;
   const fams=floorFamilies(depth);
   const lv=depth+Math.floor(depth/6)+1+deathPressureLevel(depth);
-  for(let i=0;i<24;i++){
+  /* 壁の向こう（別の部屋・別の通路）に湧くと、主人公の部屋へ入って来られずに試練が終わらない（2026-12-04 報告）。
+     主人公から歩いて TRIAL_SPAWN_WALK マス以内で行ける床だけにし、まずは見通しの利く所（losClear）から選ぶ。
+     24回で見つからなければ見通しを諦め、それでも無ければ今まで通り */
+  const walk=trialWalkDist();
+  const ok=(x,y,pass)=>{
+    if(!standable(x,y)) return false;
+    if(pass>=2) return true;
+    const d=walk.get(Math.floor(x)+','+Math.floor(y));
+    if(d==null || d>TRIAL_SPAWN_WALK) return false;
+    return pass===1 || losClear(P.x,P.y,x,y);
+  };
+  for(let i=0;i<72;i++){
+    const pass=Math.floor(i/24);
     const ang=rnd()*Math.PI*2, r=rf(TRIAL_SPAWN_MIN, TRIAL_SPAWN_MAX);
     const x=P.x+Math.cos(ang)*r, y=P.y+Math.sin(ang)*r;
-    if(!standable(x,y)) continue;
+    if(!ok(x,y,pass)) continue;
     const a=pick(ARCH), fam=pick(fams.length?fams:[FAMILY[0]]);
     const e={
       x, y, arch:a, fam, lv, elite:rnd()<0.18, aff:[],

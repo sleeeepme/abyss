@@ -452,4 +452,22 @@ R.trialLive = await pg.evaluate(()=>{
   return {threw, enemies:W.enemies.length, ok: threw===null};
 });
 
+/* 2026-12-04：試練の敵が壁の向こう（別の部屋）に湧いて入って来られないことがあった。
+   主人公から歩いて TRIAL_SPAWN_WALK マス以内・見通しの利く所に湧く */
+R.trialSpawnReachable = await pg.evaluate(()=>{
+  let n=0, far=0, noLos=0;
+  for(let seed=1;seed<=24;seed++){
+    TH.run(3+(seed%15),{seed}); setScreen('game');
+    const rm=W.fl.rooms[seed%W.fl.rooms.length]; P.x=rm.x+1.2; P.y=rm.y+1.2;
+    if(!standable(P.x,P.y)) continue;
+    S.run.trial={t:30,max:30,bane:null,wave:1,kills:0,x:P.x,y:P.y};
+    const walk=trialWalkDist();
+    for(let k=0;k<8;k++){ const n0=W.enemies.length; spawnTrialEnemy(); if(W.enemies.length===n0) continue;
+      const e=W.enemies[W.enemies.length-1]; n++;
+      const d=walk.get(Math.floor(e.x)+','+Math.floor(e.y)); if(d==null||d>TRIAL_SPAWN_WALK) far++;
+      if(!losClear(P.x,P.y,e.x,e.y)) noLos++; }
+  }
+  S.run.trial=null;
+  return {n, far, noLos, allReachable: n>100 && far===0, mostlyInSight: noLos<=n*0.05};
+});
 await done(b, errs, R);
