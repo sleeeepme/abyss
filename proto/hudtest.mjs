@@ -511,11 +511,12 @@ R.enemyNameShowsLevel = await pg.evaluate(()=>{
   W.enemies=[e]; e.x=P.x+2; e.y=P.y; e.maxHp=e.hp=999999; e.atkV=0; e.ms=0;
   e.lurk=0; e.dead=false; P.target=e;
   const hits=[]; const orig=window.label;
-  window.label=(t,x,y,c,s)=>{ hits.push({t:String(t), y}); return orig(t,x,y,c,s); };
+  // Lv は英数字用のドット字で [[文字,'en']] の形で渡す（2026-12-04）。文字だけ取り出して比べる
+  window.label=(t,x,y,c,s)=>{ hits.push({t:Array.isArray(t)?t.map(p=>p[0]).join(''):String(t), y}); return orig(t,x,y,c,s); };
   draw();
   window.label=orig;
   const nameAt=hits.find(h=>h.t===e.name);
-  const lvAt  =hits.find(h=>h.t==='Lv.'+e.lv);
+  const lvAt  =hits.find(h=>h.t==='LV.'+e.lv);
   return {name:e.name, lv:e.lv, texts:hits.map(h=>h.t),
           showsName: !!nameAt, showsLevel: !!lvAt,
           levelSitsBelowName: !!(nameAt && lvAt && lvAt.y > nameAt.y),
