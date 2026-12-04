@@ -749,13 +749,14 @@
   /* 画面（街の施設など）の「戻る」は画面下に固定。subhead の中に在るので、
      ボタン自体を fixed にして、下の帯で本文が透けるのを防ぐ。 */
   .screen:has(.subhead .back)::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:11;
-    height:calc(62px + env(safe-area-inset-bottom));background:var(--bg);pointer-events:none;
+    height:calc(68px + env(safe-area-inset-bottom));background:var(--bg);pointer-events:none;
     box-shadow:0 -10px 14px -8px var(--bg)}
   .screen.banner:has(.subhead .back)::after{bottom:calc(50px + env(safe-area-inset-bottom))}
-  .screen:has(.subhead .back){padding-bottom:calc(78px + env(safe-area-inset-bottom))}
-  .screen.banner:has(.subhead .back){padding-bottom:calc(128px + env(safe-area-inset-bottom))}
-  .screen .subhead .back{position:fixed;left:16px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:12;
-    min-width:96px;background:#232a38}
+  .screen:has(.subhead .back){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .screen.banner:has(.subhead .back){padding-bottom:calc(134px + env(safe-area-inset-bottom))}
+  /* 大きさはモーダルの「閉じる」と同じ（2026-12-04 作者指定）：文字16px・上下12px・幅は箱の中いっぱい */
+  .screen .subhead .back{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:12;
+    width:min(calc(100vw - 48px),342px);padding:12px 16px;font-size:16px;background:#232a38}
   .screen.banner .subhead .back{bottom:calc(58px + env(safe-area-inset-bottom))}
   .lost{color:var(--c-relic);font-size:12px;line-height:1.8}
 
