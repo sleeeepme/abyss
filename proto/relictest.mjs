@@ -284,25 +284,35 @@ R.noTrialWhenFull = await pg.evaluate(()=>{
   return {found:n, none:n===0, ok: n===0};
 });
 
-// 3-c. 触れると、枷と報酬を先に見せる
-R.trialModal = await pg.evaluate(()=>{
+// 3-c. 石碑の絵を盤面に描き、アクションボタン1回で試練が始まる。
+const trialPrompt = await pg.evaluate(()=>{
   const f=TH.findTrial();
-  if(!f) return {skipped:true, ok:false};
+  if(!f) throw new Error('試練の石碑が見つからない');
   P.x=W.trial.x; P.y=W.trial.y;
-  openTrial();
-  const txt=el('tr-body').textContent;
-  const bane=trialBaneDef(W.trial.bane);
-  return {depth:f.depth, open:el('m-trial').classList.contains('on'),
-          showsSec: txt.includes(String(TRIAL_SEC)),
-          showsBane: txt.includes(bane.nm),
-          showsPrize: txt.includes('遺物'),
-          ok: el('m-trial').classList.contains('on')
-              && txt.includes(String(TRIAL_SEC)) && txt.includes(bane.nm)};
+  TH.immortal(); TH.clearEnemies();
+  W.seen.forEach(row=>row.fill(1));
+  let monumentDrawn=false;
+  const drawIcon=UI_ICONS.draw;
+  UI_ICONS.draw=(...args)=>{
+    const drawn=drawIcon(...args);
+    if(args[1]==='monument' && drawn) monumentDrawn=true;
+    return drawn;
+  };
+  try{ draw(); }finally{ UI_ICONS.draw=drawIcon; }
+  updateHUD();
+  return {monumentDrawn, prompt:el('prompt').textContent.includes('試練を始める')};
 });
+await pg.tap('#prompt');
+R.trialAction = await pg.evaluate(({monumentDrawn,prompt})=>{
+  const active=trialActive();
+  const immediate=S.screen==='game' && !document.querySelector('.modal.on');
+  const validBane=!!trialBaneDef(S.run.trial?.bane);
+  return {monumentDrawn,prompt,active,immediate,validBane,
+          ok:monumentDrawn && prompt && active && immediate && validBane};
+},trialPrompt);
 
 // 3-d. 始めると敵が湧き続ける
 R.trialSpawns = await pg.evaluate(()=>{
-  startTrial();
   const active=trialActive();
   TH.immortal(); TH.clearEnemies();
   let spawned=0;
@@ -349,7 +359,7 @@ R.trialRewards = await pg.evaluate(()=>{
   const f=TH.findTrial();
   if(!f) return {skipped:true, ok:false};
   P.x=W.trial.x; P.y=W.trial.y;
-  openTrial(); startTrial();
+  startTrial();
   TH.immortal();
   const before=(S.relics||[]).length;
   tickTrial(TRIAL_SEC+0.01);
@@ -383,7 +393,7 @@ R.trialRewardSlotsFull = await pg.evaluate(()=>{
   S.relics = filler.slice();
   S.relicEq = filler.slice();
   P.x=W.trial.x; P.y=W.trial.y;
-  openTrial(); startTrial();
+  startTrial();
   TH.immortal();
   const before = S.relics.length;
   logs.length = 0;
@@ -421,7 +431,7 @@ R.trialEndsOnDescend = await pg.evaluate(()=>{
   const f=TH.findTrial();
   if(!f) return {skipped:true, ok:false};
   P.x=W.trial.x; P.y=W.trial.y;
-  openTrial(); startTrial();
+  startTrial();
   const during=trialActive();
   TH.floor(S.run.depth+1);
   return {during, endedAfter: !trialActive(), cancelled: during && !trialActive(),
@@ -433,7 +443,7 @@ R.trialOncePerStone = await pg.evaluate(()=>{
   const f=TH.findTrial();
   if(!f) return {skipped:true, ok:false};
   P.x=W.trial.x; P.y=W.trial.y;
-  openTrial(); startTrial();
+  startTrial();
   S.run.trial=null;
   const again=nearTrial();
   return {used:W.trial.used, blocked: !again, ok: W.trial.used===true && !again};
@@ -444,7 +454,7 @@ R.trialLive = await pg.evaluate(()=>{
   const f=TH.findTrial();
   if(!f) return {skipped:true, ok:false};
   P.x=W.trial.x; P.y=W.trial.y;
-  openTrial(); startTrial(); TH.immortal();
+  startTrial(); TH.immortal();
   let threw=null;
   try{ stepSim(20, {draw:true, each:(t)=>{ stickDx=Math.cos(t); stickDy=Math.sin(t*1.3); }}); }
   catch(e){ threw=String(e.message); }

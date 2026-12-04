@@ -677,7 +677,7 @@ R.modalPrimaryStaysReachable = await pg.evaluate(async ()=>{
     m.classList.remove('on');
     return {modalId, overflows, sticky, reachableWithoutScrolling:inside};
   };
-  for(const id of ['m-artname','m-stairs','m-ret','m-trial']){
+  for(const id of ['m-artname','m-stairs','m-ret']){
     const r=check(id); if(r) out.push(r);
   }
   const tested=out.length;
@@ -698,7 +698,7 @@ R.modalPrimaryStaysReachable = await pg.evaluate(async ()=>{
    緑の塗りが背景色で潰れて枠だけになり、上下の余白も 8px/2px になっていた。 */
 R.modalPrimaryKeepsItsLook = await pg.evaluate(()=>{
   const rows=[];
-  for(const id of ['m-stairs','m-ret','m-trial','m-clear']){
+  for(const id of ['m-stairs','m-ret','m-clear']){
     const m=document.getElementById(id); if(!m) continue;
     const btn=m.querySelector(':scope > .box > button.primary'); if(!btn) continue;
     m.classList.add('on');
