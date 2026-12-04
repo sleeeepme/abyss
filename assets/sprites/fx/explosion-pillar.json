@@ -1,0 +1,9 @@
+{
+ "frameW": 24,
+ "frameH": 40,
+ "frames": 9,
+ "frameMs": 70,
+ "loop": false,
+ "layout": "horizontal",
+ "scale": "integer-only, nearest"
+}
