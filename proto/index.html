@@ -20494,11 +20494,12 @@ function draw(){
       ctx.globalAlpha=1;
       // 操作ボタンと同じ石碑。台を足元に合わせて盤面に置く。
       ctx.globalAlpha=W.trial.used&&!live ? 0.6 : 1;
-      UI_ICONS.draw(ctx,'monument',sx,sy-TS*0.38,Math.max(16,Math.round(TS/16)*16));
+      const iconY=sy-TS*0.38, iconSize=Math.max(16,Math.round(TS/16)*16);
+      UI_ICONS.draw(ctx,'monument',sx,iconY,iconSize);
       ctx.globalAlpha=1;
       if(Math.hypot(W.trial.x-P.x, W.trial.y-P.y)<8)
         label(W.trial.used?(live?'試練 進行中':'試練 済み'):'試練の石碑',
-              sx, sy+TS*0.86, W.trial.used&&!live?'#5b6072':'#c98adf', 1);
+              sx, iconY+iconSize*7/16+Math.max(9,TS*0.36)/2+3, W.trial.used&&!live?'#5b6072':'#c98adf', 1);
       ctx.restore();
     }
   }
