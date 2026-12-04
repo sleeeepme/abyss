@@ -1262,6 +1262,7 @@
   <h1>誰に与えるか</h1>
   <p class="sub" id="bt-sub"></p>
   <div class="grid" id="bt-list" style="grid-template-columns:1fr"></div>
+  <button id="bt-close" style="margin-top:10px;display:none">閉じる</button>
 </div></div>
 
 <!-- ============ 仲間候補（道中の NPC） ============ -->
@@ -21201,8 +21202,9 @@ function drawBanner(){
   if(b.sub){
     ctx.globalAlpha=a*0.85;
     ctx.font=Math.round(innerWidth*0.030)+'px '+FONT;
-    ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillText(b.sub, innerWidth*0.5+1, cy+45);
-    ctx.fillStyle='#cfd6e4';         ctx.fillText(b.sub, innerWidth*0.5, cy+44);
+    // 見出しとの間は詰める（下線をやめたので、線のぶんの隙間が空いていた。2026-12-04 44→30）
+    ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillText(b.sub, innerWidth*0.5+1, cy+31);
+    ctx.fillStyle='#cfd6e4';         ctx.fillText(b.sub, innerWidth*0.5, cy+30);
   }
   ctx.restore();
   ctx.textBaseline='alphabetic';
@@ -26539,8 +26541,17 @@ function openUseTarget(it){
   S.screen='btarget';
   el('m-bag').classList.remove('on'); el('m-stat').classList.remove('on');
   el('hud').classList.remove('on');
+  renderUseTarget(it);
+}
+/* 選ぶ窓の中身。使ったあとも同じ薬が残っていれば、この窓のまま続けて選べる（2026-12-04 ユーザー指定）。
+   HP は使うたびに描き直す。やめるときは「閉じる」 */
+function renderUseTarget(it){
+  const c=consumDef(it.consum);
+  _utItem=it; _utTargets=[S.hero, ...livingParty()];
+  const left=S.run.loot.filter(x=>isConsum(x) && x.consum===it.consum).length;
   el('m-btarget').querySelector('h1').textContent='誰に使うか';
-  el('bt-sub').textContent = c.nm+'（'+c.desc+'）';
+  el('bt-sub').textContent = c.nm+'（'+c.desc+'）　残り '+left;
+  el('bt-close').style.display='';
   el('bt-list').innerHTML = _utTargets.map((h,i)=>{
     const isP=h===S.hero;
     const col=isP ? '#e8e2d8' : jobDef(h.job).col;
@@ -26566,10 +26577,26 @@ function utTap(e){
   if(!tapAccepted(e)) return;
   if(e.type==='touchend' && e.cancelable) e.preventDefault();
   const h=_utTargets[+n.dataset.ut], it=_utItem;
+  useConsum(it, h); clampHp();
+  // 同じ薬がまだあれば、窓を閉じずに次の相手を選ばせる
+  const next=S.run && S.run.loot.find(x=>isConsum(x) && x.consum===it.consum);
+  if(next){ renderUseTarget(next); return; }
+  utReturn();
+}
+function utClose(e){
+  if(S.screen!=='btarget' || !_utItem) return;
+  if(!e.target || !e.target.closest || !e.target.closest('#bt-close')) return;
+  if(!tapAccepted(e)) return;
+  if(e.type==='touchend' && e.cancelable) e.preventDefault();
+  utReturn();
+}
+document.addEventListener('click', savedAction(utClose), false);
+document.addEventListener('touchend', savedAction(utClose), {passive:false});
+function utReturn(){
   _utItem=null; _utTargets=[];
   el('m-btarget').classList.remove('on');
+  el('bt-close').style.display='none';
   el('m-btarget').querySelector('h1').textContent='誰に与えるか';
-  useConsum(it, h); clampHp();
   // 来た場所へ戻す。持ち物から使ったなら持ち物が開いたまま続けられる
   if(_utPrev==='bag' || _utPrev==='stat'){
     // 来た窓（持ち物／ステータス）へ同じ位置で戻す。薬草が残っていれば続けて押せる

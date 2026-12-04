@@ -161,6 +161,11 @@ assert.deepEqual(await pg.evaluate(()=>({
   remaining:S.run.loot.filter(it=>it.consum==='herb').map(it=>it.uid),
   allyHp:S.hero.party[0].hpNow,heroHp:S.hero.hpNow,
 })),{remaining:[herb.nextUid],allyHp:herb.max/2+herb.max*0.1,heroHp:herb.heroHp});
+// 2026-12-04：同じ薬が残っていれば、選ぶ窓のまま続けて使える。残り数が出て、閉じれば持ち物へ戻る
+assert.equal(await pg.evaluate(()=>S.screen),'btarget');
+assert.match(await pg.locator('#bt-sub').textContent(),/残り 1/);
+await pg.locator('#bt-close').tap();
+assert.equal(await pg.evaluate(()=>S.screen),'bag');
 assert.match(await pg.locator(`#bag-loot [data-uid="${herb.nextUid}"] .nm`).textContent(),/^薬草$/);
 
 // 倉庫が満杯でも既存のスタックに追加でき、タップで1個ずつ持ち込める。

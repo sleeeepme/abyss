@@ -39,18 +39,19 @@ R.herbParty = await pg.evaluate(async ()=>{
   const ally=makeAlly(1,S.hero); S.hero.party=[ally]; ally.hpNow=1; openBag();
   const box=document.querySelector('#m-bag .box'); box.scrollTop=0;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  const res=[];
-  for(let i=0;i<2;i++){
-    document.querySelector('#bag-loot .item').dispatchEvent(new MouseEvent('click',{bubbles:true}));
-    await wait(100);
-    const picker=S.screen==='btarget';
-    document.querySelector('[data-ut="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
-    await wait(800);
-    res.push({picker, back:S.screen==='bag' && document.getElementById('m-bag').classList.contains('on')});
-  }
+  // 2026-12-04：同じ薬が残っている間は選ぶ窓のまま続けて使え、最後の1個を使うと持ち物へ戻る
+  document.querySelector('#bag-loot .item').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  await wait(100);
+  const picker=S.screen==='btarget';
+  document.querySelector('[data-ut="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  await wait(300);
+  const stays=S.screen==='btarget' && /残り 1/.test(document.getElementById('bt-sub').textContent);
+  document.querySelector('[data-ut="1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  await wait(300);
+  const back=S.screen==='bag' && document.getElementById('m-bag').classList.contains('on');
   const left=S.run.loot.filter(x=>x.consum==='herb').length;
   closeBag(); S.hero.party=[];
-  return {picker:res.every(r=>r.picker), back:res.every(r=>r.back), left0:left===0};
+  return {picker, stays, back, left0:left===0};
 });
 // 仲間ありで来た先が持ち物でもステータスでも、同じ窓へ同じ位置で戻る
 R.scrollKept = await pg.evaluate(async ()=>{
@@ -60,6 +61,7 @@ R.scrollKept = await pg.evaluate(async ()=>{
   const y0=box.scrollTop;
   openUseTarget(S.run.loot.find(isConsum));
   document.querySelector('[data-ut="0"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  document.getElementById('bt-close').dispatchEvent(new MouseEvent('click',{bubbles:true}));   // 薬草が残っているので閉じて戻る
   const y1=box.scrollTop; closeBag(); S.hero.party=[];
   return {moved:y0>0, kept:Math.abs(y1-y0)<2};
 });
