@@ -17,7 +17,7 @@ const setup = `
   window.step1=(dt)=>stepSim(dt,{dt});
   window.runUntil=(f,max)=>{ let i=0; while(!f() && i<max){ step1(1/30); i++; } return i; };`;
 
-/* 流れ：全脚破壊→0.8秒→溜め1.0秒→画面停止0.5秒→光線 0.4667秒×6片道（約2.8秒）→隙。主人公は扇の中（右5マス） */
+/* 流れ：全脚破壊→0.8秒→溜め1.0秒→画面停止0.5秒→光線 0.1556秒×6片道（約0.93秒）→隙。主人公は扇の中（右5マス） */
 R.flow = await pg.evaluate((setup)=>{
   eval(setup); centerRow(); breakLegs(4);
   P.x=E.x+5; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy+0.2;
@@ -37,7 +37,7 @@ R.flow = await pg.evaluate((setup)=>{
   // 薙ぎ払い
   const legsSeen=new Set(), angs=[]; let n2=0;
   while(E.sweep && n2<400){ legsSeen.add(E.sweep.leg); angs.push(eyesweepAngle(E.sweep)); step1(1/30); n2++; }
-  out.sweepSecs=Math.abs(n2/30-m.dur*m.legs)<0.15 && Math.abs(m.dur*m.legs-2.8)<0.01;
+  out.sweepSecs=Math.abs(n2/30-m.dur*m.legs)<0.15 && Math.abs(m.dur*m.legs-0.9336)<0.01;
   out.sixLegs=legsSeen.size===6 && m.legs===6;
   let cont=true, turns=0; for(let i=1;i<angs.length;i++){ if(Math.abs(angs[i]-angs[i-1])>m.arc*Math.PI/180*(1/30)/m.dur*1.05+1e-6) cont=false; if(i>1 && (angs[i]-angs[i-1])*(angs[i-1]-angs[i-2])<0) turns++; }
   out.noStopAtTurn=cont && turns===5;                       // 6片道＝折り返し5回、角度は連続
@@ -152,7 +152,7 @@ R.draw = await pg.evaluate((setup)=>{
   try{
     runUntil(()=>E.cast, 120); stepSim(0.5,{draw:true}); out.tele=true;
     runUntil(()=>S.run.sweepFx, 60); stepSim(0.1,{draw:true}); out.frozen=!!S.run.sweepFx;
-    runUntil(()=>!S.run.sweepFx, 60); stepSim(0.3,{draw:true}); out.beam=!!E.sweep; stepSim(1.0,{draw:true}); out.beamMid=!!E.sweep;
+    runUntil(()=>!S.run.sweepFx, 60); stepSim(0.15,{draw:true}); out.beam=!!E.sweep; stepSim(0.3,{draw:true}); out.beamMid=!!E.sweep;
     out.moves=!E.moves.includes('eyesweep');
   }catch(err){ out.threw=String(err&&err.message||err).slice(0,100); }
   return out;
