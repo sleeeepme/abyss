@@ -389,6 +389,7 @@
   #buildings .bld-effect{color:#fff}
   #buildings .bld-values{white-space:nowrap}
   #buildings .bld-next{color:#7fe0c0}
+  .item-title-icon{font-size:16px;margin-inline-end:4px}
   .item.eq{outline:1px solid #3d7a5c}
   /* レア度の札：左の帯ではなく、札そのもの（縁と地）をレア度の色にする（2026-10-12 ユーザー要望） */
   .item.rc{border-width:2px;border-color:color-mix(in srgb,var(--rc) 62%,var(--line));padding-left:10px;
@@ -1120,7 +1121,6 @@
 <div class="screen" id="scr-stash">
   <div class="subhead"><button class="back" data-back="1">‹ 戻る</button>
     <h1>倉庫</h1><span class="gold" id="stash-gold"></span></div>
-  <p class="sub">タップで装備。倉庫の中身はロストしても残る。</p>
   <h2>装備中 <span style="color:var(--dim);font-weight:400;font-size:12px">タップで外す</span></h2>
   <div class="grid" id="stash-equip"></div>
   <h2>保管 <span style="color:var(--dim);font-weight:400;font-size:12px" id="stashcount"></span></h2>
@@ -3200,7 +3200,7 @@ function itemIcon(it){
    以前は種別が真ん中にあって（「鋭利な剣の守護」）、
    一番知りたい「これは何なのか」が語の途中に埋まっていた。
    日本語は最後の名詞が主役なので、種別を末尾に置くほうが読み下しやすい。 */
-function itemName(it, {upgradeSuffix=false, upgradePreview=false}={}){
+function itemName(it, {upgradePreview=false}={}){
   // ユーザー要望「ドロップしたアイテムアイコンに絵が入ったので表示名に
   // 入れている絵文字をなくす」への対応。以前は itemIcon(it) を行頭に
   // 付けていたが、盤面の実際のアイコンと二重表示になるので外した。
@@ -3222,10 +3222,13 @@ function itemName(it, {upgradeSuffix=false, upgradePreview=false}={}){
   const cm=charmAffs(it).map(a=>a.nm);
   const c=cm.length ? cm.join('')+'の' : '';
   const upgrade=upgradePreview ? `+${it.up||0}→${(it.up||0)+1}` : it.up ? '+'+it.up : '';
-  return (upgrade && !upgradeSuffix ? upgrade+' ' : '')
-       + c + (p?p.nm:'') + (s?s.nm+'の':'') + it.nm
-       + (upgradeSuffix ? upgrade : '')
+  return c + (p?p.nm:'') + (s?s.nm+'の':'') + it.nm + upgrade
        + (isBroken(it)?'（破損）':'');
+}
+// 盤面の名前やログは文字列のまま。アイテムカードでは先頭にドット絵を添える。
+function itemTitle(it){
+  const icon=itemIcon(it);
+  return (icon ? `<span class="item-title-icon" aria-hidden="true">${icon}</span>` : '')+itemName(it);
 }
 /* ---------- 個体差を値段に乗せる ----------
    itemValue はレア度と ilvl しか見ていなかった。
@@ -17766,7 +17769,7 @@ function renderKeep(){
       const on=_keepSel.has(it.uid);
       return `<div class="item rc" data-keep="${it.uid}"
         style="--rc:${RARCOL[it.rar]};${on?'':'opacity:.45'}">
-        <div class="nm" style="color:${RARCOL[it.rar]}">${on?'◆ ':'　'}${itemName(it)}</div>
+        <div class="nm" style="color:${RARCOL[it.rar]}">${on?'◆ ':'　'}${itemTitle(it)}</div>
         <div class="af">${itemSubLine(it)}</div>
         <div class="af">${affLines(it).join('<br>')}</div>
         <div class="af" style="color:${on?'#7fe0c0':'#d6b34a'}">
@@ -18469,7 +18472,7 @@ function renderMerchant(){
         const col=isConsum(it) ? ((consumDef(it.consum)||{}).col||'#7fe0c0') : RARCOL[it.rar];
         const afford=g>=it.price;
         return `<div class="item rc" data-mbuy="${it.uid}" style="--rc:${col};opacity:${afford?1:0.5}">
-          <div class="nm" style="color:${col}">${itemName(it)}${stackCountHTML(count)}</div>
+          <div class="nm" style="color:${col}">${itemTitle(it)}${stackCountHTML(count)}</div>
           <div class="af">${itemSubLine(it)}</div>
           <div class="af">${affLines(it).join('<br>')}</div>
           <div class="af" style="color:${afford?'#d6b34a':'#e0705a'}">${it.price} G</div>
@@ -23167,7 +23170,7 @@ function itemHTML(it, showEq, opt){
   const locked = opt.lockUnident && !it.ident;
   return '<div class="item rc'+(eqd?' eq':'')+(locked?' locked':'')+'" data-uid="'+it.uid+'" '+
     'style="--rc:'+col+'">'+
-    '<div class="nm" style="color:'+col+'">'+itemName(it)
+    '<div class="nm" style="color:'+col+'">'+itemTitle(it)
     +(opt.showNew?'<span class="item-new">NEW</span>':'')+stackCountHTML(opt.count)+'</div>'+
     '<div class="af">'+(opt.subLine || itemSubLine(it))+(locked?' ・装備不可':'')+'</div>'+
     '<div class="af">'+affLines(it).join('<br>')+'</div>'+
@@ -23815,7 +23818,7 @@ bindRowTap(el('scr-mem'), '[data-mem]', t=>{
 function shopHTML(it,count){
   const col=RARCOL[it.rar], afford=S.gold>=it.price;
   return `<div class="item rc" data-buy="${it.uid}" style="--rc:${col};opacity:${afford?1:0.5}">
-    <div class="nm" style="color:${col}">${itemName(it)}${stackCountHTML(count)}</div>
+    <div class="nm" style="color:${col}">${itemTitle(it)}${stackCountHTML(count)}</div>
     <div class="af">${itemSubLine(it)}</div>
     <div class="af">${affLines(it).join('<br>')}</div>
     <div class="af" style="color:${afford?'#d6b34a':'#5c6479'};font-weight:700">${it.price} G</div>
@@ -24621,7 +24624,7 @@ function renderAllyEquip(){
   };
   el('ae-worn').innerHTML = worn.length
     ? worn.map(it=>`<div class="item rc" data-aeoff="${it.uid}" style="--rc:${RARCOL[it.rar]}">
-        <div class="nm" style="color:${RARCOL[it.rar]}">${itemName(it)}</div>
+        <div class="nm" style="color:${RARCOL[it.rar]}">${itemTitle(it)}</div>
         <div class="af">${itemSubLine(it)}</div>
         <div class="af">${affLines(it).join('<br>')}</div></div>`).join('')   // 「外すと」の差分は出さない（2026-12-02 作者指定）
     : '<div class="empty">素手</div>';
@@ -24659,7 +24662,7 @@ function renderAllyEquip(){
   el('ae-note').innerHTML = '';   // 渡せる物の説明文は出さない（2026-12-02 作者指定）
   el('ae-src').innerHTML = src.length
     ? src.map(it=>`<div class="item rc" data-aeon="${it.uid}" style="--rc:${RARCOL[it.rar]}">
-        <div class="nm" style="color:${RARCOL[it.rar]}">${itemName(it)}</div>
+        <div class="nm" style="color:${RARCOL[it.rar]}">${itemTitle(it)}</div>
         <div class="af">${itemSubLine(it)}</div>
         <div class="af">${affLines(it).join('<br>')}</div>
         <div class="af aediff">${aeDiff(it)}</div></div>`).join('')
@@ -24810,7 +24813,7 @@ function renderForge(){
     return;
   }
   const lv=it.up||0, nextLv=lv+1, maxed=lv>=UP_MAX;
-  const name=itemName(it,{upgradeSuffix:true,upgradePreview:!maxed});
+  const name=itemName(it,{upgradePreview:!maxed});
   el('fg-item').innerHTML=`<div class="fg-equipment-name">${itemIcon(it)}<b>${name}</b></div>`;
 
   const c=upCheck(it, mid);
@@ -24864,7 +24867,7 @@ function renderForgeFix(mid){
     return `<button type="button" class="ghost fg-repair-row" data-fg-repair="${slot}"
         aria-pressed="${selected}" ${repairable.has(it)?'':'disabled'}>
       <span aria-hidden="true">${selected?'✓':''}</span>
-      <span class="fg-repair-name${broken?' fg-repair-broken':''}">${itemName(it,{upgradeSuffix:true})}</span>
+      <span class="fg-repair-name${broken?' fg-repair-broken':''}">${itemTitle(it)}</span>
       <span class="fg-durability"><span class="fg-durability-label">耐久値:</span> <span class="${durClass}">${dur}</span></span>
     </button>`;
   }).join('') || '<div class="empty">装備している物がない</div>';
@@ -24952,7 +24955,7 @@ function repairAllCost(){ return repairables().reduce((a,it)=>a+repairCost(it),0
 function repairHTML(it){
   const col=RARCOL[it.rar], cost=repairCost(it), afford=S.gold>=cost;
   return `<div class="item rc" data-fix="${it.uid}" style="--rc:${col};opacity:${afford?1:0.5}">
-    <div class="nm" style="color:${col}">${itemName(it)}</div>
+    <div class="nm" style="color:${col}">${itemTitle(it)}</div>
     <div class="af">${durIcon(it)}</div>
     <div class="af" style="color:${afford?'#d6b34a':'#5c6479'};font-weight:700">修理 ${cost} G</div>
   </div>`;
@@ -26044,7 +26047,7 @@ function wearCandidates(it){
 let _wearItem=null;
 function openWearPick(it){
   _wearItem=it;
-  el('wear-sub').innerHTML = itemName(it);
+  el('wear-sub').innerHTML = itemTitle(it);
   el('wear-list').innerHTML = wearCandidates(it).map(h=>{
     const isHero = h===S.hero;
     const j = isHero ? null : jobDef(h.job);
