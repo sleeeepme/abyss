@@ -1129,20 +1129,13 @@
 <div class="screen" id="scr-tavern">
   <div class="subhead"><button class="back" data-back="1">‹ 戻る</button>
     <h1>酒場</h1><span class="gold" id="tavern-gold"></span></div>
-  <p class="sub">アビスに潜る者は<b>探索者</b>と登録される。金を払えば連れて行ける。<br>
-    <b style="color:#7fe0c0">酒場にいる間はあなたが死んでも失われない。</b></p>
-
-  <h2>いま連れている <span style="color:var(--dim);font-weight:400;font-size:12px">タップで預ける</span></h2>
-  <p class="sub">預けた仲間は酒場で待つ。<b style="color:#7fe0c0">ここに置いていけば、あなたが死んでも失われない。</b></p>
+  <h2>いま連れている</h2>
   <div class="grid" id="tavernparty"></div>
 
-  <h2>連れ帰った者 <span style="color:#7fe0c0;font-weight:400;font-size:12px">半額</span></h2>
-  <p class="sub">生きて帰った相手は、装備もレベルも恩寵も持ったまま休んでいる。</p>
+  <h2>連れ帰った者</h2>
   <div class="grid" id="tavernlist"></div>
 
-  <h2>流れ者 <span style="color:var(--dim);font-weight:400;font-size:12px">帰るたびに入れ替わる・定価</span></h2>
-  <p class="sub">アビスに用のある者は毎日この街に着く。<br>
-    <span style="font-size:12px">上位職（聖騎士・召喚士・大魔導士）は割高。</span></p>
+  <h2>流れ者</h2>
   <div class="grid" id="tavernpool"></div>
   <div style="height:24px"></div>
 </div>
@@ -23730,7 +23723,7 @@ function renderTavern(){
     : '<div class="empty">いま連れている仲間はいない</div>';
   el('tavernlist').innerHTML = st.length
     ? st.slice().reverse().map(tavernRow).join('')
-    : '<div class="empty">連れ帰った者はいない<br><span style="font-size:12px">生きて帰れば、次からは半額で連れて行ける</span></div>';
+    : '<div class="empty">連れ帰った者はいない</div>';
   el('tavernpool').innerHTML = pool.length
     ? pool.map(tavernRow).join('')
     : '<div class="empty">今日は誰も来ていない</div>';
