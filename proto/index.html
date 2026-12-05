@@ -21133,8 +21133,12 @@ function draw(){
   /* 貯めておいた仲間のHPバーをここでまとめて描く。
      主人公より後＝誰のキャラ絵よりも上になる。 */
   allyBars.forEach(bar=>{
-    ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(bar.sx-bar.R,bar.sy-bar.R-9,bar.R*2,3.5);
-    ctx.fillStyle=bar.col; ctx.fillRect(bar.sx-bar.R,bar.sy-bar.R-9,bar.R*2*bar.pct,3.5);
+    const x=Math.round(bar.sx-bar.R), y=Math.round(bar.sy-bar.R-9);
+    const w=Math.round(bar.R*2), h=4;
+    ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(x,y,w,h);
+    ctx.fillStyle=bar.col; ctx.fillRect(x,y,Math.round(w*bar.pct),h);
+    ctx.strokeStyle='#000'; ctx.lineWidth=1;
+    ctx.strokeRect(x-.5,y-.5,w+1,h+1);
   });
   // 採用済みの武器別攻撃と、実属性で決まるヒットエフェクト。
   W.fx.forEach(f=>{ if(f.t==='swing') drawSwing(f, camX, camY); });
