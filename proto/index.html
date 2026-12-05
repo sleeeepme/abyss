@@ -550,7 +550,10 @@
     line-height:1.4;text-align:center;background:#171c26;cursor:pointer}
   .fgwho b{display:block;font-size:12px}
   .fgwho.on{background:#1e2634}
-  #m-forge .box > h1{margin-bottom:10px}
+  #m-forge{justify-content:flex-start;padding-top:max(12px,env(safe-area-inset-top))}
+  #m-forge .box > h1{margin-bottom:6px}
+  #fg-purse{display:flex;justify-content:center;flex-wrap:wrap;gap:3px 10px;margin:0 0 10px;
+    font-size:12px;color:var(--dim);line-height:1.5}
   #m-forge .card{padding:8px 12px;text-align:left;line-height:1.55}
   .fg-split{display:flex;flex-wrap:wrap;gap:2px 14px}
   .fg-separator{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
@@ -1328,6 +1331,7 @@
 <!-- ============ 打ち直し（街の鍛冶屋 / 道中の露天の鍛冶場で共用） ============ -->
 <div class="modal" id="m-forge"><div class="box">
   <h1 id="fg-title"><i class="pi pi-forge"></i> 鍛冶屋</h1>
+  <div id="fg-purse" aria-label="所持素材とゴールド"></div>
   <div id="fg-who"></div>
   <div class="card">
     <div id="fg-item"></div>
@@ -3105,7 +3109,7 @@ function itemIcon(it){
    以前は種別が真ん中にあって（「鋭利な剣の守護」）、
    一番知りたい「これは何なのか」が語の途中に埋まっていた。
    日本語は最後の名詞が主役なので、種別を末尾に置くほうが読み下しやすい。 */
-function itemName(it){
+function itemName(it, {upgradeSuffix=false}={}){
   // ユーザー要望「ドロップしたアイテムアイコンに絵が入ったので表示名に
   // 入れている絵文字をなくす」への対応。以前は itemIcon(it) を行頭に
   // 付けていたが、盤面の実際のアイコンと二重表示になるので外した。
@@ -3126,8 +3130,10 @@ function itemName(it){
      切ってよいのは数ではなく、読めなさのほうだった。 */
   const cm=charmAffs(it).map(a=>a.nm);
   const c=cm.length ? cm.join('')+'の' : '';
-  return (it.up?'+'+it.up+' ':'')
+  const upgrade=it.up ? '+'+it.up : '';
+  return (upgrade && !upgradeSuffix ? upgrade+' ' : '')
        + c + (p?p.nm:'') + (s?s.nm+'の':'') + it.nm
+       + (upgradeSuffix ? upgrade : '')
        + (isBroken(it)?'（破損）':'');
 }
 /* ---------- 個体差を値段に乗せる ----------
@@ -24496,8 +24502,8 @@ function forgeHolder(){
 function forgeCandidates(){
   return [S.hero, ...livingParty()].filter(Boolean);
 }
-function oreLine(mid){
-  return ORES.map(o=>`<span style="color:${o.col}">${o.nm} ${orePurse(o.id, mid)}</span>`).join('　');
+function oreLine(mid, separator='　'){
+  return ORES.map(o=>`<span style="color:${o.col}">${o.nm} ${orePurse(o.id, mid)}</span>`).join(separator);
 }
 function forgeTarget(){
   const h=forgeHolder();
@@ -24541,11 +24547,14 @@ function renderForge(){
   const mid=_forgeMid, it=forgeTarget(), h=forgeHolder();
   renderForgeWho();
   el('fg-title').innerHTML = mid ? '<i class="pi pi-fire"></i> 鍛冶場' : '<i class="pi pi-forge"></i> 鍛冶屋';
+  const purse=mid ? (S.run?.gold||0) : S.gold;
+  el('fg-purse').innerHTML=`<span>所持</span>${oreLine(mid,'')}<span class="gold">${purse} G</span>`;
+  el('fg-cost').hidden=!upgradable(it);
   if(!upgradable(it)){
     el('fg-item').innerHTML = '<div style="color:var(--dim)">'
       + (h!==S.hero ? h.name+'は' : '')
       + (it ? '鑑定済みの武器でなければ鍛えられない。' : '武器を装備していない。') + '</div>';
-    el('fg-cost').innerHTML = '<div class="row"><span>'+oreLine(mid)+'</span></div>';
+    el('fg-cost').innerHTML = '';
     const b0=el('fg-do'); b0.textContent='鍛えられない'; b0.className='ghost';
     renderForgeFix(mid);          // 鍛えられない武器でも、傷んでいれば直せる
     return;
@@ -24556,7 +24565,7 @@ function renderForge(){
   const skills=sk.map(k=>`<div style="color:${k.col}"><b>${k.nm}</b> <span style="color:var(--dim);font-size:12px">${k.desc(it)}</span></div>`).join('');
   const milestone=next===undefined ? '' : `<div style="color:#d6b34a;font-size:12px">+${next} で技を追加（ランダム）</div>`;
   el('fg-item').innerHTML =
-    `<div><b>${itemName(it)}</b></div>
+    `<div><b>${itemName(it,{upgradeSuffix:true})}</b></div>
      <div class="row fg-split" style="justify-content:flex-start">
        <span><span class="k">攻撃力:</span> ${Math.round(it.atk*(1+lv*UP_ATK_PER))}</span>
        ${it.durMax?`<span><span class="k">耐久:</span> ${Math.max(0,it.dur)} / ${it.durMax}</span>`:''}
@@ -24564,7 +24573,6 @@ function renderForge(){
     + (skills||milestone ? `<div class="fg-separator">${skills}${milestone}</div>` : '');
 
   const c=upCheck(it, mid);
-  const purse = mid ? (S.run?S.run.gold:0) : S.gold;
   if(lv>=UP_MAX){
     el('fg-cost').innerHTML = '<div style="color:#7fe0c0">上限 +'+UP_MAX+' に達している。</div>';
   }else{
@@ -24572,11 +24580,10 @@ function renderForge(){
     const okOre = orePurse(g.id,mid)>=need, okGold = purse>=gold;
     el('fg-cost').innerHTML =
       `<div class="row"><b>強化 +${lv} → +${lv+1}</b></div>`
-    + `<div class="row"><span style="color:${g.col}">${g.nm} ×${need}</span>
-         <span style="color:${okOre?'#7fe0c0':'#e0705a'}">所持 ${orePurse(g.id,mid)}</span></div>`
-    + `<div class="row"><span style="color:#d6b34a">${gold} G</span>
-         <span style="color:${okGold?'#7fe0c0':'#e0705a'}">所持 ${purse}</span></div>`
-    + `<div class="row fg-separator"><span>${oreLine(mid)}</span></div>`;
+    + `<div class="row fg-split" style="justify-content:flex-start">
+         <span style="color:${okOre?g.col:'#e0705a'}">${g.nm} ×${need}</span>
+         <span style="color:${okGold?'#d6b34a':'#e0705a'}">${gold} G</span>
+       </div>`;
   }
   const b=el('fg-do');
   b.textContent = c.ok ? '鍛える' : (c.why||'鍛えられない');
@@ -24605,13 +24612,13 @@ function renderForgeFix(mid){
     const n=repairOreCost(it), br=isBroken(it);
     return `<div class="row"><span class="k" style="color:${br?'#c4433f':''}">
         ${SLOTNM[it.slot]}${br?'（破損）':''}</span>
-      <span>${itemName(it)}
+      <span>${itemName(it,{upgradeSuffix:true})}
         <span style="color:var(--dim);font-size:12px">　${Math.max(0,it.dur)}/${it.durMax}　黒鉄 ×${n}</span></span></div>`;
   }).join('');
   const anyBroken=list.some(isBroken);
   btn.textContent = c.ok
     ? `${anyBroken?'壊れた装備を直す':'装備を修理する'}（${list.length}点・黒鉄 ×${c.need}）`
-    : `修理には黒鉄 ×${c.need}（所持 ${oreAnyTotal(mid)}）`;
+    : `修理には黒鉄 ×${c.need} が必要`;
   btn.className = c.ok ? (anyBroken?'primary':'') : 'ghost';
 }
 bindRowTap(el('fg-who'), '[data-fgwho]', t=>{
