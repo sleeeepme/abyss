@@ -560,9 +560,18 @@
   .fg-stat-next{color:#7fe0c0}
   .fg-split{display:flex;flex-wrap:wrap;gap:2px 14px}
   .fg-separator{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
-  #fg-fix{position:static;box-shadow:none;margin-top:6px}
-  #fg-fixnote{margin-top:6px}
-  #fg-fixnote summary{cursor:pointer;color:#fff}
+  #m-forge .fg-panel{margin:8px 0 0}
+  #m-forge .fg-panel .card{margin-bottom:6px}
+  #m-forge .box > .foot{margin-top:6px;padding-top:4px;box-shadow:none}
+  #m-forge .fg-panel h2{margin:0 0 6px;text-align:left}
+  #m-forge .fg-panel > button{margin:0}
+  #m-forge #fg-fixlist{display:grid;gap:4px;padding:4px 8px}
+  #fg-fixlist .fg-repair-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;
+    gap:6px;align-items:center;min-height:40px;margin:0;padding:6px 8px;font-size:12px;
+    text-align:left;line-height:1.4}
+  #fg-fixlist .fg-repair-row[aria-pressed="true"]{background:#244439;border-color:#6eb898;color:#fff}
+  #fg-fixlist .fg-repair-name{overflow-wrap:anywhere}
+  #fg-fixlist .fg-durability{white-space:nowrap;font-variant-numeric:tabular-nums}
   /* top は layoutHud() が毎回入れ直す。この 150px は初期値でしかない。 */
   /* 枠も背景も持たせない。数秒で消える1行なので、囲むと「常設のUI」に見えてしまう。
      背景が無くても読めるように、黒フチだけは濃いめに残す。 */
@@ -1336,17 +1345,20 @@
   <h1 id="fg-title"><i class="pi pi-forge"></i> 鍛冶屋</h1>
   <div id="fg-purse" aria-label="所持素材とゴールド"></div>
   <div id="fg-who"></div>
-  <div class="card">
-    <div id="fg-item"></div>
-    <div id="fg-cost"></div>
-    <div id="fg-stats" class="fg-separator"></div>
-  </div>
-  <button class="primary" id="fg-do" style="position:static;box-shadow:none">鍛える</button>
-  <button id="fg-fix">修理</button>
-  <details class="card" id="fg-fixnote" hidden>
-    <summary id="fg-fixsummary">修理対象</summary>
-    <div id="fg-fixlist"></div>
-  </details>
+  <section class="fg-panel" aria-labelledby="fg-up-title">
+    <h2 id="fg-up-title">強化</h2>
+    <div class="card">
+      <div id="fg-item"></div>
+      <div id="fg-cost"></div>
+      <div id="fg-stats" class="fg-separator"></div>
+    </div>
+    <button class="primary" id="fg-do">鍛える</button>
+  </section>
+  <section class="fg-panel" aria-labelledby="fg-repair-title">
+    <h2 id="fg-repair-title">修理</h2>
+    <div class="card" id="fg-fixlist"></div>
+    <button id="fg-fix">修理する</button>
+  </section>
   <button class="ghost" id="fg-close">閉じる</button>
 </div></div>
 
@@ -3242,9 +3254,7 @@ function doRepairWithOre(it, mid){
    （防具は被弾ごと、装飾品は階を降りるごとに減るので、消耗が速い）。
    壊れた鎧を着たまま深部を歩くのは、武器が鈍っているのと同じかそれ以上に危ない。
 
-   まとめて直すのは、1枠ずつ選ばせても判断が生まれないから。
-   「どれを直すか」は面白い問いに見えて、実際には全部直したいだけで、
-   ただタップが増える。値段は合計で、足りなければ何も減らさない。 */
+   選んだ装備をまとめて直せる。費用は合計し、足りなければ何も消費しない。 */
 const REPAIR_SLOTS=['weapon','armor','shield','accessory'];
 function repairablesOf(h){
   if(!h) return [];
@@ -3254,15 +3264,15 @@ function repairablesOf(h){
 function repairAllOreCost(h){
   return repairablesOf(h).reduce((n,it)=>n+repairOreCost(it), 0);
 }
-function repairAllCheck(h, mid){
-  const list=repairablesOf(h);
+function repairAllCheck(h, mid, selected=null){
+  const list=repairablesOf(h).filter(it=>!selected || selected.has(it));
   if(!list.length) return {ok:false, why:'傷んでいる装備は無い', need:0, list};
-  const need=repairAllOreCost(h);
+  const need=list.reduce((n,it)=>n+repairOreCost(it),0);
   if(oreAnyTotal(mid) < need) return {ok:false, why:'黒鉄が足りない', need, list};
   return {ok:true, need, list};
 }
-function doRepairAll(h, mid){
-  const c=repairAllCheck(h, mid);
+function doRepairAll(h, mid, selected=null){
+  const c=repairAllCheck(h, mid, selected);
   if(!c.ok) return c;
   if(!payOreAny(c.need, mid)) return {ok:false, why:'黒鉄が足りない', need:c.need};
   const names=c.list.map(it=>itemName(it));
@@ -24499,6 +24509,7 @@ let _forgeMid=false;
    以前は S.hero.equip.weapon 固定だった。仲間の武器は拾った物のまま一生使うことになり、
    「装備を渡せる」と言いながら、その装備を育てる手段だけが無い状態だった。 */
 let _forgeWho=null;
+const _forgeRepairs=new Set();
 function forgeHolder(){
   if(_forgeWho==null) return S.hero;
   return party().find(a=>a.uidA===_forgeWho && !a.dead) || S.hero;
@@ -24538,6 +24549,7 @@ function openForge(mid){
   if(!S.hero) return;
   _forgeMid=!!mid;
   _forgeWho=null;        // 開くたびに自分へ戻す（前回の選択が残っていると誤爆する）
+  _forgeRepairs.clear();
   if(mid){ S.screen='forge'; el('hud').classList.remove('on'); }
   renderForge();
   el('m-forge').classList.add('on');
@@ -24608,40 +24620,46 @@ function renderForge(){
    「鍛えるには足りないが直すには足りる」が普通に起きるので、
    1つのボタンに詰めると、どちらができないのかが伝わらない。 */
 function renderForgeFix(mid){
-  const btn=el('fg-fix'), h=forgeHolder();
-  const c=repairAllCheck(h, mid);
-  const list=c.list||[];
-  const note=el('fg-fixnote');
-  btn.hidden=!list.length;
-  note.hidden=!list.length;
-  if(!list.length){
-    btn.textContent='傷んでいる装備は無い';
-    btn.className='ghost';
-    note.open=false;
-    return;
-  }
-  // 何を直すのかを行で見せる。合計だけ出しても、何が傷んでいるのか分からない。
-  el('fg-fixsummary').textContent='修理対象（'+list.length+'点）';
-  el('fg-fixlist').innerHTML = list.map(it=>{
-    const n=repairOreCost(it), br=isBroken(it);
-    return `<div class="row"><span class="k" style="color:${br?'#c4433f':''}">
-        ${SLOTNM[it.slot]}${br?'（破損）':''}</span>
-      <span>${itemName(it,{upgradeSuffix:true})}
-        <span style="color:var(--dim);font-size:12px">　${Math.max(0,it.dur)}/${it.durMax}　黒鉄 ×${n}</span></span></div>`;
-  }).join('');
-  const anyBroken=list.some(isBroken);
-  btn.textContent = c.ok
-    ? `${anyBroken?'壊れた装備を直す':'装備を修理する'}（${list.length}点・黒鉄 ×${c.need}）`
-    : `修理には黒鉄 ×${c.need} が必要`;
-  btn.className = c.ok ? (anyBroken?'primary':'') : 'ghost';
+  const btn=el('fg-fix'), h=forgeHolder(), box=el('fg-fixlist');
+  const gear=REPAIR_SLOTS.map(slot=>[slot,h?.equip[slot]]).filter(([,it])=>it);
+  const repairable=new Set(repairablesOf(h));
+  for(const it of _forgeRepairs) if(!repairable.has(it)) _forgeRepairs.delete(it);
+  const focusSlot=box.contains(document.activeElement) ? document.activeElement.dataset.fgRepair : null;
+  box.innerHTML=gear.map(([slot,it])=>{
+    const selected=_forgeRepairs.has(it);
+    const dur=it.durMax ? Math.max(0,it.dur)+'/'+it.durMax : '—';
+    return `<button type="button" class="ghost fg-repair-row" data-fg-repair="${slot}"
+        aria-pressed="${selected}" ${repairable.has(it)?'':'disabled'}>
+      <span aria-hidden="true">${selected?'✓':''}</span>
+      <span class="fg-repair-name">${itemName(it,{upgradeSuffix:true})}</span>
+      <span class="fg-durability" style="color:${isBroken(it)?'#e0705a':'var(--dim)'}">${dur}</span>
+    </button>`;
+  }).join('') || '<div class="empty">装備している物がない</div>';
+  if(focusSlot) box.querySelector(`[data-fg-repair="${focusSlot}"]`)?.focus({preventScroll:true});
+
+  const c=repairAllCheck(h,mid,_forgeRepairs);
+  btn.disabled=!c.ok;
+  btn.className=c.ok?'primary':'ghost';
+  btn.textContent=c.list.length
+    ? `修理する（${c.list.length}点・黒鉄 ×${c.need}${c.ok?'':'・不足'}）`
+    : repairable.size ? '修理する装備を選ぶ' : '傷んでいる装備は無い';
 }
+bindRowTap(el('fg-fixlist'), '[data-fg-repair]', t=>{
+  const it=forgeHolder()?.equip[t.dataset.fgRepair];
+  if(!repairOreCost(it)) return;
+  if(_forgeRepairs.has(it)) _forgeRepairs.delete(it);
+  else _forgeRepairs.add(it);
+  renderForgeFix(_forgeMid);
+});
 bindRowTap(el('fg-who'), '[data-fgwho]', t=>{
-  _forgeWho = t.dataset.fgwho==='me' ? null : +t.dataset.fgwho;
+  const who=t.dataset.fgwho==='me' ? null : +t.dataset.fgwho;
+  if(who!==_forgeWho) _forgeRepairs.clear();
+  _forgeWho=who;
   renderForge();
 });
 bindTap(el('fg-fix'), ()=>{
   const h=forgeHolder();
-  const r=doRepairAll(h, _forgeMid);
+  const r=doRepairAll(h, _forgeMid, _forgeRepairs);
   if(!r.ok){ if(_forgeMid && r.why) log(r.why); renderForge(); return; }
   if(_forgeMid){
     const who = h!==S.hero ? h.name+'の' : '';

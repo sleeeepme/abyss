@@ -93,6 +93,7 @@ R.repairUI = await pg.evaluate(()=>{
   W.forge={x:P.x, y:P.y, seed:0};
   interact();                                   // 鍛冶場が開く
   const opened=TH.open('m-forge');
+  el('fg-fixlist').querySelector('[data-fg-repair="weapon"]').click();
   const label=el('fg-fix').textContent;
   const enabled=el('fg-fix').className!=='ghost';
   el('fg-fix').dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -418,6 +419,7 @@ R.live = await pg.evaluate(()=>{
     P.x=W.forge.x; P.y=W.forge.y;
     interact();
     const forgeOpen=TH.open('m-forge');
+    el('fg-fixlist').querySelector('[data-fg-repair="weapon"]')?.click();
     el('fg-fix').dispatchEvent(new MouseEvent('click',{bubbles:true}));
     const repaired=S.hero.equip.weapon.dur===S.hero.equip.weapon.durMax;
     closeForge();
