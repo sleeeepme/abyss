@@ -390,7 +390,9 @@
   #buildings .bld-values{white-space:nowrap}
   #buildings .bld-next{color:#7fe0c0}
   /* アイテムの原画は16×16。名前横は等倍にし、段違いの画素を作らない。 */
-  .item-title-icon{display:inline-flex;vertical-align:middle;font-size:16px;margin-inline-end:4px}
+  .item-title{display:inline-flex;align-items:center;gap:4px;max-width:100%;vertical-align:middle}
+  .item-title-icon{display:flex;flex:none;font-size:16px;line-height:0}
+  .item-title-text{min-width:0;overflow-wrap:anywhere}
   .item.eq{outline:1px solid #3d7a5c}
   /* レア度の札：左の帯ではなく、札そのもの（縁と地）をレア度の色にする（2026-10-12 ユーザー要望） */
   .item.rc{border-width:2px;border-color:color-mix(in srgb,var(--rc) 62%,var(--line));padding-left:10px;
@@ -3160,7 +3162,9 @@ function itemName(it, {upgradePreview=false}={}){
 // 盤面の名前やログは文字列のまま。アイテムカードでは先頭にドット絵を添える。
 function itemTitle(it){
   const icon=itemIcon(it);
-  return (icon ? `<span class="item-title-icon" aria-hidden="true">${icon}</span>` : '')+itemName(it);
+  const name=itemName(it);
+  if(!icon) return name;
+  return `<span class="item-title"><span class="item-title-icon" aria-hidden="true">${icon}</span><span class="item-title-text">${name}</span></span>`;
 }
 /* ---------- 個体差を値段に乗せる ----------
    itemValue はレア度と ilvl しか見ていなかった。
@@ -22997,8 +23001,7 @@ function syncItemSortControls(view){
 }
 function bindItemSort(view, render){
   const controls=el(view+'-sort');
-  controls.innerHTML='<label for="'+view+'-sort-field">並べ替え</label>'
-    +'<select id="'+view+'-sort-field">'
+  controls.innerHTML='<select id="'+view+'-sort-field" aria-label="並べ替え項目">'
     +Object.entries(ITEM_SORT_FIELDS).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')
     +'</select><select id="'+view+'-sort-direction" aria-label="並び順">'
     +'<option value="asc">昇順 ↑</option><option value="desc">降順 ↓</option></select>';
