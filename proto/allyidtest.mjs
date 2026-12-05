@@ -318,6 +318,7 @@ R.forgeAlly = await pg.evaluate(()=>{
   // 修理
   a.equip.weapon.dur=1;
   renderForge();
+  el('fg-fixlist').querySelector('[data-fg-repair="weapon"]').click();
   const fixLabel=el('fg-fix').textContent;
   el('fg-fix').dispatchEvent(new MouseEvent('click',{bubbles:true}));
   const fixed=a.equip.weapon.dur===a.equip.weapon.durMax;
@@ -536,17 +537,25 @@ R.allyGearRepairableInTown = await pg.evaluate(()=>{
     .dispatchEvent(new MouseEvent('click',{bubbles:true}));
   const onAlly=forgeHolder()===a;
 
-  const oreBefore=S.ore.raw;
-  el('fg-fix').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  const unselected=el('fg-fix').disabled;
+  const oreBefore=S.ore.raw, armorBefore=a.equip.armor.dur;
+  const weaponCost=repairOreCost(a.equip.weapon);
+  el('fg-fixlist').querySelector('[data-fg-repair="weapon"]').click();
+  el('fg-fix').click();
+  const selective=a.equip.weapon.dur===a.equip.weapon.durMax
+    && a.equip.armor.dur===armorBefore && S.ore.raw===oreBefore-weaponCost;
+  const weaponDisabled=el('fg-fixlist').querySelector('[data-fg-repair="weapon"]').disabled;
+  el('fg-fixlist').querySelector('[data-fg-repair="armor"]').click();
+  const armorSelected=el('fg-fixlist').querySelector('[data-fg-repair="armor"]').getAttribute('aria-pressed')==='true';
+  el('fg-fix').click();
   const oreAfter=S.ore.raw;
-  const fixed = a.equip.weapon.dur===a.equip.weapon.durMax
-             && a.equip.armor.dur===a.equip.armor.durMax;
+  const fixed=a.equip.armor.dur===a.equip.armor.durMax;
   const paidTownOre = oreAfter<oreBefore;
   const heroUntouched = !S.hero.equip.weapon;      // 自分は何も装備していないまま
   closeForge();
-  return {opened, onAlly, fixed, paidTownOre, heroUntouched,
+  return {opened, onAlly, fixed, paidTownOre, heroUntouched, unselected, selective, weaponDisabled, armorSelected,
           oreBefore, oreAfter,
-          ok: opened && onAlly && fixed && paidTownOre && heroUntouched};
+          ok: opened && onAlly && fixed && paidTownOre && heroUntouched && unselected && selective && weaponDisabled && armorSelected};
 });
 
 /* 表示名に職業が入ること。
