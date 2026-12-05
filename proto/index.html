@@ -353,7 +353,7 @@
   #scr-town{padding:0;overflow:hidden}
   #scr-town.banner{padding:0}
   h1{font-size:24px;margin:0 0 4px;letter-spacing:.06em}
-  h2{font-size:12px;margin:18px 0 8px;color:var(--dim);font-weight:600;letter-spacing:.08em}
+  h2{font-size:calc(12px + 2pt);margin:18px 0 8px;color:#fff;font-weight:600;letter-spacing:.08em}
   .sub{font-size:12px;color:var(--dim);margin:0 0 14px;line-height:1.6}
   .card{background:var(--panel);border:2px solid var(--line);padding:12px;margin-bottom:10px}
   .row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:3px 0}
@@ -380,7 +380,6 @@
   .item .item-new{display:inline-block;margin-left:6px;padding:0 4px;vertical-align:1px;
     border:1px solid #92743e;color:#ffe197;background:#302619;font-size:10px;line-height:14px}
   .item .af{color:var(--dim);font-size:12px}
-  #scr-tavern > h2{font-size:calc(12px + 2pt)}
   .tavern-card-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
   .tavern-card-head .ally-art{flex:none}
   .tavern-card-identity{min-width:0;overflow-wrap:anywhere}
@@ -1067,7 +1066,7 @@
   <p class="sub">タップで装備。倉庫の中身はロストしても残る。</p>
   <h2>装備中 <span style="color:var(--dim);font-weight:400;font-size:12px">タップで外す</span></h2>
   <div class="grid" id="stash-equip"></div>
-  <h2>保管 <span style="color:var(--dim);font-weight:400" id="stashcount"></span></h2>
+  <h2>保管 <span style="color:var(--dim);font-weight:400;font-size:12px" id="stashcount"></span></h2>
   <div class="item-sort" id="stash-sort"></div>
   <div class="grid" id="stash"></div>
   <div style="height:8px"></div>
@@ -1106,10 +1105,10 @@
 <div class="screen" id="scr-tavern">
   <div class="subhead"><button class="back" data-back="1">‹ 戻る</button>
     <h1>酒場</h1><span class="gold" id="tavern-gold"></span></div>
-  <h2>いま連れている</h2>
+  <h2>仲間</h2>
   <div class="grid" id="tavernparty"></div>
 
-  <h2>連れ帰った者</h2>
+  <h2>登録者</h2>
   <div class="grid" id="tavernlist"></div>
 
   <h2>流れ者</h2>
@@ -23212,11 +23211,11 @@ function allyArtHTML(a, j, o){
 function renderStone(){
   const box=el('stonebox'); if(!box) return;
   if(!stoneOpen()){
-    box.innerHTML='<h2 style="margin:22px 0 6px;color:#9fd8c8;font-size:16px">結びの石碑</h2><div class="empty">第'+STONE_DEPTH+'階層を踏破すると、ここに石碑が現れる</div>';
+    box.innerHTML='<h2 style="margin:22px 0 6px">結びの石碑</h2><div class="empty">第'+STONE_DEPTH+'階層を踏破すると、ここに石碑が現れる</div>';
     return;
   }
   const list=stoneCandidates();
-  box.innerHTML='<h2 style="margin:22px 0 6px;color:#9fd8c8;font-size:16px">結びの石碑</h2>'
+  box.innerHTML='<h2 style="margin:22px 0 6px">結びの石碑</h2>'
     +'<p class="sub">名を刻んだ仲間は、倒れても失われない。装備もそのまま、隊に戻ってくる。<br>刻むには <b>レベル×'+STONE_SP_PER_LV+' SP</b>。一度刻めばずっと続く。</p>'
     +'<div class="grid">'+(!list.length ? '<div class="empty">刻める仲間がいない（隊か酒場にいる仲間を刻める）</div>'
     : list.map(a=>{
@@ -23513,7 +23512,7 @@ function renderTavern(){
     : '<div class="empty">いま連れている仲間はいない</div>';
   el('tavernlist').innerHTML = st.length
     ? st.slice().reverse().map(tavernRow).join('')
-    : '<div class="empty">連れ帰った者はいない</div>';
+    : '<div class="empty">登録者はいない</div>';
   el('tavernpool').innerHTML = pool.length
     ? pool.map(tavernRow).join('')
     : '<div class="empty">今日は誰も来ていない</div>';

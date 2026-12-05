@@ -249,8 +249,8 @@ R.screenWorks = await pg.evaluate(()=>{
 R.emptyLine = await pg.evaluate(()=>{
   S.tavern=[]; renderTavern();
   const t=el('tavernlist').textContent;
-  return {t: t.slice(0,24), says: t.includes('連れ帰った者はいない'),
-          ok: t.includes('連れ帰った者はいない')};
+  return {t: t.slice(0,24), says: t.includes('登録者はいない'),
+          ok: t.includes('登録者はいない')};
 });
 
 /* ================= 6. 流れ者 =================
@@ -279,7 +279,7 @@ R.poolWhenNothingReturned = await pg.evaluate(()=>{
   S.hero=newHero(); S.hero.party=[]; S.gold=99999; S.bld={};
   setScreen('tavern');
   const rows=document.querySelectorAll('#tavernpool [data-hire]').length;
-  const backEmpty=el('tavernlist').textContent.includes('連れ帰った者はいない');
+  const backEmpty=el('tavernlist').textContent.includes('登録者はいない');
   const first=tavernPool()[0];
   const r=hireAlly(first.uidA);
   return {rows, backEmpty, hired:r.ok, inParty:party().includes(first),
