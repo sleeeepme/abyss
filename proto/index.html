@@ -548,7 +548,9 @@
   #fg-who{display:none;gap:6px;margin-bottom:10px;flex-wrap:wrap;justify-content:center}
   .fgwho{border:2px solid #2a3040;padding:4px 10px;font-size:12px;
     line-height:1.4;text-align:center;background:#171c26;cursor:pointer}
+  .fgwho{display:flex;align-items:center;gap:4px}
   .fgwho b{display:block;font-size:12px}
+  .fgwho img{width:20px;height:20px;image-rendering:pixelated;flex:none}
   .fgwho.on{background:#1e2634}
   #m-forge{justify-content:flex-start;padding-top:max(12px,env(safe-area-inset-top))}
   #m-forge .box > h1{margin-bottom:6px}
@@ -561,6 +563,7 @@
   .fg-split{display:flex;flex-wrap:wrap;gap:2px 14px}
   .fg-separator{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
   #m-forge .fg-panel{margin:8px 0 0}
+  #m-forge .fg-panel + .fg-panel{margin-top:20px}
   #m-forge .fg-panel .card{margin-bottom:6px}
   #m-forge .box > .foot{margin-top:6px;padding-top:4px;box-shadow:none}
   #m-forge .fg-panel h2{margin:0 0 6px;text-align:left}
@@ -571,7 +574,9 @@
     text-align:left;line-height:1.4}
   #fg-fixlist .fg-repair-row[aria-pressed="true"]{background:#244439;border-color:#6eb898;color:#fff}
   #fg-fixlist .fg-repair-name{overflow-wrap:anywhere}
-  #fg-fixlist .fg-durability{white-space:nowrap;font-variant-numeric:tabular-nums}
+  #fg-fixlist .fg-durability{color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #fg-fixlist .fg-durability-warning{color:#ffe066}
+  #fg-fixlist .fg-durability-danger,#fg-fixlist .fg-repair-broken{color:#ff625a}
   /* top は layoutHud() が毎回入れ直す。この 150px は初期値でしかない。 */
   /* 枠も背景も持たせない。数秒で消える1行なので、囲むと「常設のUI」に見えてしまう。
      背景が無くても読めるように、黒フチだけは濃いめに残す。 */
@@ -24539,8 +24544,10 @@ function renderForgeWho(){
     const me = h===S.hero;
     const on = me ? _forgeWho==null : _forgeWho===h.uidA;
     const col = me ? '#e6e9f0' : jobDef(h.job).col;
+    const art=CharacterArt.image(me ? CharacterArt.heroKey(h) : CharacterArt.allyKey(h));
     return `<div class="fgwho${on?' on':''}" data-fgwho="${me?'me':h.uidA}"
       style="border-color:${on?col:'#2a3040'};color:${col}">
+      ${art?`<img src="${art.src}" alt="">`:''}
       <b>${me?'自分':h.name}</b>
     </div>`;
   }).join('');
@@ -24627,12 +24634,15 @@ function renderForgeFix(mid){
   const focusSlot=box.contains(document.activeElement) ? document.activeElement.dataset.fgRepair : null;
   box.innerHTML=gear.map(([slot,it])=>{
     const selected=_forgeRepairs.has(it);
+    const broken=isBroken(it);
+    const ratio=it.durMax ? it.dur/it.durMax : 1;
     const dur=it.durMax ? Math.max(0,it.dur)+'/'+it.durMax : '—';
+    const durClass=ratio<0.25 ? 'fg-durability-danger' : ratio<0.6 ? 'fg-durability-warning' : '';
     return `<button type="button" class="ghost fg-repair-row" data-fg-repair="${slot}"
         aria-pressed="${selected}" ${repairable.has(it)?'':'disabled'}>
       <span aria-hidden="true">${selected?'✓':''}</span>
-      <span class="fg-repair-name">${itemName(it,{upgradeSuffix:true})}</span>
-      <span class="fg-durability" style="color:${isBroken(it)?'#e0705a':'var(--dim)'}">${dur}</span>
+      <span class="fg-repair-name${broken?' fg-repair-broken':''}">${itemName(it,{upgradeSuffix:true})}</span>
+      <span class="fg-durability">耐久値: <span class="${durClass}">${dur}</span></span>
     </button>`;
   }).join('') || '<div class="empty">装備している物がない</div>';
   if(focusSlot) box.querySelector(`[data-fg-repair="${focusSlot}"]`)?.focus({preventScroll:true});
