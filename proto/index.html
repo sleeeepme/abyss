@@ -380,6 +380,10 @@
   .item .item-new{display:inline-block;margin-left:6px;padding:0 4px;vertical-align:1px;
     border:1px solid #92743e;color:#ffe197;background:#302619;font-size:10px;line-height:14px}
   .item .af{color:var(--dim);font-size:12px}
+  #buildings .bld-title{font-size:calc(12px + 2pt);line-height:1.4;margin-bottom:4px}
+  #buildings .bld-level{color:var(--dim);white-space:nowrap}
+  #buildings .bld-values{white-space:nowrap}
+  #buildings .bld-next{color:#7fe0c0}
   .item.eq{outline:1px solid #3d7a5c}
   /* レア度の札：左の帯ではなく、札そのもの（縁と地）をレア度の色にする（2026-10-12 ユーザー要望） */
   .item.rc{border-width:2px;border-color:color-mix(in srgb,var(--rc) 62%,var(--line));padding-left:10px;
@@ -1086,8 +1090,6 @@
 <div class="screen" id="scr-bld">
   <div class="subhead"><button class="back" data-back="1">‹ 戻る</button>
     <h1>街開発</h1><span class="gold" id="bld-gold"></span></div>
-  <p class="sub">スキルが「キャラを強くする」なら、こちらは<b>探索そのものを楽にする</b>。<br>
-    帰ってくるたびに街が育つ。</p>
   <div class="grid" id="buildings"></div>
   <div style="height:24px"></div>
 </div>
@@ -4514,26 +4516,26 @@ function doUpgrade(it, mid){
    以前は 3段で 140/424/840（合計 1404）だった。 */
 const BUILDINGS=[
   {id:'forge', nm:'鍛冶屋', icon:'<i class="pi pi-forge"></i>', max:5, base:150, opens:'鍛冶屋',
-   step:lv=>'修理費 -'+(lv*12)+'%　装備の耐久上限 +'+(lv*8)+'%',
+   effects:[['修理費',-12,'%'],['耐久上限',8,'%']],
    desc:'武器を鍛えられる。壊れにくくなり、直すのも安くなる'},
   {id:'tavern',nm:'酒場',   icon:'<i class="pi pi-tavern"></i>', max:5, base:170, opens:'酒場',
-   step:lv=>'出現率 +'+(lv*8)+'%　レベル差 -'+lv+'　雇用費 -'+(lv*7)+'%',
+   effects:[['出現率',8,'%'],['レベル差',-1],['雇用費',-7,'%']],
    desc:'仲間を雇える。腕の立つ者が集まり、安く雇えるようになる'},
   /* 祭壇 → 慰霊碑に名前を寄せた。街の 🕯️ ボタン（失った仲間を呼び戻す場所）と
      同じ建物なのに、片方は「祭壇」、片方は「慰霊碑」と別の名前で呼んでいて、
      **建てた物と開いた場所が繋がって見えなかった。** 名前は1つでいい。 */
   {id:'altar', nm:'慰霊碑', icon:'<i class="pi pi-candle"></i>', max:5, base:190, opens:'慰霊碑',
-   step:lv=>'死亡時、恩寵を '+lv+' つ次のキャラへ引き継ぐ',
+   effects:[['引き継ぐ恩寵',1,'個']],
    desc:'失った仲間を呼び戻せる。積み上げた恩寵も完全には消えなくなる'},
   {id:'market',nm:'商館',   icon:'<i class="pi pi-scale"></i>', max:5, base:150,
-   step:lv=>'売値 +'+(lv*10)+'%　道具屋の品揃え +'+lv,
+   effects:[['売値',10,'%'],['道具屋の品揃え',1]],
    desc:'持ち帰った物の価値が上がる'},
   /* 倉庫は能力強化（SP）から街開発（金）へ移した。
      倉庫は**キャラの強さではなく街の設備**で、死んでも消えない側の物。
      SPは「自分を強くするか、仲間を強くするか」の取り合いに使いたいので、
      そこに置き場所の話を混ぜない。 */
   {id:'stash', nm:'倉庫',   icon:'<i class="pi pi-stash"></i>', max:5, base:150, opens:'倉庫',
-   step:lv=>'倉庫スロット +'+(lv*6),
+   effects:[['倉庫スロット',6]],
    desc:'持ち帰った装備を置ける。段を上げるほど置ける量が増える'},
 ];
 function bldLv(id){ return (S.bld&&S.bld[id])||0; }
@@ -23040,15 +23042,16 @@ function buildingHTML(b){
   const lv=bldLv(b.id), maxed=lv>=b.max, cost=bldCost(b,lv);
   const afford=S.gold>=cost;
   const col = maxed?'#4a9d6e' : afford?'#e6e9f0' : '#5c6479';
-  // 「今の効果」と「次に上がる効果」を並べる。差が見えないと買う判断ができない。
-  const now  = lv>0 ? b.step(lv) : 'まだ何も建っていない';
-  const next = maxed ? '' : b.step(lv+1);
+  const effects=b.effects.map(([name,perLevel,unit=''])=>{
+    const value=n=>((n>0 && unit!=='個' ? '+' : '')+n+unit);
+    const next=maxed ? '' : ` → <span class="bld-next">${value((lv+1)*perLevel)}</span>`;
+    return `<div class="af">${name}: <span class="bld-values">${value(lv*perLevel)}${next}</span></div>`;
+  }).join('');
   return `<div class="item" data-bld="${b.id}" style="border-left-color:${maxed?'#4a9d6e':'#d6b34a'}">
-    <div class="nm" style="color:${col}">${b.icon} ${b.nm}
-      <span style="font-size:12px;color:var(--dim)">Lv.${lv}/${b.max}</span></div>
+    <div class="nm bld-title" style="color:${col}">${b.icon} ${b.nm}
+      <span class="bld-level">Lv.${lv}/${b.max}</span></div>
     <div class="af" style="color:#7b8398">${b.desc}</div>
-    <div class="af">現在：${now}</div>
-    ${next?`<div class="af" style="color:#7fe0c0">次：${next}</div>`:''}
+    ${effects}
     <div class="af" style="color:${maxed?'#4a9d6e':afford?'#d6b34a':'#5c6479'}">${maxed?'完成':cost+' G'}</div>
   </div>`;
 }
