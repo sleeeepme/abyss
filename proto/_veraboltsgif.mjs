@@ -19,11 +19,11 @@ const info=await pg.evaluate(()=>{
   E.moveCd=99; E.cd=99; E.recover=0; E.hit=0; E.hp=E.maxHp; E.revealed=true; W.seen.forEach(r=>r.fill(1));
   E.parts.forEach(p=>partHit(E,1e9,0,0,p)); E.down=0; E.broken=0; E.brk=0; E.cast=null; E.moveCd=99;
   E.x=W.fl.W/2; E.y=(W.fl.H-1)/2+.5;
-  // 主人公は東 5.2 マス（光線の通り道）に立ったまま。仲間を置くと6回当たって倒れ、盤面が止まって撮れないので置かない
+  // 主人公は東 5.2 マスの線上から横へ走って逃げる。仲間を置くと6回当たって倒れ、盤面が止まって撮れないので置かない
   P.x=E.x+5.2; P.y=E.y-0.5; P.invuln=0;
   S.debug={on:true,god:true};
   window._hold=()=>{ P.vx=P.vy=0; };
-  window._path=(t)=>{ const u=t-0.6; if(u<0) return 0; if(u<0.5) return -3.2*u; if(u<1.3) return -1.6; if(u<1.8) return -1.6+3.2*(u-1.3); return 0; };   // 静止→上へ避ける→戻る
+  window._path=(t)=>{ const u=t-0.3; if(u<0) return 0; const d=(u*3.4)%6; return d<3 ? -d : -(6-d); };   // 横（縦方向）へ走り続ける：毎秒3.4マスで往復（先読みの弾と扇が迫るのが分かる）
   E.sweepCd=999; E.boltArm=null;   // 薙ぎ払いは待たせて、連射だけ撮る（連射は warmup のあとで始める）
   window._t=0; window._y0=P.y;
   return {TS, w:innerWidth, h:innerHeight, dpr:devicePixelRatio};

@@ -2,6 +2,8 @@
    ・薙ぎ払いの隙が明けて1.5秒後に、予兆なし（溜め0・目の溜め明滅もなし）でいきなり約2.4秒・30発。撃つたびに目が光る
    ・無秩序：間隔は不揃い（ときどき2〜3発の速い塊）／向きは狙い±40°前後にばらつき、5〜6発に1発は±90〜180°の大外れ／弾速11〜17／撃つ位置も揺れる
    ・ばらつきは連射ごとの種から作る専用の mulberry32（rnd/rf は引かない）。同じ条件なら同じ弾
+   ・（2026-12-05 追加）撃ち方の種類：狙い撃ち（約25%・ぶれなし・17マス/秒・芯が太い）／先読み（約20%・移動先へ・±8°）／扇の3連射（同時3本・±10°・中心は狙い撃ちか先読み）／残りは散らす（±40°・大外れ12%）。仲間枠（3発に1発）は散らす弾だけ
+   ・当たりの目安（30本平均）：静止 8〜13発／走り続け 4〜7発／ジグザグ 2〜5.5発
    ・長さ1.0・幅0.1・1発 mult 0.2／柱・壁で消える／3発に1発は近い仲間が狙いの中心／脚が残っている間・薙ぎ払いの最中は撃たない */
 import { boot, install, done } from './_h.mjs';
 const {b, pg, errs} = await boot(); await install(pg);
@@ -104,7 +106,7 @@ R.speed = await pg.evaluate(([setup,probe])=>{
 /* 刻みを変えても同じ（1/10 でも柱・人をすり抜けない） */
 R.dt = await pg.evaluate(([setup,probe,aimRun])=>{
   eval(setup); eval(probe); eval(aimRun); centerRow();
-  const a=runBolts(null).hits; const mDt=(dt)=>{ breakLegs(4); centerRow(); E.cast=null; E.bolts=null; W.fx.length=0; window.hits=0; P.x=E.x+6; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy; P.invuln=0; E.sweepCd=50; E.boltArm=null; bossBeginCast(E,'eyebolts',{x:P.x,y:P.y},false); let i=0; while((E.cast||E.bolts||W.fx.some(f=>f.t==='eyebolt')) && i<900){ step1(dt); S.hero.hpNow=stats(S.hero).maxHp; i++; } return window.hits; };
+  E.boltVolleys=0; const a=runBolts(null).hits; const mDt=(dt)=>{ E.boltVolleys=0; breakLegs(4); centerRow(); E.cast=null; E.bolts=null; W.fx.length=0; window.hits=0; P.x=E.x+6; P.y=E.y+BOSS_MOVES.eyesweep.eyeOy; P.invuln=0; E.sweepCd=50; E.boltArm=null; bossBeginCast(E,'eyebolts',{x:P.x,y:P.y},false); let i=0; while((E.cast||E.bolts||W.fx.some(f=>f.t==='eyebolt')) && i<900){ step1(dt); S.hero.hpNow=stats(S.hero).maxHp; i++; } return window.hits; };
   const h10=mDt(1/10), h60=mDt(1/60); return {d10:h10===a, d60:h60===a, some:a>0, a, h10, h60};   // 静止した主人公への当たり数は刻みによらない
 }, [setup, probe, aimRun]);
 /* 柱の陰では当たらない（柱を消した対照では当たる）／消えた弾は火花を残す */
@@ -122,7 +124,8 @@ R.pillar = await pg.evaluate(([setup,probe])=>{
     return {hits:window.hits, blocked, stayed:Math.abs(E.x-ex)<0.01, sparks};
   };
   const a=run(false), c=run(true);
-  return {setupHeld:a.stayed&&c.stayed, covered:a.blocked, shadowSafe:a.hits===0, sparks:a.sparks>0};
+  return {setupHeld:a.stayed&&c.stayed, covered:a.blocked, shadowSafe:a.hits<=2, shadowHits:a.hits,   // 柱の縁をかすめる先読み・扇の端が1〜2発抜けるのは仕様（縁ぎりぎりに立つ場合）
+     sparks:a.sparks>0};
 }, [setup, probe]);
 /* 壁でも消える（目の先が壁の方向へ撃つ）：弾は solid で止まる */
 R.wall = await pg.evaluate(([setup,probe])=>{
@@ -147,7 +150,7 @@ R.ally = await pg.evaluate(([setup,probe])=>{
   W.fx.length=0; seenB.clear(); shotLog.length=0; E.bolts=null; E.cast=null; bossBeginCast(E,'eyebolts',{x:P.x,y:P.y},false);
   let i=0; E.lastPlan=null; while((E.cast||E.bolts) && i<600){ keep(); if(E.bolts&&!E.lastPlan) E.lastPlan=E.bolts.plan; step2(1/60); i++; }
   const dA=devOf(a), dP2=devOf(P), plan=E.lastPlan, ok=(d,pd)=>Math.abs(d-pd)<0.02 || Math.abs(Math.abs(d-pd)-2*Math.PI)<0.02;
-  out.every3 = dA.length===30 && dA.every((d,k)=> ((k+1)%3===0) ? ok(d,plan[k].dev) : ok(dP2[k],plan[k].dev));   // 3発に1発は仲間が狙いの中心／ほかは主人公
+  out.every3 = dA.length===30 && dA.every((d,k)=> (plan[k].kind==='scatter' && (k+1)%3===0) ? ok(d,plan[k].dev) : ok(dP2[k],plan[k].dev));   // 仲間枠（3発に1発）の散らす弾は仲間が狙いの中心／狙い撃ち・先読み・扇は常に主人公
   // 遠い仲間（8マスより遠い）は狙わない
   a.x=E.x-12; a.y=E.y; const keep2=()=>{ a.x=E.x-12; a.y=E.y; a.hpNow=a.maxHp||9999; a.dead=false; };
   W.fx.length=0; seenB.clear(); shotLog.length=0; E.bolts=null; E.cast=null; bossBeginCast(E,'eyebolts',{x:P.x,y:P.y},false);
@@ -169,21 +172,78 @@ R.rng = await pg.evaluate(([setup,probe])=>{
   RNG=g0; eyeboltsTick=t0; eyeboltStep=s0;
   return {noRand:n===0, fired:i>20};
 }, [setup, probe]);
+/* 種類：狙い撃ち（ぶれなし・17マス/秒）／先読み（±8°）／扇／散らす弾。仲間枠は散らす弾 */
+R.kinds = await pg.evaluate(([setup,probe])=>{
+  eval(setup); eval(probe); const m=BOSS_MOVES.eyebolts, out={}, d2r=Math.PI/180;
+  const plans=[]; for(let s=1;s<=60;s++) plans.push(eyeboltPlan(s*104729, m));
+  const all=plans.flat(), share=(f)=>all.filter(f).length/all.length;
+  out.snipeShare = share(q=>q.kind==="snipe")>0.2 && share(q=>q.kind==="snipe")<0.34;   // 約25〜28%（静止の当たりを8〜12発に収めるため少し絞った）
+  out.leadShare = share(q=>q.kind==='lead')>0.14 && share(q=>q.kind==='lead')<0.3;     // 約20%
+  out.scatterShare = share(q=>q.kind==='scatter')>0.35;
+  out.snipeExact = all.filter(q=>q.kind==='snipe'&&!q.fan).every(q=>q.dev===0 && q.spd===m.snipeSpd) && all.some(q=>q.kind==='snipe'&&!q.fan);
+  out.leadJitter = all.filter(q=>q.kind==='lead'&&!q.fan).every(q=>Math.abs(q.dev)<=m.leadJit*d2r+1e-9 && q.spd>=14 && q.spd<=17) && all.filter(q=>q.kind==='lead'&&!q.fan).some(q=>q.dev>0.05) && all.filter(q=>q.kind==='lead'&&!q.fan).some(q=>q.dev<-0.05);
+  out.allySlotScatter = plans.every(p=>p.every((q,k)=>q.fan || (k+1)%3!==0 || q.kind==='scatter'));
+  out.fanCountAs3 = plans.every(p=>p.length===30);
+  out.shares = {snipe:+share(q=>q.kind==='snipe').toFixed(3), lead:+share(q=>q.kind==='lead').toFixed(3), scatter:+share(q=>q.kind==='scatter').toFixed(3), fanBolts:+share(q=>q.fan).toFixed(3)};
+  return out;
+}, [setup, probe]);
+/* 実際に撃たれる向き：狙い撃ちは主人公のその瞬間の位置へぶれなし／先読みは動く相手の移動先／静止なら先読みも直接 */
+R.fire = await pg.evaluate(([setup,probe])=>{
+  eval(setup); eval(probe); centerRow(); breakLegs(4); P.invuln=1e9; E.sweepCd=50; E.boltArm=null;
+  const out={}, y0=E.y+BOSS_MOVES.eyesweep.eyeOy, o=eyeOrigin(E);
+  const df=(a,b)=>{ let d=a-b; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; return d; };
+  const volley=(mover)=>{
+    W.fx.length=0; seenB.clear(); E.bolts=null; E.cast=null; E.boltVolleys=5; P.x=E.x+6; P.y=y0;
+    bossBeginCast(E,'eyebolts',{x:P.x,y:P.y},false);
+    const rec=[]; let plan=null, i=0;
+    while((E.cast||E.bolts) && i<600){
+      if(mover) mover(i/30); if(E.bolts && !plan) plan=E.bolts.plan;
+      step1(1/30);
+      for(const f of W.fx) if(f.t==='eyebolt' && !seenB.has(f)){ seenB.add(f); rec.push({a:f.a, sn:f.sn, px:P.x, py:P.y, k:rec.length}); }
+      i++;
+    }
+    return {rec, plan};
+  };
+  const r=volley(null);
+  const aimed=r.rec.filter((q,k)=>r.plan[k].kind!=='scatter');
+  out.stillAimed = aimed.length>=10 && aimed.every(q=>Math.abs(df(q.a, Math.atan2(q.py-o.y,q.px-o.x))-r.plan[q.k].dev)<0.01);
+  out.snipeFlag = r.rec.every((q,k)=>q.sn===(r.plan[k].kind==='snipe')) && r.rec.some(q=>q.sn);
+  const v=4; const run=volley((t)=>{ P.x=E.x+6; P.y=y0-3+((t*v)%6); });
+  const leads=run.rec.filter((q,k)=>run.plan[k].kind==='lead' && q.k>=2 && (q.py-(y0-3))>1.0);   // 立ち上がりと折り返しの直後（速さの推定がならされる間）は除く。扇の中心が先読みのものも含む
+  const exp=(q)=>{ const L=eyeboltLead(o, {x:q.px,y:q.py}, {x:0,y:v}, run.plan[q.k].spd); return Math.atan2(L.y-o.y, L.x-o.x)+run.plan[q.k].dev; };
+  out.leadMatches = leads.length>=4 && leads.every(q=>Math.abs(df(q.a, exp(q)))<0.06);
+  out.leadAhead = leads.length>=4 && leads.every(q=>df(q.a, Math.atan2(q.py-o.y,q.px-o.x)+run.plan[q.k].dev)>0.03);   // y が増える向きへ走る→その先を向く（角度が増える）
+  const snips=run.rec.filter((q,k)=>run.plan[k].kind==='snipe' && !run.plan[k].fan);
+  out.snipeNoLead = snips.length>=1 && snips.every(q=>Math.abs(df(q.a, Math.atan2(q.py-o.y,q.px-o.x)))<0.01);
+  out.nLeads=leads.length;
+  return out;
+}, [setup, probe]);
+/* 当たりの目安（30本の連射の平均）：静止 8〜13発／横に走り続ける 4〜7発／0.4秒ごとに向きを変えるジグザグ 2〜5.5発。1発 mult 0.2 */
+R.rates = await pg.evaluate(([setup,probe,aimRun])=>{
+  eval(setup); eval(probe); eval(aimRun); centerRow();
+  const y0=E.y+BOSS_MOVES.eyesweep.eyeOy, N=30, out={}, zz={y:0};
+  const modes={ still:null,
+    run:(t)=>{ P.x=E.x+6; P.y=y0-3+((t*4)%6); },
+    zig:(t)=>{ P.x=E.x+6; const ph=Math.floor(t/0.4), u=t-ph*0.4; P.y=y0+zz.y+((ph%2?-1:1)*(u*4)); if(u>0.399) zz.y=P.y-y0; } };
+  for(const k in modes){ let h=0,d=0; for(let v=1;v<=N;v++){ E.boltVolleys=v*13; zz.y=0; const r=runBolts(modes[k]); h+=r.hits; d+=r.dmg; } out[k]={hits:+(h/N).toFixed(2), dmg:+(d/N).toFixed(1)}; }
+  return {stillOk: out.still.hits>=8 && out.still.hits<=13, runOk: out.run.hits>=4 && out.run.hits<=7, zigOk: out.zig.hits>=2 && out.zig.hits<=5.5, zigLessThanStill: out.zig.hits<out.still.hits, runLessThanStill: out.run.hits<out.still.hits, numbers:out};
+}, [setup, probe, aimRun]);
 /* 無秩序：計画（種から決まる）の統計。間隔・向き・弾速・位置・光り方がばらつき、大外れが混じる。rnd/rf を引かない／同じ種なら同じ */
 R.chaos = await pg.evaluate(([setup,probe])=>{
   eval(setup); eval(probe); const m=BOSS_MOVES.eyebolts, out={};
   const plans=[]; for(let s=1;s<=40;s++) plans.push(eyeboltPlan(s*7919, m));
-  const all=plans.flat(), gapsAll=plans.flatMap(p=>p.slice(1).map((q,i)=>q.t-p[i].t));
+  const all=plans.flat(), gapsAll=plans.flatMap(p=>p.slice(1).map((q,i)=>q.t-p[i].t)).filter(g=>g>1e-9);   // 扇の3本は同時（間隔0）なので除く
   out.count = plans.every(p=>p.length===30);
   out.total = plans.every(p=>Math.abs(p[29].t-2.4)<1e-6);
-  out.gapRange = Math.min(...gapsAll)>=0.02 && Math.max(...gapsAll)<=0.18;
-  out.gapUneven = Math.max(...gapsAll)/Math.min(...gapsAll)>3;
-  out.bursts = plans.every(p=>{ let run=0, best=0; p.slice(1).forEach((q,i)=>{ if(q.t-p[i].t<0.05){ run++; best=Math.max(best,run); } else run=0; }); return best>=1; }) && plans.some(p=>{ let run=0, best=0; p.slice(1).forEach((q,i)=>{ if(q.t-p[i].t<0.05){ run++; best=Math.max(best,run); } else run=0; }); return best>=2; });
-  const wild=all.filter(q=>q.wild), rate=wild.length/all.length;
-  out.wildRate = rate>0.12 && rate<0.25;
+  out.gapRange = Math.min(...gapsAll)>=0.05 && Math.max(...gapsAll)<=0.22;
+  out.gapUneven = Math.max(...gapsAll)/Math.min(...gapsAll)>1.6;
+  const fanOf=(p)=>{ const f=[]; for(let i=0;i<p.length;i++) if(p[i].fan){ f.push(p.slice(i,i+3)); i+=2; } return f; };
+  out.fans = plans.filter(p=>fanOf(p).length>0).length>=plans.length*0.6 && plans.every(p=>fanOf(p).every(f=>f.length===3 && f[0].t===f[1].t && f[1].t===f[2].t && Math.abs(f[0].dev+m.fanDeg*Math.PI/180)<1e-9 && f[1].dev===0 && Math.abs(f[2].dev-m.fanDeg*Math.PI/180)<1e-9 && f[0].kind===f[1].kind && f[1].kind===f[2].kind && f[1].kind!=='scatter'));   // 扇＝同時の3本・±10°・中心は狙い撃ちか先読み
+  const wild=all.filter(q=>q.wild), rate=wild.length/all.filter(q=>q.kind==='scatter').length;
+  out.wildRate = rate>0.08 && rate<0.17;   // 散らす弾のうち約12%
   out.wildBig = wild.every(q=>Math.abs(q.dev)>=Math.PI/2-1e-9 && Math.abs(q.dev)<=Math.PI+1e-9);
   out.wildBothSides = wild.some(q=>q.dev>0) && wild.some(q=>q.dev<0);
-  const near=all.filter(q=>!q.wild); out.nearJitter = near.every(q=>Math.abs(q.dev)<=m.jit*Math.PI/180+1e-9) && Math.max(...near.map(q=>Math.abs(q.dev)))>m.jit*Math.PI/180*0.7 && near.some(q=>q.dev>0) && near.some(q=>q.dev<0);
+  const near=all.filter(q=>q.kind==='scatter' && !q.wild); out.nearJitter = near.every(q=>Math.abs(q.dev)<=m.jit*Math.PI/180+1e-9) && Math.max(...near.map(q=>Math.abs(q.dev)))>m.jit*Math.PI/180*0.7 && near.some(q=>q.dev>0) && near.some(q=>q.dev<0);
   out.speeds = all.every(q=>q.spd>=11 && q.spd<=17) && Math.max(...all.map(q=>q.spd))-Math.min(...all.map(q=>q.spd))>4;
   out.offsets = all.every(q=>Math.abs(q.ox)<=0.2 && Math.abs(q.oy)<=0.2) && new Set(all.map(q=>q.ox.toFixed(3))).size>100;
   out.glow = new Set(all.map(q=>q.big)).size>=3 && all.every(q=>q.fl>=0.04 && q.fl<=0.12);
