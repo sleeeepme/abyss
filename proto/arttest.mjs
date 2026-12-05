@@ -537,4 +537,44 @@ R.hitUsesDrawnPlace = await pg.evaluate(()=>{
   return {onDrawn, hidden, ok: onDrawn && hidden};
 });
 
+/* 2026-12-05：アローレイン・剣の雨は範囲の敵に寄せて落とし、落ちるまで付いて動く／前へ投げる技は近くの敵へ向け直す */
+R.rainAim = await pg.evaluate(()=>{
+  const out={};
+  for(const id of ['bwrain','dgrain']){
+    let shots=0, hits=0;
+    for(let seed=1;seed<=12;seed++){
+      TH.run(6,{seed}); setScreen('game'); S.debug={on:true,god:true};
+      W.enemies=W.enemies.filter(e=>!e.boss).slice(0,4);
+      W.enemies.forEach((e,i)=>{ e.x=P.x+3+Math.cos(i*1.7)*1.6; e.y=P.y+Math.sin(i*1.7)*1.6; e.hp=e.maxHp=1e6; e.state='chase'; if(!standable(e.x,e.y)){ e.x=P.x+1; e.y=P.y; } });
+      P.dirx=1; P.diry=0; W.arts=[];
+      fireArt(artDef(id), S.hero);
+      const arr=W.arts.filter(a=>a.kind==='arrow');
+      for(let f=0;f<120;f++){
+        const before=W.enemies.map(e=>e.hp), unl=arr.filter(a=>!a.hit).length;
+        stepSim(1/60);
+        const now=arr.filter(a=>!a.hit).length;
+        if(now<unl){ shots+=unl-now; if(W.enemies.some((e,i)=>e.hp<before[i])) hits+=unl-now; }
+      }
+    }
+    out[id]=+(hits/Math.max(1,shots)).toFixed(2);
+  }
+  // 変更前は 0.37 / 0.49。半分以上は当たる
+  return {...out, mostHit: out.bwrain>=0.6 && out.dgrain>=0.6};
+});
+R.lineAim = await pg.evaluate(()=>{
+  let ok=0, n=0;
+  for(let k=0;k<6;k++){
+    TH.run(6,{seed:50+k}); setScreen('game'); S.debug={on:true,god:true};
+    const e=W.enemies.find(x=>!x.boss); W.enemies=[e]; const a=40*Math.PI/180;
+    e.x=P.x+Math.cos(a)*3.5; e.y=P.y+Math.sin(a)*3.5; e.hp=e.maxHp=1e6; e.ms=0;
+    if(!losClear(P.x,P.y,e.x,e.y)) continue;
+    stepSim(1/60); P.dirx=1; P.diry=0; const h0=e.hp; n++;
+    fireArt(artDef('axtoma'), S.hero); stepSim(0.5); if(e.hp<h0) ok++;
+  }
+  // 真横（90度）の敵には向け直さない
+  TH.run(6,{seed:70}); setScreen('game');
+  const e2=W.enemies.find(x=>!x.boss); W.enemies=[e2]; e2.x=P.x; e2.y=P.y+3; P.dirx=1; P.diry=0;
+  const keep=Math.abs(artAimLine(artCtx(S.hero), artDef('axtoma'), 0))<1e-9;
+  return {ok, n, aims40: n>0 && ok===n, keepsWhenOutside: keep};
+});
 await done(b, errs, R);
