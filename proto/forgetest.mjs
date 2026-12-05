@@ -542,9 +542,9 @@ R.labels = await pg.evaluate(()=>{
   const skNames=upSkills(it).map(s=>s.nm);
   return {plainName:nm0, name:nm, lines:lines.slice(0,180), skNames,
           plainHasNoPlus: !nm0.includes('+'),
-          // 表示名からは絵文字を撤廃したので、+N は行頭に来る
-          showsPlus: nm.includes('+'+UP_MAX+' '),
-          startsWithPlus: nm.startsWith('+'+UP_MAX+' '),
+          // 強化値は装備名の直後に表示する
+          showsPlus: nm.includes('+'+UP_MAX),
+          endsWithPlus: nm.endsWith('+'+UP_MAX) && !nm.startsWith('+'),
           listsSkills: skNames.every(n=>lines.includes(n))};
 });
 
