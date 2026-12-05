@@ -382,6 +382,7 @@
   .item .af{color:var(--dim);font-size:12px}
   #buildings .bld-title{font-size:calc(12px + 2pt);line-height:1.4;margin-bottom:4px}
   #buildings .bld-level{color:var(--dim);white-space:nowrap}
+  #buildings .bld-effect{color:#fff}
   #buildings .bld-values{white-space:nowrap}
   #buildings .bld-next{color:#7fe0c0}
   .item.eq{outline:1px solid #3d7a5c}
@@ -23268,7 +23269,7 @@ function buildingHTML(b){
   const effects=b.effects.map(([name,perLevel,unit=''])=>{
     const value=n=>((n>0 && unit!=='個' ? '+' : '')+n+unit);
     const next=maxed ? '' : ` → <span class="bld-next">${value((lv+1)*perLevel)}</span>`;
-    return `<div class="af">${name}: <span class="bld-values">${value(lv*perLevel)}${next}</span></div>`;
+    return `<div class="af bld-effect">${name}: <span class="bld-values">${value(lv*perLevel)}${next}</span></div>`;
   }).join('');
   return `<div class="item" data-bld="${b.id}" style="border-left-color:${maxed?'#4a9d6e':'#d6b34a'}">
     <div class="nm bld-title" style="color:${col}">${b.icon} ${b.nm}
