@@ -6956,7 +6956,7 @@ const BOSS_MOVES={
   /* 連射（ヴェラ第二形態・2026-12-05）。薙ぎ払いと同じく**脚を全部壊されて動けない間だけ**。薙ぎ払いの再使用待ちの合間に1回（薙ぎ払いの隙が明けて after 秒後）。
      溜め tele 秒（目が短く速く明滅・範囲の予兆なし・画面停止なし）→目から短い光の棒（len×wide マス）を gap 秒おきに n 発。
      1発ごとにその瞬間の主人公へ向けて撃つ（偏差なし）。allyEvery 発目ごとは allyR マス以内の一番近い仲間へ。speed マス/秒で飛び、1発ごとに mult。柱・壁で消える。乱数は使わない。 */
-  eyebolts:{nm:'連射', tele:0.5, n:10, gap:0.12, speed:14, len:1.0, wide:0.2, reach:10, mult:0.3, after:1.5, allyEvery:3, allyR:8, tail:0.25, cd:[1,1], min:0, max:99},
+  eyebolts:{nm:'連射', tele:0, n:30, dur:2.4, spdLo:11, spdHi:17, jit:40, wildP:0.18, burstP:0.16, len:1.0, wide:0.1, reach:10, mult:0.2, after:1.5, allyEvery:3, allyR:8, tail:0.25, cd:[1,1], min:0, max:99},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -16923,25 +16923,45 @@ function eyeboltTarget(e, i, m, o){
   }
   return P;
 }
+/* 連射1回ぶんの計画。種（seed）だけから決める＝同じ条件なら同じ弾（乱数 rnd/rf は引かない・専用の mulberry32）。
+   間隔は不揃い（ときどき2〜3発の速い塊）で、合計が dur 秒に収まるよう縮尺する。1発ごとに向きのぶれ・弾速・撃つ位置・目の光りを持つ */
+function eyeboltPlan(seed, m){
+  const r=mulberry32(seed), plan=[], gaps=[0];
+  let burst=0;
+  for(let i=1;i<m.n;i++){
+    if(burst>0){ burst--; gaps.push(0.03+0.02*r()); }
+    else if(r()<m.burstP){ burst=1+Math.floor(r()*2); gaps.push(0.03+0.02*r()); }
+    else gaps.push(0.08+0.07*r());
+  }
+  const k=m.dur/gaps.reduce((a,b)=>a+b,0); let t=0;
+  for(let i=0;i<m.n;i++){
+    t+=gaps[i]*k;
+    const wild=r()<m.wildP, sgn=r()<0.5?-1:1;
+    const dev = wild ? sgn*(Math.PI/2+Math.PI/2*r()) : ((r()+r()+r()-1.5)/1.5)*m.jit*Math.PI/180;   // 普通は中央寄りの ±jit°、大外れは ±90〜180°
+    plan.push({t, dev, spd:m.spdLo+(m.spdHi-m.spdLo)*r(), ox:(r()-0.5)*0.4, oy:(r()-0.5)*0.4, fl:0.04+0.08*r(), big:1+Math.floor(r()*4), k:0.4+0.6*r(), wild});
+  }
+  return plan;
+}
 function eyeboltsTick(e, dt){
   const b=e.bolts, m=BOSS_MOVES.eyebolts; e.vx=0; e.vy=0;
   if(e.sweepCd!=null) e.sweepCd-=dt;
   if(e.eyeFlash>0) e.eyeFlash-=dt;
   if(b.end!=null){ b.end-=dt; if(b.end<=0){ e.bolts=null; } return; }
-  b.t-=dt;
-  while(b.t<=0 && b.i<m.n){
-    const o=eyeOrigin(e), tg=eyeboltTarget(e, b.i, m, o), a=Math.atan2(tg.y-o.y, tg.x-o.x);
-    W.fx.push({t:'eyebolt', x:o.x, y:o.y, a, vx:Math.cos(a)*m.speed, vy:Math.sin(a)*m.speed, d:0, life:m.reach/m.speed+0.2, src:e, col:(DTYPE[e.dt]||{}).col||'#ff8a80'});
-    e.eyeFlash=0.09; b.i++; b.t+=m.gap;
+  b.el+=dt;
+  while(b.i<m.n && b.plan[b.i].t<=b.el+1e-9){
+    const q=b.plan[b.i], eo=eyeOrigin(e), tg=eyeboltTarget(e, b.i, m, eo), a=Math.atan2(tg.y-eo.y, tg.x-eo.x)+q.dev;
+    const ox=eo.x+q.ox, oy=eo.y+q.oy;
+    W.fx.push({t:'eyebolt', x:ox, y:oy, a, spd:q.spd, vx:Math.cos(a)*q.spd, vy:Math.sin(a)*q.spd, d:0, life:m.reach/q.spd+0.2, src:e, col:(DTYPE[e.dt]||{}).col||'#ff8a80'});
+    e.eyeFlash=q.fl; e.eyeK=q.k; e.eyeBig=q.big; b.i++;
     if(typeof feelFoeAttack==='function') feelFoeAttack(e, 'shot');
-    if(typeof feelKick==='function') feelKick(0.6, 0.06);
+    if(typeof feelKick==='function') feelKick(0.5, 0.05);
   }
   if(b.i>=m.n) b.end=m.tail;
 }
 /* 弾を1つ進める（false で消える）。刻みを細かく割って、柱・壁・人をすり抜けない */
 const EYESPARKS=[];   // W.fx を filter している最中に足すと消えるので、いったんここへ
 function eyeboltStep(f, dt){
-  const m=BOSS_MOVES.eyebolts, total=m.speed*dt, n=Math.max(1, Math.ceil(total/0.2)), st=total/n;
+  const m=BOSS_MOVES.eyebolts, total=(f.spd||14)*dt, n=Math.max(1, Math.ceil(total/0.2)), st=total/n;
   for(let k=0;k<n;k++){
     f.x+=Math.cos(f.a)*st; f.y+=Math.sin(f.a)*st; f.d+=st;
     if(f.d>=m.reach) return false;
@@ -17134,7 +17154,7 @@ function resolveBossMove(e){
     eyesweepStart(e, m, dir);
 
   }else if(e.cast.id==='eyebolts'){
-    e.bolts={i:0, t:0, end:null}; e.vx=0; e.vy=0;
+    e.boltVolleys=(e.boltVolleys||0)+1; e.bolts={i:0, t:0, end:null, plan:eyeboltPlan(Math.imul(e.boltVolleys, 0x9E3779B1)^Math.imul((e.uniqueBoss||0)+1, 0x85EBCA6B), BOSS_MOVES.eyebolts), el:0}; e.vx=0; e.vy=0;
 
   }else if(e.cast.id==='tentacle'){
     /* 触手。扇に3本の帯が同時に叩く。1人に何本掛かっても1回だけ当たる */
@@ -20124,7 +20144,7 @@ function draw(){
     const disg = finalDisguised(e);   // 幻が出ているあいだ、本体の印を全部伏せる
     // 範囲攻撃の予兆（当たる範囲をそのまま描く）
     if(e.boss && e.cast && !engulfed) uiLater(()=>drawBossCast(e, sx, sy, R));
-    if(e.boss && e.bolts && !engulfed) uiLater(()=>{ const o=eyeOrigin(e); drawEyeGlow(o.x*TS-camX, o.y*TS-camY, 0.6, e.eyeFlash>0, e.eyeFlash>0?2:0); });   // 連射：撃つたびに目が光る
+    if(e.boss && e.bolts && !engulfed) uiLater(()=>{ const o=eyeOrigin(e); drawEyeGlow(o.x*TS-camX, o.y*TS-camY, e.eyeK||0.6, e.eyeFlash>0, e.eyeFlash>0?(e.eyeBig||2):0); });   // 連射：撃つたびに目が光る
     if(e.boss && e.sweep && !engulfed) uiLater(()=>drawEyeSweep(e, sx, sy, R));   // ヴェラの薙ぎ払い（画面停止中の溜めと回る光線）
     // 予兆リング（攻撃が来る合図）。ボスは出さない——大きい体の中に小さな赤い輪が出るだけで
     // 読めず、「ボスの周りの円」として邪魔になっていた（報告）。ボスの技は drawBossCast が形で予告する。
@@ -26200,7 +26220,7 @@ function drawEyeBolts(camX, camY){
       const cx=Math.cos(f.a), cy=Math.sin(f.a), base=hexRgb(f.col);
       for(let pass=0;pass<2;pass++){
         ctx.fillStyle = pass===0 ? 'rgba('+base.r+','+base.g+','+base.b+',0.95)' : 'rgba(255,255,255,1)';
-        const sz = pass===0 ? D*3 : D*1;
+        const sz = pass===0 ? D*2 : D*1;
         for(let k=0;k<nD;k++){
           if(pass===1 && k%1) continue;
           const px=f.x*TS-camX-cx*k*D, py=f.y*TS-camY-cy*k*D;
@@ -26276,11 +26296,6 @@ function drawBossCast(e, sx, sy, R){
     (e.cast.spots||[]).forEach(sp=>{
       teleCircle(wx(sp.x),wy(sp.y),m.rad*TS,{col:{r:230,g:235,b:220},edge:0.4+p*0.4,dash:true});
     });
-
-  }else if(e.cast.id==='eyebolts'){
-    /* 連射の溜め。範囲は出さない。薙ぎ払いより短く、速く細かく明滅する（小さめの目の光） */
-    const o=eyeOrigin(e);
-    drawEyeGlow(wx(o.x), wy(o.y), 0.5+p*0.5, Math.floor(p*10)%2===0, 0);
 
   }else if(e.cast.id==='eyesweep'){
     /* 薙ぎ払い。範囲は出さない（作者指定）。目だけが溜めの進みに合わせて強く明滅する */

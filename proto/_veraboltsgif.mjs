@@ -23,7 +23,7 @@ const info=await pg.evaluate(()=>{
   P.x=E.x+5.2; P.y=E.y-0.5; P.invuln=0;
   S.debug={on:true,god:true};
   window._hold=()=>{ P.vx=P.vy=0; };
-  window._path=(t)=>{ const u=t-0.5-0.35; if(u<0) return 0; if(u<0.5) return -3.2*u; if(u<0.75) return -1.6; if(u<1.25) return -1.6+3.2*(u-0.75); return 0; };   // 3発ぶん静止→上へ避ける→戻る
+  window._path=(t)=>{ const u=t-0.6; if(u<0) return 0; if(u<0.5) return -3.2*u; if(u<1.3) return -1.6; if(u<1.8) return -1.6+3.2*(u-1.3); return 0; };   // 静止→上へ避ける→戻る
   E.sweepCd=999; E.boltArm=null;   // 薙ぎ払いは待たせて、連射だけ撮る（連射は warmup のあとで始める）
   window._t=0; window._y0=P.y;
   return {TS, w:innerWidth, h:innerHeight, dpr:devicePixelRatio};
@@ -47,7 +47,7 @@ for(let i=0;i<2000*SLOW && f<150*SLOW;i++){
   await pg.waitForTimeout(70);
   await pg.screenshot({path:`${OUT}/f${String(f++).padStart(3,'0')}.png`, clip:{x, y, width:2*R, height:Math.min(2*R,640)}});
   states.push(c.st);
-  if(states.includes('bolts') && c.st!=='bolts' && ++tail>6*SLOW) break;     // 弾が消えてから少し撮って終わり
+  if(states.includes('bolts') && c.st!=='bolts' && ++tail>2*SLOW) break;     // 弾が消えてから少し撮って終わり
 }
 fs.writeFileSync(`${OUT}/states.json`, JSON.stringify(states));
 console.log('frames',f,errs.slice(0,3)); console.log(states.map((x,i)=>i+':'+x[0]).join(' ')); await b.close();
