@@ -555,6 +555,9 @@
   #fg-purse{display:flex;justify-content:center;flex-wrap:wrap;gap:3px 10px;margin:0 0 10px;
     font-size:12px;color:var(--dim);line-height:1.5}
   #m-forge .card{padding:8px 12px;text-align:left;line-height:1.55}
+  .fg-equipment-name{display:flex;align-items:center;gap:6px}
+  .fg-equipment-name .pi{font-size:18px;flex:none}
+  .fg-stat-next{color:#7fe0c0}
   .fg-split{display:flex;flex-wrap:wrap;gap:2px 14px}
   .fg-separator{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
   #fg-fix{position:static;box-shadow:none;margin-top:6px}
@@ -1361,7 +1364,8 @@
   <div id="fg-who"></div>
   <div class="card">
     <div id="fg-item"></div>
-    <div id="fg-cost" class="fg-separator"></div>
+    <div id="fg-cost"></div>
+    <div id="fg-stats" class="fg-separator"></div>
   </div>
   <button class="primary" id="fg-do" style="position:static;box-shadow:none">鍛える</button>
   <button id="fg-fix">修理</button>
@@ -3177,7 +3181,7 @@ function itemIcon(it){
    以前は種別が真ん中にあって（「鋭利な剣の守護」）、
    一番知りたい「これは何なのか」が語の途中に埋まっていた。
    日本語は最後の名詞が主役なので、種別を末尾に置くほうが読み下しやすい。 */
-function itemName(it, {upgradeSuffix=false}={}){
+function itemName(it, {upgradeSuffix=false, upgradePreview=false}={}){
   // ユーザー要望「ドロップしたアイテムアイコンに絵が入ったので表示名に
   // 入れている絵文字をなくす」への対応。以前は itemIcon(it) を行頭に
   // 付けていたが、盤面の実際のアイコンと二重表示になるので外した。
@@ -3198,7 +3202,7 @@ function itemName(it, {upgradeSuffix=false}={}){
      切ってよいのは数ではなく、読めなさのほうだった。 */
   const cm=charmAffs(it).map(a=>a.nm);
   const c=cm.length ? cm.join('')+'の' : '';
-  const upgrade=it.up ? '+'+it.up : '';
+  const upgrade=upgradePreview ? `+${it.up||0}→${(it.up||0)+1}` : it.up ? '+'+it.up : '';
   return (upgrade && !upgradeSuffix ? upgrade+' ' : '')
        + c + (p?p.nm:'') + (s?s.nm+'の':'') + it.nm
        + (upgradeSuffix ? upgrade : '')
@@ -4471,6 +4475,7 @@ const UP_ATK_PER  = 0.07;      // 1段あたりの攻撃力（乗算）
 const UP_DUR_PER   = 0.05;     // 1段目の耐久上限の伸び
 const UP_DUR_ACCEL = 0.30;     // 段が上がるごとに、その伸び幅自体を増やす
 function upDurStep(up){ return UP_DUR_PER * (1 + Math.max(0,(up||1)-1)*UP_DUR_ACCEL); }
+function upgradedDurability(max, lv){ return Math.max(max+1, Math.round(max*(1+upDurStep(lv)))); }
 const UP_SKILLS=[
   {id:'swift', nm:'疾撃', col:'#7fc8e0', ok:()=>true,
    desc:()=>'攻撃速度 +12%',              ap:a=>{ a.aspdPct+=12; }},
@@ -4540,7 +4545,7 @@ function doUpgrade(it, mid){
   else   { S.ore[c.grade]-=c.need;      S.gold-=c.gold; }
   it.up=(it.up||0)+1;
   if(it.durMax){                       // 鍛えると器も丈夫になる
-    it.durMax=Math.max(it.durMax+1, Math.round(it.durMax*(1+upDurStep(it.up))));
+    it.durMax=upgradedDurability(it.durMax,it.up);
     /* 鍛え直した器は新品に戻る。前は増えた差分だけ足していたので、
        傷んだ武器はいくら鍛えても傷んだままで、「直すために鍛える」が成立せず
        結局これとは別に修理代を払わされていた。鍛冶は打ち直しでもある。 */
@@ -24770,42 +24775,51 @@ function renderForge(){
   el('fg-title').innerHTML = mid ? '<i class="pi pi-fire"></i> 鍛冶場' : '<i class="pi pi-forge"></i> 鍛冶屋';
   const purse=mid ? (S.run?.gold||0) : S.gold;
   el('fg-purse').innerHTML=`<span>所持</span>${oreLine(mid,'')}<span class="gold">${purse} G</span>`;
-  el('fg-cost').hidden=!upgradable(it);
-  if(!upgradable(it)){
+  const canPreview=upgradable(it);
+  el('fg-cost').hidden=!canPreview;
+  el('fg-stats').hidden=!canPreview;
+  if(!canPreview){
     el('fg-item').innerHTML = '<div style="color:var(--dim)">'
       + (h!==S.hero ? h.name+'は' : '')
       + (it ? '鑑定済みの武器でなければ鍛えられない。' : '武器を装備していない。') + '</div>';
     el('fg-cost').innerHTML = '';
+    el('fg-stats').innerHTML = '';
     const b0=el('fg-do'); b0.textContent='鍛えられない'; b0.className='ghost';
     renderForgeFix(mid);          // 鍛えられない武器でも、傷んでいれば直せる
     return;
   }
-  const lv=it.up||0;
-  const sk=upSkills(it);
-  const next=UP_SKILL_AT.find(n=>n>lv);
-  const skills=sk.map(k=>`<div style="color:${k.col}"><b>${k.nm}</b> <span style="color:var(--dim);font-size:12px">${k.desc(it)}</span></div>`).join('');
-  const milestone=next===undefined ? '' : `<div style="color:#d6b34a;font-size:12px">+${next} で技を追加（ランダム）</div>`;
-  el('fg-item').innerHTML =
-    `<div><b>${itemName(it,{upgradeSuffix:true})}</b></div>
-     <div class="row fg-split" style="justify-content:flex-start">
-       <span><span class="k">攻撃力:</span> ${Math.round(it.atk*(1+lv*UP_ATK_PER))}</span>
-       ${it.durMax?`<span><span class="k">耐久:</span> ${Math.max(0,it.dur)} / ${it.durMax}</span>`:''}
-     </div>`
-    + (skills||milestone ? `<div class="fg-separator">${skills}${milestone}</div>` : '');
+  const lv=it.up||0, nextLv=lv+1, maxed=lv>=UP_MAX;
+  const name=itemName(it,{upgradeSuffix:true,upgradePreview:!maxed});
+  el('fg-item').innerHTML=`<div class="fg-equipment-name">${itemIcon(it)}<b>${name}</b></div>`;
 
   const c=upCheck(it, mid);
-  if(lv>=UP_MAX){
-    el('fg-cost').innerHTML = '<div style="color:#7fe0c0">上限 +'+UP_MAX+' に達している。</div>';
+  if(maxed){
+    el('fg-cost').innerHTML = '<div class="row" style="color:#7fe0c0">強化上限</div>';
   }else{
     const g=oreDef(upGrade(lv,it)), need=upOreCost(lv,it), gold=upGoldCost(it,lv,mid);
-    const okOre = orePurse(g.id,mid)>=need, okGold = purse>=gold;
+    const okOre=orePurse(g.id,mid)>=need, okGold=purse>=gold;
     el('fg-cost').innerHTML =
-      `<div class="row"><b>強化 +${lv} → +${lv+1}</b></div>`
-    + `<div class="row fg-split" style="justify-content:flex-start">
+      `<div class="row fg-split" style="justify-content:flex-start">
+         <span class="k">必要:</span>
          <span style="color:${okOre?g.col:'#e0705a'}">${g.nm} ×${need}</span>
          <span style="color:${okGold?'#d6b34a':'#e0705a'}">${gold} G</span>
        </div>`;
   }
+
+  const atk=n=>Math.round(it.atk*(1+n*UP_ATK_PER));
+  const compare=(now,after)=>maxed ? now : `${now} → <span class="fg-stat-next">${after}</span>`;
+  const durability=it.durMax ? upgradedDurability(it.durMax,nextLv) : 0;
+  const skills=upSkills(it).map(k=>
+    `<div><span class="k">スキル:</span> <b style="color:${k.col}">${k.nm}</b> <span style="color:var(--dim)">${k.desc(it)}</span></div>`).join('');
+  const nextSkill=UP_SKILL_AT.find(n=>n>lv);
+  const milestone=nextSkill===undefined ? '' : `<div style="color:#d6b34a">+${nextSkill} でスキルを追加（ランダム）</div>`;
+  el('fg-stats').innerHTML =
+    `<div class="row fg-split" style="justify-content:flex-start">
+       <span><span class="k">攻撃力:</span> ${compare(atk(lv),atk(nextLv))}</span>
+       ${durability?`<span><span class="k">耐久:</span> ${compare(Math.max(0,it.dur)+'/'+it.durMax,durability+'/'+durability)}</span>`:''}
+     </div>`
+    + (skills||milestone ? `<div class="fg-separator" style="font-size:12px">${skills}${milestone}</div>` : '');
+
   const b=el('fg-do');
   b.textContent = c.ok ? '鍛える' : (c.why||'鍛えられない');
   b.className   = c.ok ? 'primary' : 'ghost';
