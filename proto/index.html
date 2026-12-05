@@ -380,6 +380,11 @@
   .item .item-new{display:inline-block;margin-left:6px;padding:0 4px;vertical-align:1px;
     border:1px solid #92743e;color:#ffe197;background:#302619;font-size:10px;line-height:14px}
   .item .af{color:var(--dim);font-size:12px}
+  #scr-tavern > h2{font-size:calc(12px + 2pt)}
+  .tavern-card-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .tavern-card-head .ally-art{flex:none}
+  .tavern-card-identity{min-width:0;overflow-wrap:anywhere}
+  .tavern-card-meta{font-size:12px;color:var(--dim)}
   #buildings .bld-title{font-size:calc(12px + 2pt);line-height:1.4;margin-bottom:4px}
   #buildings .bld-level{color:var(--dim);white-space:nowrap}
   #buildings .bld-effect{color:#fff}
@@ -23674,13 +23679,20 @@ function tavernPark(uidA){
   party().forEach((m,i)=>{ m.slot=i; });   // 隊列を詰め直す
   return {ok:true, ally:a};
 }
+function tavernCardHead(a, j){
+  return `<div class="tavern-card-head">
+    ${allyArtHTML(a, j, {dim:a.dead?'dark':false})}
+    <div class="tavern-card-identity">
+      <div class="nm" style="color:${j.col}">${allyFullName(a)}</div>
+      <div class="tavern-card-meta">Lv.${a.lv} ${j.nm}</div>
+    </div>
+  </div>`;
+}
 function tavernPartyRow(a){
   const j=jobDef(a.job);
   const gear=Object.values(a.equip||{}).filter(Boolean).length;
   return `<div class="item" data-park="${a.uidA}" style="border-left-color:${j.col}">
-    <div class="nm" style="color:${j.col}">${allyFullName(a)}
-      <span style="font-size:12px;color:var(--dim)">Lv.${a.lv} ${j.nm}</span></div>
-    ${allyArtHTML(a, j, {dim:a.dead?'dark':false})}
+    ${tavernCardHead(a, j)}
     <div class="af">${a.dead?'倒れている':'装備 '+gear+' 点'}</div>
     <div class="af" style="color:#8fd8ff">タップで酒場に預ける</div>
   </div>`;
@@ -23699,12 +23711,10 @@ function tavernRow(a){
     ? '<span style="color:#8fbf58">苔玉が集まって来た。攻撃には加わらない</span>'
     : a.returned
     ? '装備 '+gear+' 点を持ったまま待っている　<span style="color:#7fe0c0">半額</span>'
-    : '流れ着いた者。装備 '+gear+' 点'
+    : '装備 '+gear+' 点'
       + (elite ? '　<span style="color:#e8d9a0">上位職（割高）</span>' : '');
   return `<div class="item" data-hire="${a.uidA}" style="border-left-color:${j.col};opacity:${c.ok?1:0.55}">
-    <div class="nm" style="color:${j.col}">${allyFullName(a)}
-      <span style="font-size:12px;color:var(--dim)">Lv.${a.lv} ${j.nm}</span></div>
-    ${allyArtHTML(a, j)}
+    ${tavernCardHead(a, j)}
     <div class="af">${why}</div>
     <div class="af" style="color:#d6b34a">${bl}</div>
     <div class="af" style="color:${c.ok?'#7fe0c0':(S.gold>=cost?'#5c6479':'#e0705a')}">
