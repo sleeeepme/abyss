@@ -48,4 +48,22 @@ R.veraEarly = await pg.evaluate(()=>{
   return {early: Math.abs(a-1/1.2/F)<1e-9, rageUntouched: Math.abs(rage-1/F)<1e-9, firstFormUntouched: f1===1, otherBossUntouched: other===1,
           ok: Math.abs(a-1/1.2/F)<1e-9 && Math.abs(rage-1/F)<1e-9 && f1===1 && other===1};
 });
+/* 11〜19F の雑魚（通常・規格外）だけ HP・攻撃が 11F ×1.25 → 19F ×1.40 の直線。10F・20F 以降・ボス・磯虫・苔玉は不変（2026-12-07） */
+R.midBoost = await pg.evaluate(()=>{
+  const f=midZoneBoost, near=(a,b)=>Math.abs(a-b)<1e-9;
+  const scale = near(f(11),1.25) && near(f(19),1.40) && f(15)>f(11) && f(15)<f(19) && near(f(15),1.325);
+  const outside = f(1)===1 && f(10)===1 && f(20)===1 && f(21)===1 && f(50)===1;
+  /* 同じ階を1回だけ生成し、雑魚の素の式（boost 無し）と突き合わせる */
+  const chk=(d)=>{ TH.run(d,{seed:5}); enterFloor(d);
+    const mobs=W.enemies.filter(e=>!e.boss && !e.swarmling && !e.uniq && !e.elite && e.fam && e.fam.id!=='moss');
+    if(!mobs.length) return null;
+    const e=mobs[0];
+    const hp=Math.round((26+e.lv*11)*e.arch.hp*mobHpMulAt(d));
+    return {n:mobs.length, hpRatio:e.maxHp/hp}; };
+  const r11=chk(11), r19=chk(19), r9=chk(9), r21=chk(21);
+  const hpOk = r11 && Math.abs(r11.hpRatio-1.25)<0.05 && r19 && Math.abs(r19.hpRatio-1.40)<0.05 && r9 && Math.abs(r9.hpRatio-1)<0.02 && r21 && Math.abs(r21.hpRatio-1)<0.02;
+  TH.run(15,{seed:5}); enterFloor(15);
+  const bossHp=W.enemies.filter(e=>e.boss).length>0;
+  return {scale, outside, hpOk, hasBoss: bossHp, ok: scale && outside && !!hpOk && bossHp};
+});
 await done(b, errs, R);

@@ -9302,6 +9302,15 @@ function mobHpMulAt(depth){
   }
   return c[c.length-1][1];
 }
+/* 11〜19F の雑魚（通常・精鋭・規格外）の HP と攻撃にだけ掛ける係数。
+   作者の体感「11F以降は倒れるのが早く、痛くない」への対応（2026-12-07）。
+   11F で ×1.25、19F で ×1.40 まで直線。10F 以前・20F 以降は 1.0（20F は大広間でボスだけ）。
+   ボス・磯虫（SLATER）・苔玉は別経路なので掛からない。 */
+const MID_BOOST_FROM = 11, MID_BOOST_TO = 19, MID_BOOST_AT_FROM = 1.25, MID_BOOST_AT_TO = 1.40;
+function midZoneBoost(depth){
+  if(depth < MID_BOOST_FROM || depth > MID_BOOST_TO) return 1;
+  return MID_BOOST_AT_FROM + (MID_BOOST_AT_TO-MID_BOOST_AT_FROM)*(depth-MID_BOOST_FROM)/(MID_BOOST_TO-MID_BOOST_FROM);
+}
 function earlyAtkMul(depth){ return depth<5 ? (MOB_ATK_EARLY[Math.max(1,depth)]||1) : 1; }
 function earlyBite(depth){
   if(depth >= BITE_UNTIL) return 1;
@@ -9346,7 +9355,7 @@ function spawnEnemies(fl, depth){
        第10階層 lv 13 → 17／第20階層 lv 22 → 32／第40階層 lv 45 → 68 */
   const lv = enemyLevelAt(depth) + (hasCurse('call') ? 4 : 0);
   const curseMs = hasCurse('torrent') ? 1.30 : 1;   // 呪い「奔流」
-  const bite = earlyBite(depth) * earlyAtkMul(depth);   // 序盤の牙（下の定義を参照）
+  const bite = earlyBite(depth) * earlyAtkMul(depth) * midZoneBoost(depth);   // 序盤の牙（下の定義を参照）
   const hpMulD = mobHpMulAt(depth);                  // 雑魚のHP倍率（下の定義を参照）
   /* 中ボス階：ボスの広間（階段のある部屋）には雑魚を置かない。道中だけに湧かせる */
   const bossRoom = boss ? fl.rooms.find(rm=>fl.stair.x>=rm.x-1 && fl.stair.x<=rm.x+rm.w+1 && fl.stair.y>=rm.y-1 && fl.stair.y<=rm.y+rm.h+1) : null;
@@ -9373,7 +9382,7 @@ function spawnEnemies(fl, depth){
       arch:a, fam, lv, elite, ail, aff: elite?[pick(ELITE_AFF)]:[],
       /* 精鋭（金の輪）。2.4倍では**深層だと雑魚2体ぶんでしかなかった。**
          倒すのに手間が要る＝立ち止まる相手、として成立する重さにする。 */
-      maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)*hpMulD),
+      maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)*hpMulD*midZoneBoost(depth)),
       atkV:  (5+lv*2.6)*a.atk*(elite?EM.atk:1)*bite,
       def:   lv*1.6*(elite?EM.def:1),
       res:   zakoRes(fam, a.id), dt: fam.atk,      // 属性は系統、物理は体の作り（zakoRes）
@@ -9522,6 +9531,7 @@ function makeUnique(fl, depth, fams){
      ボスより上の壁ではないので、中ボスの手前で頭打ちにする。 */
   const midCap = Math.round((26+lv*11)*a.hp*BOSS_STATS.mid.hp*0.75);
   e.maxHp = Math.min(e.maxHp, midCap);
+  { const mb = midZoneBoost(depth); e.maxHp = Math.round(e.maxHp*mb); e.atkV *= mb; }   // 11〜19F の底上げ（上限の後に掛ける）
   e.hp=e.maxHp;
   // 二つの性質を名前に出す。見て分かるからこそ「挑むか避けるか」を選べる。
   e.name = e.aff.map(f=>f.nm).join('') + e.name;
