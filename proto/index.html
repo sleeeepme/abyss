@@ -14052,7 +14052,12 @@ function heal(v){ const st=stats(S.hero); S.hero.hpNow=Math.min(st.maxHp,S.hero.
    太くするのは「いつもと違う一撃」だけ——会心と、弱点を突いたとき。 */
 function pop(x,y,v,c,mark,bold,ally){
   /* 数字は専用ドット字（dmgFontDraw）。1.0秒かけて放物線でポーンと飛び、後半でフェードして消える（2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
-  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:1.0,max:1.0,bold:!!bold,ally:!!ally,
+  /* 同じ所へ同時に出る数字は、少しずつ間をあけて順に出す（2026-12-06 作者指定）。
+     出たばかり（0.05秒以内）か順番待ちの数字が近く（1マス以内）にあれば、その数だけ 0.06 秒ずつ遅らせる（最大0.3秒） */
+  let q=0;
+  for(const o of W.pops){ if(o.v===undefined || o.reward) continue;
+    if((o.delay>0 || (o.max||1)-o.life<0.05) && Math.abs(o.x-x)<1 && Math.abs(o.y-y)<1) q++; }
+  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:1.0,max:1.0,bold:!!bold,ally:!!ally, delay:Math.min(0.3,q*0.06),
     jx:(Math.random()-0.5)*1.4, jy:(Math.random()-0.5)*0.5,   // 出る位置のずれ：左右±0.7・上下±0.25マス（2026-12-06 作者指定で広げた）
     /* 真上に打ち上がるだけ（向き da=0）。上がる高さを 0.8〜1.25 倍でばらつかせて、多段が重ならないようにする
        （2026-12-06 作者指定）。見た目だけの揺らぎなので Math.random（rnd は使わない） */

@@ -56,8 +56,11 @@ R.multi = await pg.evaluate(()=>{
   const pos=new Set(W.pops.map(p=>p.jx.toFixed(3)+','+p.jy.toFixed(3)));
   const calls=[]; const orig=window.dmgFontDraw;
   window.dmgFontDraw=function(t,x,y,c){ if(!_uiQ) calls.push(x+','+y); return orig(t,x,y,c); };
-  draw(); window.dmgFontDraw=orig;
-  return {offsetsDiffer: pos.size>=5, drawnSpots: new Set(calls).size>=4, drawnAll: calls.length===6};
+  const delays=W.pops.map(p=>p.delay||0);
+  draw(); const first=calls.length;                       // 同時に出しても、出だしは1つだけ
+  TH.step(0.4); calls.length=0; draw(); window.dmgFontDraw=orig;   // 0.3秒あれば全部出ている
+  return {offsetsDiffer: pos.size>=5, drawnSpots: new Set(calls).size>=4, drawnAll: calls.length===6,
+    staggered: first===1 && delays.every((d,i)=>i===0||d>delays[i-1]) && Math.max(...delays)<=0.3+1e-9};
 });
 R.colors = await pg.evaluate(()=>{
   const g=(o)=>dmgPopStyle(Object.assign({v:5,c:'#fff',mark:''},o)).col;
