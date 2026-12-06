@@ -91,7 +91,7 @@ R.sizeSteps = await pg.evaluate(()=>{
   return {normalOneStepUp: out.normal===out.base+1,   // 2026-12-06 作者指定：盤面の文字より一段大きく
           critSameAsNormal: out.crit===out.normal,       // 会心は同じ大きさ。大きく見えるのは出た瞬間のバウンスだけ
     normalNeverBounces: out.normalEarly===out.normal,
-    critBouncesThenReturns: out.critEarly>out.crit && Math.abs(out.critPeak/out.crit-1.2)<0.03 && out.critLate>out.crit && out.critLate<out.critPeak && out.critSettled===out.crit,   // 100→120→100%
+    critBouncesThenReturns: out.critEarly>out.crit && Math.abs(out.critPeak/out.crit-1.5)<0.03 && out.critLate>out.crit && out.critLate<out.critPeak && out.critSettled===out.crit,   // 100→150→100%
     stepsAreIntegers: [out.base,out.normal,out.crit,out.critSettled].every(Number.isInteger),
     styleFlagsCrit: dmgPopStyle({v:9,c:'#ffd06a',mark:'',bold:true}).crit===true && dmgPopStyle({v:9,c:'#fff',mark:''}).crit===false};
 });
