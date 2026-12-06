@@ -22309,8 +22309,9 @@ function dmgPopStyle(p){
 /* 放射状に飛ぶ（2026-12-06 作者指定：参考動画のように、出た位置の左右それぞれ外側へ。落ちない）。
    向きは出た位置のずれ jx で決まる：真ん中なら真上、左に出たものほど左上・右ほど右上（最大 DMG_ARC.spread ラジアン）。
    減速しながら DMG_ARC.h マス（×dr）進んで止まり、1.0秒のうち後ろ DMG_ARC.fade 秒でスッと消える */
-const DMG_ARC={h:1.2, up:0.45, fade:0.15, spread:1.2};
-function dmgPopArc(t,da,dr){ const u=Math.min(Math.max(t/DMG_ARC.up,0),1), r=DMG_ARC.h*(dr||1)*(1-(1-u)*(1-u));
+/* → 止まらずに消えるまで動き続ける（同日作者指定）：1.0秒かけて減速はするが、最後まで速さ 0.3 倍で進み続ける */
+const DMG_ARC={h:1.4, up:1.0, fade:0.15, spread:1.2};
+function dmgPopArc(t,da,dr){ const u=Math.min(Math.max(t/DMG_ARC.up,0),1), r=DMG_ARC.h*(dr||1)*(0.7*u*(2-u)+0.3*u);
   return {x:Math.sin(da||0)*r, y:Math.cos(da||0)*r}; }
 function dmgPopRise(t){ return dmgPopArc(t,0,1).y; }
 function drawDmgPops(camX,camY){
