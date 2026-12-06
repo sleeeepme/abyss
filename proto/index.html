@@ -14051,12 +14051,12 @@ function heal(v){ const st=stats(S.hero); S.hero.hpNow=Math.min(st.maxHp,S.hero.
    全部を太字にすると太さが情報を運ばなくなる。
    太くするのは「いつもと違う一撃」だけ——会心と、弱点を突いたとき。 */
 function pop(x,y,v,c,mark,bold,ally){
-  /* 数字は専用ドット字（dmgFontDraw）。0.9秒で消える（0.45秒では読めなかった：2026-12-06 作者指摘）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
-  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:0.9,max:0.9,bold:!!bold,ally:!!ally,
-    jx:(Math.random()-0.5)*0.36, jy:(Math.random()-0.5)*0.24,
-    /* 飛び出す向き：真上から左右に最大55°の範囲でばらつかせる（参考動画のように、2026-12-06 作者指定）。
-       見た目だけの揺らぎなので Math.random（rnd は使わない） */
-    da:(Math.random()*2-1)*0.96});
+  /* 数字は専用ドット字（dmgFontDraw）。0.55秒で消える（参考動画の実測 約0.45〜0.5秒に合わせた：2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
+  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:0.55,max:0.55,bold:!!bold,ally:!!ally,
+    jx:(Math.random()-0.5)*0.5, jy:(Math.random()-0.5)*0.3,
+    /* 飛び出す向き：真上から左右に最大75°、飛ぶ距離も 0.8〜1.35 倍でばらつかせて、重ならないよう広く散らす
+       （2026-12-06 作者指定）。見た目だけの揺らぎなので Math.random（rnd は使わない） */
+    da:(Math.random()*2-1)*1.31, dr:0.8+Math.random()*0.55});
 }
 /* ---------- 技名の名乗り ----------
    技は出た瞬間に画面が派手になるので、**何が起きたのか**が絵だけでは読めない。
@@ -22289,8 +22289,8 @@ function drawDmgPops(camX,camY){
     if(p.v===undefined || p.reward || p.delay>0) continue;
     const st=dmgPopStyle(p); if(!dmgFontBitmap(st.txt,st.col)) continue;
     n++;
-    const t=(p.max||0.9)-p.life;
-    const r=dmgPopRise(t), da=p.da||0;
+    const t=(p.max||0.55)-p.life;
+    const r=dmgPopRise(t)*(p.dr||1), da=p.da||0;
     const x=(p.x+(p.jx||0)+Math.sin(da)*r)*TS-camX, y=(p.y+(p.jy||0)-Math.cos(da)*r)*TS-camY-TS*0.35;
     ctx.globalAlpha=1;
     dmgFontDraw(st.txt, Math.round(x), Math.round(y), st.col, st.crit, t);
