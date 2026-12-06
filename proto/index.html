@@ -461,7 +461,7 @@
   #xpfill{background:var(--xp);}
   /* 連携値。経験値の下にもう1本、金色で。満ちたら明滅して「押せる」を知らせる */
   .bar.thin{height:5px}
-  #stat{font-size:14px;color:var(--dim);margin-top:2px}   /* 12→14（2026-11-25 ユーザー指定 +2） */
+  #stat{font-size:12px;color:var(--dim);margin-top:2px}   /* 12→14（2026-11-25 ユーザー指定 +2） */
   /* HPの下の「Lv. HP」と、右上の階の数字以外（点・G・SP・黒鉄）は AbyssDot（2026-11-25 ユーザー指定）。
      --font-fx は英数字が AbyssDot・かな漢字がベストテン。階の数字（#dnum）はベストテンのまま */
   #stat,#dsub{font-family:var(--font-fx)}
@@ -471,11 +471,11 @@
   #depth{margin-left:auto;text-align:right;font-size:12px;color:var(--dim);line-height:1.25}
   /* 階の数字は左のゲージ2本（HPと経験値）と同じ高さ（2026-11-25 ユーザー指定）。
      ベストテンDOT は 1em＝10ドットなので 20px（1ドット＝2px）でくっきり出る */
-  #depth b{display:block;font-size:20px;color:var(--txt);line-height:1;margin-top:-2px;margin-bottom:6px}   /* 下の層の名前と離す */
+  #depth b{display:block;font-size:16px;color:var(--txt);line-height:1;margin-top:-2px;margin-bottom:6px}   /* 下の層の名前と離す */
   /* 「30F」の F。数字より一段落として、読むべきは数字だと分かるようにする */
-  #depth b .fu{font-size:14px}
+  #depth b .fu{font-size:12px}
   #depth .zn{font-size:12px;font-weight:700;letter-spacing:.03em}
-  #dsub{font-size:14px}   /* SP / G の行 12→14（2026-11-25 ユーザー指定 +2）。層の名前（.zn）は12のまま */
+  #dsub{font-size:12px}   /* SP / G の行 12→14（2026-11-25 ユーザー指定 +2）。層の名前（.zn）は12のまま */
   #bossbar{position:absolute;left:50%;transform:translateX(-50%);
     top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:66%;display:none;text-align:center}
   #bossbar .bl{height:9px;background:#1b2029;border:1px solid #4a2523;overflow:hidden}
@@ -22269,7 +22269,7 @@ function dmgFontBitmap(text,color){
   return bm;
 }
 /* 数字の大きさの段（2026-12-06「一段大きく。会心はもう一段」）。基準は盤面の字（label）の1ドット、そこへ端末画素を足す */
-const DMG_STEP=1, DMG_STEP_CRIT=2;
+const DMG_STEP=0, DMG_STEP_CRIT=1;   // 2026-12-06 作者指定で一段下げた（通常＝盤面の文字と同じ・会心＝+1）
 /* 会心だけ出た瞬間に弾む：0.04秒は1段小さく→0.10秒まで1段大きく→そのあと定位置（整数画素の段で切り替える＝滲ませない） */
 const DMG_BOUNCE=[[0.04,-1],[0.10,1]];
 function dmgCritBounce(age){ if(!(age>=0)) return 0; for(const [t,d] of DMG_BOUNCE) if(age<t) return d; return 0; }
