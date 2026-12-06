@@ -86,13 +86,13 @@ R.sizeSteps = await pg.evaluate(()=>{
   const orig=CanvasRenderingContext2D.prototype.drawImage; let last=null;
   CanvasRenderingContext2D.prototype.drawImage=function(img,x,y,w,h){ if(img&&img.width&&w) last=w/img.width; return orig.apply(this,arguments); };
   const q=(crit,age)=>{ last=null; dmgFontDraw('10',100,100,'#fff',crit,age); return last; };
-  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critBig:q(true,0.02), critMid:q(true,0.08), critSettled:q(true,0.2)};
+  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critEarly:q(true,0.03), critPeak:q(true,0.08), critLate:q(true,0.13), critSettled:q(true,0.2)};
   CanvasRenderingContext2D.prototype.drawImage=orig;
   return {normalOneStepUp: out.normal===out.base+1,   // 2026-12-06 作者指定：盤面の文字より一段大きく
           critSameAsNormal: out.crit===out.normal,       // 会心は同じ大きさ。大きく見えるのは出た瞬間のバウンスだけ
     normalNeverBounces: out.normalEarly===out.normal,
-    critBouncesThenReturns: out.critBig===out.crit+2 && out.critMid===out.crit+1 && out.critSettled===out.crit,
-    stepsAreIntegers: Object.values(out).every(Number.isInteger),
+    critBouncesThenReturns: out.critEarly>out.crit && Math.abs(out.critPeak/out.crit-1.2)<0.03 && out.critLate>out.crit && out.critLate<out.critPeak && out.critSettled===out.crit,   // 100→120→100%
+    stepsAreIntegers: [out.base,out.normal,out.crit,out.critSettled].every(Number.isInteger),
     styleFlagsCrit: dmgPopStyle({v:9,c:'#ffd06a',mark:'',bold:true}).crit===true && dmgPopStyle({v:9,c:'#fff',mark:''}).crit===false};
 });
 R.critBounceInGame = await pg.evaluate(()=>{

@@ -22281,8 +22281,10 @@ function dmgFontBitmap(text,color){
 /* 数字の大きさの段（2026-12-06「一段大きく。会心はもう一段」）。基準は盤面の字（label）の1ドット、そこへ端末画素を足す */
 const DMG_STEP=1, DMG_STEP_CRIT=1;   // 2026-12-06：通常は盤面の文字より一段大きく。会心は同じ大きさで、出た瞬間のバウンスだけで大きく見せる（作者指定）
 /* 会心だけ出た瞬間に弾む：0.04秒は1段小さく→0.10秒まで1段大きく→そのあと定位置（整数画素の段で切り替える＝滲ませない） */
-const DMG_BOUNCE=[[0.05,2],[0.12,1]];   // 会心：出た瞬間に2段大きく→1段→元の大きさ（大きくなるだけのバウンス）
-function dmgCritBounce(age){ if(!(age>=0)) return 0; for(const [t,d] of DMG_BOUNCE) if(age<t) return d; return 0; }
+/* 会心：出た瞬間に拡大率を 100%→120%→100% と滑らかに（DMG_BOUNCE.dur 秒。2026-12-06 作者指定）。
+   拡大中だけは1ドットが整数画素にならない（ごく短いので許す）。終わればまた整数画素に戻る */
+const DMG_BOUNCE={dur:0.16, peak:0.20};
+function dmgCritBounce(age){ if(!(age>=0) || age>=DMG_BOUNCE.dur) return 1; return 1+DMG_BOUNCE.peak*Math.sin(Math.PI*age/DMG_BOUNCE.dur); }
 function dmgDotPx(sc){ return Math.max(1, Math.round(Math.max(9,TS*0.36)/10*sc)); }
 /* x,y は絵の中心（盤面座標）。1ドット＝端末画素の整数倍（盤面の文字 label と同じ大きさ）。層の考え方は pxLabel と同じ。
    ビネットのあとに描くので、_uiQ が有効なら控えておく。 */
@@ -22290,11 +22292,12 @@ function dmgFontDraw(text,x,y,color,crit,age){
   if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; dmgFontDraw(text,x,y,color,crit,age); }); return true; }
   const bm=dmgFontBitmap(text,color); if(!bm) return false;
   const m=ctx.getTransform(), real=(ctx===uictx)?UIL.k:1, sc=Math.hypot(m.a,m.b)*real;
-  const q=Math.max(1, dmgDotPx(sc)+(crit?DMG_STEP_CRIT+dmgCritBounce(age):DMG_STEP));   // 1ドットの画素数。通常は label の字より +1 画素、会心はさらに +1 画素
-  const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
-  const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
+  const q=Math.max(1, dmgDotPx(sc)+(crit?DMG_STEP_CRIT:DMG_STEP));   // 1ドットの画素数（通常も会心も label の字より +1 画素）
+  const k=crit?dmgCritBounce(age):1, w=Math.round(bm.width*q*k), h=Math.round(bm.height*q*k);
+  const dx=Math.round((m.a*x+m.c*y+m.e)*real - w/2);
+  const dy=Math.round((m.b*x+m.d*y+m.f)*real - h/2);
   ctx.save(); ctx.setTransform(1/real,0,0,1/real,0,0); ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(bm, dx, dy, bm.width*q, bm.height*q);
+  ctx.drawImage(bm, dx, dy, w, h);
   ctx.restore();
   return true;
 }
