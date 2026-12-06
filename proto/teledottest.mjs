@@ -72,6 +72,44 @@ R.composite = await pg.evaluate(()=>{
     };
   }finally{ _uiQ=uiQueue; UIL.on=layerOn; ctx.restore(); ctx=main; }
 });
+R.cover = await pg.evaluate(()=>{
+  const floor=W.fl, cavesOn=CAVE.on, rubble=W.rubble, traps=W.traps, obstaclesAt=CAVE.obstaclesAt;
+  const h=12,w=12;
+  W.fl={H:h,W:w,g:Array.from({length:h},()=>new Uint8Array(w).fill(T.FLOOR)),cover:[]};
+  W.traps=[];
+  CAVE.on=true;
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+  const sample=(x,y)=>ctx.getImageData(Math.floor(x*TS),Math.floor(y*TS),1,1).data[0];
+  const check=()=>{
+    ctx.fillStyle='#102030'; ctx.fillRect(0,0,w*TS,h*TS);
+    teleGround=feelTelegraphGround(0,0);
+    try{
+      teleOpen();
+      teleCircle(2.5*TS,4.5*TS,5*TS,teleWo(.45,.7));
+      teleFlush();
+    }finally{ teleGround=null; }
+    return sample(3.5,4.5)>16 && sample(4.5,4.5)===16
+      && sample(6,4.5)===16 && sample(5,6.55)>16;
+  };
+  try{
+    W.rubble=[]; CAVE.obstaclesAt=()=>[];
+    W.fl.g[4][4]=T.WALL;
+    const wall=check();
+    W.fl.g[4][4]=T.FLOOR; W.fl.cover=[{tx:4,ty:4}];
+    const pillar=check();
+    W.fl.cover=[];
+    const ob={x:4.5,y:4.5,r:.42,life:1};
+    W.rubble=[ob];
+    const rubbleClips=check();
+    W.rubble=[];
+    CAVE.obstaclesAt=(x,y)=>x===4&&y===4 ? [ob] : [];
+    const scenery=check();
+    return {wall,pillar,rubble:rubbleClips,scenery};
+  }finally{
+    ctx.restore();
+    W.fl=floor; W.rubble=rubble; W.traps=traps; CAVE.on=cavesOn; CAVE.obstaclesAt=obstaclesAt;
+  }
+});
 /* 雑魚の固有技の印 */
 R.stone = await pg.evaluate(()=>{
   const camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2; let ok=true; const kinds=new Set();
@@ -86,4 +124,5 @@ console.log(JSON.stringify({errs, R, N},null,1)); await b.close();
 assert.deepEqual(errs,[]);
 for(const [key,value] of Object.entries(res.out)) assert.equal(value.bad,true,key);
 assert(Object.values(R.composite).every(Boolean));
+assert(Object.values(R.cover).every(Boolean),JSON.stringify(R.cover));
 assert(R.stone.noThrow);

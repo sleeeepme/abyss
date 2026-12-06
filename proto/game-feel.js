@@ -86,6 +86,97 @@ function drawFeelStoneMove(m,c,camX,camY,progress,impact){
   }
   ctx.restore();
 }
+// Clip floor warnings at the first obstruction along each line from the attack origin.
+function clipFeelTelegraph(ground,sx,sy,reach){
+  const {camX,camY,clips,bounds}=ground;
+  const extent=reach+ctx.lineWidth;
+  bounds.left=Math.min(bounds.left,sx-extent); bounds.right=Math.max(bounds.right,sx+extent);
+  bounds.top=Math.min(bounds.top,sy-extent); bounds.bottom=Math.max(bounds.bottom,sy+extent);
+  // A source exactly on a tile edge belongs to the tile on its right/bottom.
+  const x=(sx+camX)/TS+1e-7, y=(sy+camY)/TS+1e-7, r=Math.ceil(extent/TS);
+  const key=sx+','+sy+','+r;
+  let masks=clips.get(key);
+  if(!masks){
+    masks=feelTelegraphMasks(x,y,r,camX,camY,ground);
+    clips.set(key,masks);
+  }
+  for(const mask of masks) ctx.clip(mask,'evenodd');
+}
+function feelTelegraphMasks(x,y,r,camX,camY,ground){
+  const f=W.fl, sx=x*TS-camX, sy=y*TS-camY, far=(r+1)*TS;
+  const masks=[];
+  const edgeX=Math.floor(x), edgeY=Math.floor(y);
+  const wall=(tx,ty)=>(tx!==edgeX||ty!==edgeY) &&
+    (f.g[ty]?.[tx]===T.WALL || coverAt(tx,ty) || ground.gates.has(tx+','+ty));
+  const near=(ax,ay,bx,by)=>{
+    const px=clamp(x,ax,bx)-x, py=clamp(y,ay,by)-y;
+    return px*px+py*py<r*r;
+  };
+  // Each exclusion path includes an outer circle. Successive clips also exclude overlapping shadows.
+  const mask=()=>{
+    const path=new Path2D();
+    path.arc(sx,sy,far+1,0,Math.PI*2); path.closePath();
+    masks.push(path);
+    return path;
+  };
+  const extend=(path,a,b)=>{
+    path.lineTo(sx+far*Math.cos(a),sy+far*Math.sin(a));
+    path.arc(sx,sy,far,a,b);
+    path.closePath();
+  };
+  for(let ty=Math.max(0,Math.floor(y-r));ty<=Math.min(f.H-1,Math.floor(y+r));ty++){
+    for(let tx=Math.max(0,Math.floor(x-r));tx<=Math.min(f.W-1,Math.floor(x+r));tx++){
+      if(!wall(tx,ty)||!near(tx,ty,tx+1,ty+1)) continue;
+      let path=null;
+      const side=(ax,ay,bx,by)=>{
+        const ux=ax-x, uy=ay-y, vx=bx-x, vy=by-y;
+        path ||= mask();
+        path.moveTo(sx+ux*TS,sy+uy*TS);
+        path.lineTo(sx+vx*TS,sy+vy*TS);
+        extend(path,Math.atan2(vy,vx),Math.atan2(uy,ux));
+      };
+      // Only faces pointing toward the origin can start a shadow.
+      if(y<ty && !wall(tx,ty-1)) side(tx,ty,tx+1,ty);
+      if(x>tx+1 && !wall(tx+1,ty)) side(tx+1,ty,tx+1,ty+1);
+      if(y>ty+1 && !wall(tx,ty+1)) side(tx+1,ty+1,tx,ty+1);
+      if(x<tx && !wall(tx-1,ty)) side(tx,ty+1,tx,ty);
+    }
+  }
+
+  const objects=new Set(ground.objects);
+  if(window.CAVE?.on && CAVE.obstaclesAt){
+    for(let ty=Math.floor(y-r);ty<=Math.floor(y+r);ty++)
+      for(let tx=Math.floor(x-r);tx<=Math.floor(x+r);tx++)
+        CAVE.obstaclesAt(tx,ty)?.forEach(ob=>objects.add(ob));
+  }
+  for(const ob of objects){
+    const dx=ob.x-x, dy=ob.y-y, d=Math.hypot(dx,dy);
+    if(d<=ob.r || d-ob.r>=r) continue;
+    const a=Math.atan2(dy,dx), half=Math.asin(ob.r/d);
+    const ox=sx+dx*TS, oy=sy+dy*TS;
+    const start=a+Math.PI/2+half, end=a+Math.PI*1.5-half, rad=ob.r*TS;
+    const path=mask();
+    path.moveTo(ox+rad*Math.cos(start),oy+rad*Math.sin(start));
+    path.arc(ox,oy,rad,start,end);
+    extend(path,a-half,a+half);
+  }
+  return masks;
+}
+function feelTelegraphGround(camX,camY){
+  const gates=new Set();
+  const objects=(W.rubble||[]).filter(ob=>ob.life>0);
+  for(const o of [W.forge,W.trial,...(W.ores||[])]){
+    if(o&&!o.mined&&tileSeen(o.x,o.y)) objects.push({x:o.x,y:o.y,r:.28});
+  }
+  for(const t of W.traps||[]){
+    if(t.k==='ceil' && t.st==='rock') objects.push({x:t.x,y:t.y,r:TRAPS.ceil.rockR});
+    else if(t.k==='gate' && t.st==='closed')
+      for(const [x,y] of t.tiles) gates.add(x+','+y);
+  }
+  const bounds={left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
+  return {camX,camY,objects,gates,clips:new Map(),bounds};
+}
+
 /* 眷属は主人公の後、照明の前に描く。攻撃・追従の座標は本編のまま。 */
 /* 復活待ちの亡者。床に横たわる骨と衣を残し、目の灯りで再生中と伝える。 */
 function drawFeelUndeadCorpses(camX,camY){

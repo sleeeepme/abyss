@@ -1878,6 +1878,35 @@ function occludeEnts(ents,camX,camY){
   return n;
 }
 CAVE.drawOccluders=drawOccluders;
+/* 予兆が通った範囲に、柱などの絵だけを描き戻す。 */
+CAVE.drawTelegraphScenery=({camX,camY,bounds})=>{
+  if(!CAVE.on||G?.f!==W.fl||!occD||!lastT) return;
+  const step=TS/Q, ox=lastT.bx0*step-camX, oy=lastT.by0*step-camY;
+  const x0=Math.max(0,Math.floor((bounds.left-ox)/step));
+  const y0=Math.max(0,Math.floor((bounds.top-oy)/step));
+  const x1=Math.min(bw,Math.ceil((bounds.right-ox)/step));
+  const y1=Math.min(bh,Math.ceil((bounds.bottom-oy)/step));
+  const w=x1-x0, h=y1-y0;
+  if(w<=0||h<=0) return;
+  let hasScenery=false;
+  for(let y=y0;y<y1&&!hasScenery;y++){
+    for(let x=x0;x<x1;x++){
+      if(occD[y*bw+x]!==-32768){ hasScenery=true; break; }
+    }
+  }
+  if(!hasScenery) return;
+  occTake(w,h); occU.fill(0);
+  for(let y=y0;y<y1;y++){
+    const row=y*bw, out=(y-y0)*occCv.width;
+    for(let x=x0;x<x1;x++){
+      if(occD[row+x]!==-32768) occU[out+x-x0]=buf[row+x];
+    }
+  }
+  occX.putImageData(occImg,0,0,0,0,w,h);
+  ctx.save(); ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(occCv,0,0,w,h,ox+x0*step,oy+y0*step,w*step,h*step);
+  ctx.restore();
+};
 function dpf(x,y,c){ x=Math.round(x)-DB0x; y=Math.round(y)-DB0y; if(x>=0&&y>=0&&x<bw&&y<bh){ const k=y*bw+x; buf[k]=c; if(occGY!==null) occD[k]=occGY; } }
 function sh5(r,L,x,y){ const i=Math.floor(Math.min(1,L)*4.99+(BAYER[((y&3)<<2)|(x&3)]-.5)*.9); return r[i<0?0:i>4?4:i]; }
 function dpw(x,y,c,m){ x=Math.round(x); y=Math.round(y); if(x<0||y<0||x>=G.PW||y>=G.PH||G.code[y*G.PW+x]) return; x-=DB0x; y-=DB0y; if(x>=0&&y>=0&&x<bw&&y<bh){ const k=y*bw+x; buf[k]=c; wmask[k]=m; if(occGY!==null) occD[k]=occGY; } }
@@ -1895,6 +1924,7 @@ function pxLight(wx,wy){
 /* 当たり判定（マス単位の円）。本編の solid() に足す */
 function addObs(px,py,rpx){ const o={x:px/Q,y:py/Q,r:Math.max(.12,rpx/Q)}; const t0x=Math.floor(o.x-o.r),t1x=Math.floor(o.x+o.r),t0y=Math.floor(o.y-o.r),t1y=Math.floor(o.y+o.r);
   for(let ty=t0y;ty<=t1y;ty++)for(let tx=t0x;tx<=t1x;tx++){ const k=ty*4096+tx; let a=G.obs.get(k); if(!a) G.obs.set(k,a=[]); a.push(o); } }
+CAVE.obstaclesAt=(tx,ty)=>G?.f===W.fl ? G.obs?.get(ty*4096+tx) : undefined;
 function obsHit(x,y){ if(!G||!G.obs||G.f!==W.fl) return false; const a=G.obs.get(Math.floor(y)*4096+Math.floor(x)); if(!a) return false;
   for(const o of a){ const dx=x-o.x, dy=y-o.y; if(dx*dx+dy*dy<o.r*o.r) return true; } return false; }
 function stalagCluster(d){ const s=d.s, out=[{x:d.x|0,y:d.y|0,hw:5+s%2,H:22+s%10}];

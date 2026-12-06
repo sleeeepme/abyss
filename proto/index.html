@@ -17008,12 +17008,6 @@ function marethHandDraw(e, sx, sy){
   const H=e.hand;
   const k = H.st==='rise' ? 1-H.t/MARETH.handRise : H.st==='sink' ? H.t/MARETH.handSink : 1;
   const wind = H.st==='wind' ? 1-H.t/MARETH.handWind : 0;
-  if(H.st==='wind'){                                           // 叩く所の予兆（当たる円そのもの）
-    const tx=H.tx*TS-(e.x*TS-sx), ty=H.ty*TS-(e.y*TS-sy), rad=MARETH.handR*TS;
-    uiLater(()=>{
-      teleOpen(); teleCircle(tx,ty,rad,teleWo(0.10+wind*0.22,0.55+wind*0.45)); teleFlush();
-    },true);
-  }
   marethHandSprite(sx, sy, k, wind, H.hold, e.hit>0, H.lean||0, Math.max(0,(H.slap||0)/0.22), Math.round(H.sx*7+H.sy*3)%9);
   if(e.confT>0){ ctx.fillStyle='#c9a0e8'; ctx.font='bold '+Math.round(TS*0.4)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('?', sx, sy-TS*0.9+Math.sin(nowSec()*8)*2); }
   return true;
@@ -17050,13 +17044,15 @@ function drawMarethGround(camX, camY){
     ctx.fillStyle=v.kind==='might'?'rgba(232,168,58,0.22)':'rgba(216,74,74,0.22)'; ctx.beginPath(); pxArc(ctx,sx, sy-3*u, 6*u, 0, 7); ctx.fill();
     mVialDraw(sx, sy+bob, v.kind, u);
   }
+}
+function drawMarethGroundTelegraphs(camX,camY){
   for(const f of (W.mlights||[])){
     if(f.done || f.t==null) continue;
     const sx=f.x*TS-camX, sy=f.y*TS-camY, p=1-f.t/MARETH.lightTele, rad=MARETH.lightR*TS;
-    uiLater(()=>{
-      teleOpen(); teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45));
-      teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5)); teleFlush();
-    },true);
+    teleOpen();
+    teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45));
+    teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5));
+    teleFlush();
   }
 }
 /* 上に重ねる物：降る光・輪・服数・混乱・砂時計の数字 */
@@ -20555,7 +20551,7 @@ function draw(){
   // 武器技の足元（魔法陣・ひび・照準）。キャラより下に敷くので、敵を描く前に出す
   if(typeof drawFeelArtGround==='function') drawFeelArtGround(camX,camY);
   for(const f of W.fx) if(f.t==='ink' && f.life>0) drawInkPool(f, camX, camY);   // ブレヒトの墨溜まり（キャラより下）
-  /* ここから主人公までを描くあいだ、名前・HP帯・予兆は控えておき、ビネット（と、ランタンの網の暗がり）の
+  /* ここから主人公までを描くあいだ、名前・HP帯は控えておき、ビネット（と、ランタンの網の暗がり）の
      あとに描く。ビネットの下に UI を沈めない（ユーザー指定）。ティルトシフトのぼかしにも掛からない。
      （控え始めは draw() の頭。床の上の文字もそこから控える） */
   // 敵（アーキタイプごとに形を変える。色だけだと種類が判別できない）
@@ -20563,7 +20559,7 @@ function draw(){
   /* 立ち物（鍾乳石・柱）の描き戻しは、1人描くたびにその1人のぶんだけ（cave-look.js の occludeOne）。
      全員を描いてからまとめて戻すと、奥の仲間のぶんが手前の主人公の上にまで乗る。 */
   const occOne=(e)=>{ if(window.CAVE&&CAVE.on&&CAVE.occludeOne) try{ CAVE.occludeOne(e,camX,camY); }catch(err){ console.error(err); } };
-  const drawEnemyOne=(e)=>{
+  const prepareEnemy=(e)=>{
     if(e.dead && e.pixelBurst) return;
     // 跳ねている最中だけ絵を浮かせる（座標は動かさないので当たり判定は素直なまま）
     const motion=finiteXY(feelEntityOffset(e));
@@ -20580,7 +20576,7 @@ function draw(){
     // まだ開いていないタイルの上にいる相手は描かない（床と足並みを揃える）
     if(stoneTell && !engulfed && (tileSeen(e.x,e.y) || tileSeen(stoneTell.x,stoneTell.y))){
       const m=mobMoveFor(e);
-      if(m) uiLater(()=>drawStoneMoveTelegraph(m,stoneTell,camX,camY,1-e.tele/(stoneTell.wind||m.wind),false),true);
+      if(m) drawStoneMoveTelegraph(m,stoneTell,camX,camY,1-e.tele/(stoneTell.wind||m.wind),false);
     }
     if(!tileSeen(e.x, e.y)) return;
     /* 暗幕のあいだは、明かりの外にいる相手も見えない。
@@ -20593,7 +20589,7 @@ function draw(){
     if(blinded && !e.boss && !e.dead && Math.hypot(e.x-P.x, e.y-P.y) >= BLIND_DARK){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
-        uiLater(()=>drawEnemyTeleRing(sx,sy,p,0.05),true);
+        drawEnemyTeleRing(sx,sy,p,0.05);
       }
       return;
     }
@@ -20605,7 +20601,7 @@ function draw(){
       if(Math.hypot(e.x-P.x, e.y-P.y) > e.lurk){
         if(e.tele>0 && !stoneTell){
           const p=1-e.tele/e.arch.tele;
-          uiLater(()=>drawEnemyTeleRing(sx,sy,p,0.05),true);
+          drawEnemyTeleRing(sx,sy,p,0.05);
         }
         return;
       }
@@ -20617,17 +20613,35 @@ function draw(){
     if(litSt==='hidden'){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
-        uiLater(()=>drawEnemyTeleRing(sx,sy,p,0.05),true);
+        drawEnemyTeleRing(sx,sy,p,0.05);
       }
       return;
     }
-    e._drawn=_drawSerial; e._dwx=(sx+camX)/TS; e._dwy=(sy+camY)/TS;   // 当たりの絵はここに付ける
-    if(e.dead){ ctx.globalAlpha=Math.max(0,e.fade/0.3); }
     // 見た目の大きさは被弾半径 e.r をそのまま使う。
     // ボスだけ半径を大きくしても、描画がここで固定値のままだと
     // 「当たり判定は大きいのに見た目は雑魚」という一番まずい状態になる。
     // looksBoss は門番の幻。大きさまで本体と同じにしないと、輪を消しても一目で分かる。
     const R = (e.boss||e.looksBoss) ? TS*e.r : TS*(e.intruder?0.54:e.uniq?0.46:e.elite?0.42:e.swarmling?0.17:0.32);   // 磯虫は小さい（影・HP帯も合わせる）
+    if(!engulfed){
+      if(e.boss && e.cast){
+        // 目の明滅と上へ昇る光は、床の範囲ではなくキャラの上に描く。
+        if(e.cast.id==='eyesweep'||e.cast.id==='lightfall') uiLater(()=>drawBossCast(e,sx,sy,R),true);
+        else drawBossCast(e,sx,sy,R);
+      }
+      if(e.hand?.st==='wind'){
+        const wind=1-e.hand.t/MARETH.handWind;
+        teleOpen();
+        teleCircle(e.hand.tx*TS-camX,e.hand.ty*TS-camY,MARETH.handR*TS,teleWo(.10+wind*.22,.55+wind*.45));
+        teleFlush();
+      }
+      // ボスの範囲攻撃と雑魚の攻撃予兆は、それぞれ専用の図形で示す。
+      if(e.tele>0 && !e.boss && !stoneTell) drawEnemyTeleRing(sx,sy,1-e.tele/e.arch.tele,.15);
+    }
+    return {e,sx,sy,R,litSt,engulfed};
+  };
+  const drawEnemyOne=({e,sx,sy,R,litSt,engulfed})=>{
+    e._drawn=_drawSerial; e._dwx=(sx+camX)/TS; e._dwy=(sy+camY)/TS;   // 当たりの絵はここに付ける
+    if(e.dead){ ctx.globalAlpha=Math.max(0,e.fade/0.3); }
     const shadowSize = mossSpriteKey(e) ? R*2.6 : CharacterArt.enemyKey(e) ? (e.uniqueBoss===5 ? R*2.25 : TS*(e.elite?1.12:1)) : R*2;
     /* ヴェラは絵を当たり判定より大きく描く（ドットを主人公と同じ大きさに、2026-10-19）。
        頭上の帯・名前・影は、当たりの半径ではなく描いた絵の上端・下端（cave-look.js の e._vis）に合わせる */
@@ -20638,16 +20652,8 @@ function draw(){
     if(VIS){ const s=Math.max(shadowSize, VIS.w*0.6/0.52); drawFeelGroundShadow(sx, sy+VIS.bot-TS*0.12-s*0.39, s, 1, shA); }
     else drawFeelGroundShadow(sx,sy,shadowSize,1,shA);
     const disg = finalDisguised(e);   // 幻が出ているあいだ、本体の印を全部伏せる
-    // 範囲攻撃の予兆（当たる範囲をそのまま描く）
-    if(e.boss && e.cast && !engulfed) uiLater(()=>drawBossCast(e, sx, sy, R),true);
     if(e.boss && e.bolts && !engulfed) uiLater(()=>{ const o=eyeOrigin(e); drawEyeGlow(o.x*TS-camX, o.y*TS-camY, e.eyeK||0.6, e.eyeFlash>0, e.eyeFlash>0?(e.eyeBig||2):0); });   // 連射：撃つたびに目が光る
     if(e.boss && e.sweep && !engulfed) uiLater(()=>drawEyeSweep(e, sx, sy, R),true);   // ヴェラの薙ぎ払い（画面停止中の溜めと回る光線）
-    // 予兆リング（攻撃が来る合図）。ボスは出さない——大きい体の中に小さな赤い輪が出るだけで
-    // 読めず、「ボスの周りの円」として邪魔になっていた（報告）。ボスの技は drawBossCast が形で予告する。
-    if(e.tele>0 && !e.boss && !engulfed && !stoneTell){
-      const p=1-e.tele/e.arch.tele;
-      uiLater(()=>drawEnemyTeleRing(sx,sy,p,0.15),true);
-    }
     /* 絵があるならそちらを出す。**無ければ今までの図形のまま。**
        絵は層ごとに1体ずつ増えていくので、
        「絵が無い＝描かない」にすると、描き足すまで盤面から消える。 */
@@ -20809,8 +20815,22 @@ function draw(){
     }
     ctx.globalAlpha=1;
   };
-  drawMarethGround(camX, camY);   // マレットの薬瓶・薬の溜り・降る光の予兆（敵より下）
-  W.enemies.forEach(e=>{ drawEnemyOne(e); ctx.globalAlpha=1; occOne(e); });
+  drawMarethGround(camX, camY);
+  const enemiesToDraw=[];
+  // 床の予兆を先に描き、敵・仲間・主人公のスプライトを後から重ねる。
+  const warns=W.enemies.some(e=>e.tele>0||e.cast||e.hand?.st==='wind') || W.mlights?.length;
+  if(warns) teleGround=feelTelegraphGround(camX,camY);
+  try{
+    drawMarethGroundTelegraphs(camX,camY);
+    for(const e of W.enemies){
+      const actor=prepareEnemy(e);
+      if(actor) enemiesToDraw.push(actor);
+    }
+    if(teleGround) window.CAVE?.drawTelegraphScenery?.(teleGround);
+  }finally{ teleGround=null; }
+  for(const actor of enemiesToDraw){
+    drawEnemyOne(actor); ctx.globalAlpha=1; occOne(actor.e);
+  }
 
   // --- 仲間と仲間候補 ---
   // 仲間は「六角形＋ジョブ色」。敵（三角・四角・ひし形・円）とは形が被らないので、
@@ -26530,6 +26550,7 @@ bindTap(el('wear-cancel'), closeWearPick);
 /* ---------- 予兆の滑らかな輪郭と加算合成 ---------- */
 const TELE_WARN={r:255,g:90,b:70}, TELE_WHITE={r:255,g:255,b:255};
 const teleHitPaths=[];
+let teleGround=null;
 function teleOpen(){
   teleHitPaths.length=0;
   ctx.save();
@@ -26539,9 +26560,13 @@ function teleOpen(){
 }
 function teleFlush(){ ctx.restore(); }
 function teleColor(col,alpha){ return 'rgba('+col.r+','+col.g+','+col.b+','+clamp(alpha,0,1)+')'; }
-function telePath(path,o){
+function telePath(path,o,x,y,reach){
   const col=o.col||TELE_WARN;
   if(o.hit) teleHitPaths.push(path);
+  if(teleGround){
+    ctx.save();
+    clipFeelTelegraph(teleGround,x,y,reach);
+  }
   if(o.fill>0){
     ctx.fillStyle=teleColor(col,o.fill);
     ctx.fill(path,'evenodd');
@@ -26553,17 +26578,18 @@ function telePath(path,o){
     ctx.strokeStyle=teleColor(col,o.edge);
     ctx.stroke(path);
   }
+  if(teleGround) ctx.restore();
 }
-function teleLine(x1,y1,x2,y2,col,a,dash){
+function teleLine(x1,y1,x2,y2,col,a,dash,ox=x1,oy=y1){
   const path=new Path2D();
   path.moveTo(x1,y1); path.lineTo(x2,y2);
-  telePath(path,{col,edge:a,dash});
+  telePath(path,{col,edge:a,dash},ox,oy,Math.max(Math.hypot(x1-ox,y1-oy),Math.hypot(x2-ox,y2-oy)));
 }
 function teleCircle(cx,cy,r,o){
   if(!(r>0)) return;
   const path=new Path2D();
   path.arc(cx,cy,r,0,Math.PI*2); path.closePath();
-  telePath(path,o);
+  telePath(path,o,cx,cy,r);
 }
 function teleRing(cx,cy,r0,r1,o){
   if(!(r1>r0 && r0>0)) return;
@@ -26571,7 +26597,7 @@ function teleRing(cx,cy,r0,r1,o){
   path.arc(cx,cy,r1,0,Math.PI*2); path.closePath();
   path.moveTo(cx+r0,cy);
   path.arc(cx,cy,r0,0,Math.PI*2); path.closePath();
-  telePath(path,o);
+  telePath(path,o,cx,cy,r1);
 }
 function teleSector(cx,cy,r,a,half,o,core=0){
   if(!(r>0)) return;
@@ -26584,9 +26610,9 @@ function teleSector(cx,cy,r,a,half,o,core=0){
     path.arc(cx,cy,core,end,start+Math.PI*2);
   }
   path.closePath();
-  telePath(path,o);
+  telePath(path,o,cx,cy,r);
 }
-function teleBand(ox,oy,a,x0,x1,w,o){
+function teleBand(ox,oy,a,x0,x1,w,o,source=x0<0?0:x0){
   if(!(x1>x0 && w>0)) return;
   const path=new Path2D(), ca=Math.cos(a), sa=Math.sin(a);
   path.moveTo(ox+x0*ca+w*sa,oy+x0*sa-w*ca);
@@ -26594,7 +26620,8 @@ function teleBand(ox,oy,a,x0,x1,w,o){
   path.lineTo(ox+x1*ca-w*sa,oy+x1*sa+w*ca);
   path.lineTo(ox+x0*ca-w*sa,oy+x0*sa+w*ca);
   path.closePath();
-  telePath(path,o);
+  telePath(path,o,ox+ca*source,oy+sa*source,
+    Math.hypot(Math.max(Math.abs(x0-source),Math.abs(x1-source)),w));
 }
 function teleCapsule(ox,oy,a,len,w,o){
   if(!(len>=0 && w>0)) return;
@@ -26602,7 +26629,7 @@ function teleCapsule(ox,oy,a,len,w,o){
   path.arc(ex,ey,w,a-Math.PI/2,a+Math.PI/2);
   path.arc(ox,oy,w,a+Math.PI/2,a+Math.PI*1.5);
   path.closePath();
-  telePath(path,o);
+  telePath(path,o,ox,oy,len+w);
 }
 /* 検証用：当たり範囲のパスそのものを判定式と突き合わせる。 */
 function teleCovAt(x,y){
@@ -26631,7 +26658,7 @@ function drawStoneMoveTelegraph(m,c,camX,camY,progress,impact){
   if(m.kind==='shots'){
     for(const off of m.angles){
       const b=a+off*(c.mirror||1), cb=Math.cos(b), sb=Math.sin(b);
-      teleLine(ox+cb*.38*TS, oy+sb*.38*TS, ox+cb*m.reach*TS, oy+sb*m.reach*TS, col, Math.min(1,ea), true);
+      teleLine(ox+cb*.38*TS, oy+sb*.38*TS, ox+cb*m.reach*TS, oy+sb*m.reach*TS, col, Math.min(1,ea), true, ox, oy);
     }
   }else if(m.kind==='lanes'){
     for(const lane of c.lanes){
@@ -26641,7 +26668,7 @@ function drawStoneMoveTelegraph(m,c,camX,camY,progress,impact){
     teleCapsule(ox,oy,a,c.length*TS,m.width*TS,o);
     const tip=Math.max(.28,c.length-.15), q=(u,v)=>[ox+(u*ca-v*sa)*TS, oy+(u*sa+v*ca)*TS];
     const A=q(tip-.26,-.18), B=q(tip,0), C=q(tip-.26,.18);
-    teleLine(A[0],A[1],B[0],B[1],col,Math.min(1,ea)); teleLine(B[0],B[1],C[0],C[1],col,Math.min(1,ea));
+    teleLine(A[0],A[1],B[0],B[1],col,ea,false,ox,oy); teleLine(B[0],B[1],C[0],C[1],col,ea,false,ox,oy);
   }else if(m.kind==='sweep'){
     teleSector(ox,oy,m.radius*TS,a,m.arc,o);
   }else{
@@ -26768,7 +26795,7 @@ function drawBossCast(e, sx, sy, R){
     const n=8;
     for(let i=0;i<n;i++){
       const ang=i/n*Math.PI*2, c=Math.cos(ang), s=Math.sin(ang);
-      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.2*p), sy+s*(R+TS*2.2*p), TELE_WARN, 0.45+p*0.45);
+      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.2*p), sy+s*(R+TS*2.2*p), TELE_WARN, 0.45+p*0.45, false, sx, sy);
     }
 
   }else if(e.cast.id==='charge' || e.cast.id==='beam'){
@@ -26822,9 +26849,10 @@ function drawBossCast(e, sx, sy, R){
     const c=e.cast;
     const lo=Math.min(c.x0,c.x1)-m.hx, hi=Math.max(c.x0,c.x1)+m.hx, Wd=m.wide*TS;
     const bx=wx(lo), L=(hi-lo)*TS, cy=wy(c.lane);
-    teleBand(bx,cy,0,0,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+    const source=wx(c.x0)-bx;
+    teleBand(bx,cy,0,0,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45),source);
     const fo=teleProg(0,{fill:0.07+p*0.11});
-    if(c.sx>0) teleBand(bx,cy,0,0,L*p,Wd,fo); else teleBand(bx,cy,0,L-L*p,L,Wd,fo);
+    if(c.sx>0) teleBand(bx,cy,0,0,L*p,Wd,fo,source); else teleBand(bx,cy,0,L-L*p,L,Wd,fo,source);
 
   }else if(e.cast.id==='cage'){
     /* 礫の檻。落ちる岩8つ（当たる）と、中心の棘の円。輪の切れ目＝空き */
@@ -26883,7 +26911,7 @@ function drawBossCast(e, sx, sy, R){
     const f=m.fan*Math.PI/180, n=5;
     for(let i=0;i<n;i++){
       const ang=e.cast.dir-f/2+f*i/(n-1), c=Math.cos(ang), s=Math.sin(ang);
-      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.0*p), sy+s*(R+TS*2.0*p), TELE_WARN, 0.45+p*0.45);
+      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.0*p), sy+s*(R+TS*2.0*p), TELE_WARN, 0.45+p*0.45, false, sx, sy);
     }
 
   }else if(e.cast.id==='summon'){
