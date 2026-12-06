@@ -80,7 +80,7 @@ R.cover = await pg.evaluate(()=>{
   CAVE.on=true;
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);
   const sample=(x,y)=>ctx.getImageData(Math.floor(x*TS),Math.floor(y*TS),1,1).data[0];
-  const check=()=>{
+  const check=(edgeX)=>{
     ctx.fillStyle='#102030'; ctx.fillRect(0,0,w*TS,h*TS);
     teleGround=feelTelegraphGround(0,0);
     try{
@@ -88,22 +88,24 @@ R.cover = await pg.evaluate(()=>{
       teleCircle(2.5*TS,4.5*TS,5*TS,teleWo(.45,.7));
       teleFlush();
     }finally{ teleGround=null; }
-    return sample(3.5,4.5)>16 && sample(4.5,4.5)===16
+    const fill=sample(3.5,4.5), outline=sample(edgeX-1/TS,4.5);
+    return fill>16 && outline>fill+35 && sample(edgeX+1/TS,4.5)===16
+      && sample(4.5,4.5)===16
       && sample(6,4.5)===16 && sample(5,6.55)>16;
   };
   try{
     W.rubble=[]; CAVE.obstaclesAt=()=>[];
     W.fl.g[4][4]=T.WALL;
-    const wall=check();
+    const wall=check(4);
     W.fl.g[4][4]=T.FLOOR; W.fl.cover=[{tx:4,ty:4}];
-    const pillar=check();
+    const pillar=check(4);
     W.fl.cover=[];
     const ob={x:4.5,y:4.5,r:.42,life:1};
     W.rubble=[ob];
-    const rubbleClips=check();
+    const rubbleClips=check(ob.x-ob.r);
     W.rubble=[];
     CAVE.obstaclesAt=(x,y)=>x===4&&y===4 ? [ob] : [];
-    const scenery=check();
+    const scenery=check(ob.x-ob.r);
     return {wall,pillar,rubble:rubbleClips,scenery};
   }finally{
     ctx.restore();

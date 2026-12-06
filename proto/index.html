@@ -26563,9 +26563,10 @@ function teleColor(col,alpha){ return 'rgba('+col.r+','+col.g+','+col.b+','+clam
 function telePath(path,o,x,y,reach){
   const col=o.col||TELE_WARN;
   if(o.hit) teleHitPaths.push(path);
+  let masks;
   if(teleGround){
     ctx.save();
-    clipFeelTelegraph(teleGround,x,y,reach);
+    masks=clipFeelTelegraph(teleGround,x,y,reach);
   }
   if(o.fill>0){
     ctx.fillStyle=teleColor(col,o.fill);
@@ -26577,6 +26578,13 @@ function telePath(path,o,x,y,reach){
     ctx.lineDashOffset=o.ph?-o.ph:0;
     ctx.strokeStyle=teleColor(col,o.edge);
     ctx.stroke(path);
+    if(o.fill>0 && masks?.length){
+      // 遮蔽の縁を、予兆の内側かつ見えている側にだけ描く。
+      ctx.clip(path,'evenodd');
+      ctx.setLineDash([]);
+      ctx.lineWidth*=2;
+      for(const mask of masks) ctx.stroke(mask);
+    }
   }
   if(teleGround) ctx.restore();
 }

@@ -101,6 +101,7 @@ function clipFeelTelegraph(ground,sx,sy,reach){
     clips.set(key,masks);
   }
   for(const mask of masks) ctx.clip(mask,'evenodd');
+  return masks;
 }
 function feelTelegraphMasks(x,y,r,camX,camY,ground){
   const f=W.fl, sx=x*TS-camX, sy=y*TS-camY, far=(r+1)*TS;
