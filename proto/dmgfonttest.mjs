@@ -86,7 +86,7 @@ R.sizeSteps = await pg.evaluate(()=>{
   const orig=CanvasRenderingContext2D.prototype.drawImage; let last=null;
   CanvasRenderingContext2D.prototype.drawImage=function(img,x,y,w,h){ if(img&&img.width&&w) last=w/img.width; return orig.apply(this,arguments); };
   const q=(crit,age)=>{ last=null; dmgFontDraw('10',100,100,'#fff',crit,age); return last; };
-  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critEarly:q(true,0.05), critPeak:q(true,0.16), critLate:q(true,0.26), critSettled:q(true,0.4)};
+  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critEarly:q(true,0.012), critPeak:q(true,0.04), critLate:q(true,0.066), critSettled:q(true,0.2)};
   CanvasRenderingContext2D.prototype.drawImage=orig;
   return {normalOneStepUp: out.normal===out.base+1,   // 2026-12-06 作者指定：盤面の文字より一段大きく
           critSameAsNormal: out.crit===out.normal,       // 会心は同じ大きさ。大きく見えるのは出た瞬間のバウンスだけ
