@@ -21061,18 +21061,11 @@ function draw(){
     const sx=W.forge.x*TS-camX, sy=W.forge.y*TS-camY;
     if(sx>-80 && sy>-80 && sx<innerWidth+80 && sy<innerHeight+80){
       ctx.save();
-      const pl=0.5+0.3*Math.sin(performance.now()/260+W.forge.seed);
-      ctx.globalAlpha=0.22*pl; ctx.fillStyle='#e0705a';
-      ctx.beginPath(); pxArc(ctx,sx, sy, TS*0.85, 0, 7); ctx.fill();
-      ctx.globalAlpha=0.5+0.3*pl;
-      ctx.beginPath(); pxArc(ctx,sx, sy+TS*0.04, TS*0.30, 0, 7); ctx.fill();
-      ctx.globalAlpha=1;
-      ctx.fillStyle='#5b6072';
-      ctx.fillRect(sx-TS*0.30, sy+TS*0.16, TS*0.60, TS*0.16);
-      if(!(window.UI_ICONS && UI_ICONS.draw(ctx,'forge', sx, sy-TS*0.02, TS*0.52))){
-        ctx.font=Math.round(TS*0.40)+'px '+FONT;
+      const size=16*Math.round(TS/16);  // 金床の16px原画を整数倍で描く
+      if(!(window.UI_ICONS && UI_ICONS.draw(ctx,'forge', sx, sy, size))){
+        ctx.font=Math.round(size*0.75)+'px '+FONT;
         ctx.textAlign='center'; ctx.textBaseline='middle';
-        ctx.fillStyle='#ffd9c0'; ctx.fillText('⚒', sx, sy-TS*0.02);
+        ctx.fillStyle='#ffd9c0'; ctx.fillText('⚒', sx, sy);
         ctx.textBaseline='alphabetic';
       }
       if(Math.hypot(W.forge.x-P.x, W.forge.y-P.y)<8) label('鍛冶場', sx, sy+TS*0.82, '#e0705a', 1);
