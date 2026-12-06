@@ -22308,7 +22308,7 @@ function dmgPopStyle(p){
 /* 経過 t 秒の浮き：0.2秒で減速しながら上がり、あとは止まる。1ドット単位に量子化は呼び出し側 */
 /* 打ち上がるだけ（2026-12-06 作者指定：横へ遠く飛びすぎた）。真上へ減速しながら DMG_ARC.h マス（×dr）上がって止まり、
    1.0秒のうち後ろ DMG_ARC.fade 秒で薄れて消える。重なりは出る位置のずれ（jx/jy）と高さのばらつき（dr）でほどく */
-const DMG_ARC={h:0.8, up:0.45, fade:0.45};
+const DMG_ARC={h:0.8, up:0.45, fade:0.15};   // 消えるときはスッと（2026-12-06 作者指定）
 function dmgPopArc(t,da,dr){ const u=Math.min(Math.max(t/DMG_ARC.up,0),1);
   return {x:0, y:DMG_ARC.h*(dr||1)*(1-(1-u)*(1-u))}; }
 function dmgPopRise(t){ return dmgPopArc(t,0,1).y; }

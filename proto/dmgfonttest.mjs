@@ -48,7 +48,8 @@ R.alpha = await pg.evaluate(()=>{
   for(let i=0;i<20;i++){ draw(); TH.step(0.05); }
   window.dmgFontDraw=orig;
   // 前半は濃いまま、後半で薄れていく（2026-12-06：フェードアウトに変更）
-  return {drew: al.length>0, solidFirst: al.slice(0,10).every(a=>a===1), fadesOut: al[al.length-1]<0.5 && al.every((a,i)=>i===0||a<=al[i-1]+1e-9)};
+  return {drew: al.length>0, solidFirst: al.slice(0,16).every(a=>a===1),   // 0.8秒までは濃いまま・最後の0.15秒でスッと消える
+           fadesOut: al[al.length-1]<0.5 && al.every((a,i)=>i===0||a<=al[i-1]+1e-9)};
 });
 R.multi = await pg.evaluate(()=>{
   W.pops=[]; for(let i=0;i<6;i++) pop(P.x+2,P.y,1,'#fff');
