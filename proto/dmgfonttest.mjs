@@ -6,7 +6,10 @@ R.font = await pg.evaluate(()=>{
   const need='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-.%!?/:×★'.split('');
   const missing=need.filter(c=>!DMGFONT[c]);
   const dims=Object.entries(DMGFONT).every(([k,rows])=>rows.length===7 && rows.every(r=>r.length===rows[0].length && /^[.#]+$/.test(r)));
-  const wide=Object.entries(DMGFONT).every(([k,rows])=>rows[0].length===(k==='1'?4:5));   // 等幅（5）。例外は「1」（4幅：縦棒を細いまま左右対称に）
+  // 英数字は等幅（5）。例外は縦棒を2幅のまま左右対称に置く字（1・I・T＝4幅、Y＝6幅）。字の中に余白（ベアリング）を持たない（空白以外）
+  const EXC={'1':4,'I':4,'T':4,'Y':6};
+  const wide=Array.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ').every(c=>DMGFONT[c][0].length===(EXC[c]||5))
+    && Object.entries(DMGFONT).every(([k,rows])=>k===' ' || (rows.some(r=>r[0]==='#') && rows.some(r=>r[r.length-1]==='#')));
   const zeroVsO=DMGFONT['0'].join()!==DMGFONT['O'].join() && DMGFONT['O'][0].length===5;
   const bm=dmgFontBitmap('10','#ffffff');
   const d=bm.getContext('2d').getImageData(0,0,bm.width,bm.height).data;
