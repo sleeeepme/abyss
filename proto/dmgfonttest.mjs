@@ -24,7 +24,7 @@ R.motion = await pg.evaluate(()=>{
   window.dmgFontDraw=function(t,x,y,c){ if(!_uiQ) calls.push({t,x,y,c,a:ctx.globalAlpha}); return orig(t,x,y,c); };
   pop(P.x+2,P.y,10,'#fff');
   const ys=[]; let n=0, maxT=0, goneAt=null; const dt=0.05;
-  for(let i=0;i<14;i++){
+  for(let i=0;i<24;i++){
     calls.length=0; draw();
     const c=calls.find(k=>k.t==='10'); ys.push(c?c.y:null);
     if(!c && goneAt===null) goneAt=i*dt;
@@ -37,7 +37,7 @@ R.motion = await pg.evaluate(()=>{
   return {appears: vis.length>0, risesUp: vis[0]-vis[vis.length-1] >= 8, monotone,
     easesOut: Math.abs(vis[1]-vis[0]) >= Math.abs(vis[vis.length-1]-vis[vis.length-2]),
     holdsStill: ys.length>=9 && ys[7]!==null && ys[7]===ys[6],
-    vanishes: goneAt!==null && goneAt>=0.35 && goneAt<=0.6};
+    vanishes: goneAt!==null && goneAt>=0.8 && goneAt<=1.0};
 });
 R.alpha = await pg.evaluate(()=>{
   W.pops=[]; const al=[]; const orig=window.dmgFontDraw;
