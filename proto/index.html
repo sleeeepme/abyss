@@ -1402,10 +1402,7 @@
 <!-- ============ 道中の商人 ============ -->
 <div class="modal" id="m-mshop"><div class="box" style="text-align:left;max-height:86vh;overflow-y:auto">
   <h1 style="text-align:center"><i class="pi pi-bag"></i> 商人</h1>
-  <p class="sub" id="ms-sub" style="text-align:center"></p>
-  <div class="card" style="text-align:left">
-    <div class="row"><span class="k">今回の所持金</span><span id="ms-gold" style="color:#d6b34a"></span></div>
-  </div>
+  <p class="sub" id="ms-gold" style="text-align:center;color:#d6b34a"></p>
   <div class="grid" id="ms-list"></div>
   <div class="foot"><button class="ghost" id="ms-close">立ち去る</button></div>
 </div></div>
@@ -18842,8 +18839,6 @@ function closeMerchant(){
 function renderMerchant(){
   const g=S.run?S.run.gold:0;
   el('ms-gold').textContent = g+' G';
-  el('ms-sub').textContent = '街より '+Math.round((MERCHANT_MARKUP-1)*100)
-    +'% 高い。払うのは今回拾った金だけで、買った物は持ち帰るまで自分の物にならない。';
   const st=(W.shop&&W.shop.stock)||[];
   el('ms-list').innerHTML = !st.length
     ? '<div class="empty">売り切れだ</div>'
