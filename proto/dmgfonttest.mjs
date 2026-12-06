@@ -83,12 +83,12 @@ R.sizeSteps = await pg.evaluate(()=>{
   const orig=CanvasRenderingContext2D.prototype.drawImage; let last=null;
   CanvasRenderingContext2D.prototype.drawImage=function(img,x,y,w,h){ if(img&&img.width&&w) last=w/img.width; return orig.apply(this,arguments); };
   const q=(crit,age)=>{ last=null; dmgFontDraw('10',100,100,'#fff',crit,age); return last; };
-  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critShrunk:q(true,0.01), critBig:q(true,0.07), critSettled:q(true,0.2)};
+  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critBig:q(true,0.02), critMid:q(true,0.08), critSettled:q(true,0.2)};
   CanvasRenderingContext2D.prototype.drawImage=orig;
-  return {normalSameAsLabel: out.normal===out.base,   // 2026-12-06 作者指定で一段下げた（盤面の文字と同じ）
-          critIsOneStepAboveNormal: out.crit===out.normal+1,
+  return {normalOneStepUp: out.normal===out.base+1,   // 2026-12-06 作者指定：盤面の文字より一段大きく
+          critSameAsNormal: out.crit===out.normal,       // 会心は同じ大きさ。大きく見えるのは出た瞬間のバウンスだけ
     normalNeverBounces: out.normalEarly===out.normal,
-    critBouncesThenReturns: out.critShrunk<out.crit && out.critBig>out.crit && out.critSettled===out.crit,
+    critBouncesThenReturns: out.critBig===out.crit+2 && out.critMid===out.crit+1 && out.critSettled===out.crit,
     stepsAreIntegers: Object.values(out).every(Number.isInteger),
     styleFlagsCrit: dmgPopStyle({v:9,c:'#ffd06a',mark:'',bold:true}).crit===true && dmgPopStyle({v:9,c:'#fff',mark:''}).crit===false};
 });

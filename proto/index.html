@@ -21606,8 +21606,8 @@ function draw(){
     /* 英数字を含む文字は専用ドット字の絵で（EXP・SP・G など）。ダメージ数字と同じく控えて最後に、文字の層で描く
        （主キャンバスに描くと、解像度を落とした端末で1ドットの大きさが数字とずれた） */
     if(/[A-Za-z0-9]/.test(txt) && fxBitmap(txt, p.c)){
-      if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; fxTextDraw(txt, tx, ty, p.c, sz); }); }
-      else fxTextDraw(txt, tx, ty, p.c, sz);
+      if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; fxTextDraw(txt, tx, ty, p.c, sz, undefined, DMG_STEP); }); }
+      else fxTextDraw(txt, tx, ty, p.c, sz, undefined, DMG_STEP);
       return; }
     ctx.strokeStyle='#091017'; ctx.lineWidth=3; ctx.lineJoin='round';
     ctx.strokeText(txt,tx,ty); ctx.fillText(txt,tx,ty);
@@ -22152,11 +22152,11 @@ function fxAdvance(ch){
   const bm=fxBitmap(ch,'#fff'); if(!bm) return null;
   return bm.width-2 + (fxParts(ch)[0][1]==='en' ? 1 : 0);
 }
-function fxTextDraw(text,x,y,color,size,align){
+function fxTextDraw(text,x,y,color,size,align,add){
   if(window.FXTEXT_OFF) return false;
   const bm=fxBitmap(text,color); if(!bm) return false;
   const m=ctx.getTransform(), real=(ctx===uictx)?UIL.k:1, sc=Math.hypot(m.a,m.b)*real;
-  const q=Math.max(1, Math.round(size/10*sc));
+  const q=Math.max(1, Math.round(size/10*sc)+(add||0));   // add：段を足す（浮き文字をダメージ数字にそろえる）
   const ex=(m.a*x+m.c*y+m.e)*real, ey=(m.b*x+m.d*y+m.f)*real, w=bm.width*q;
   const dx=Math.round(align==='l' ? ex-q : align==='r' ? ex-w+q : ex-w/2), dy=Math.round(ey-bm.height*q/2);
   ctx.save(); ctx.setTransform(1/real,0,0,1/real,0,0); ctx.imageSmoothingEnabled=false;
@@ -22274,9 +22274,9 @@ function dmgFontBitmap(text,color){
   return bm;
 }
 /* 数字の大きさの段（2026-12-06「一段大きく。会心はもう一段」）。基準は盤面の字（label）の1ドット、そこへ端末画素を足す */
-const DMG_STEP=0, DMG_STEP_CRIT=1;   // 2026-12-06 作者指定で一段下げた（通常＝盤面の文字と同じ・会心＝+1）
+const DMG_STEP=1, DMG_STEP_CRIT=1;   // 2026-12-06：通常は盤面の文字より一段大きく。会心は同じ大きさで、出た瞬間のバウンスだけで大きく見せる（作者指定）
 /* 会心だけ出た瞬間に弾む：0.04秒は1段小さく→0.10秒まで1段大きく→そのあと定位置（整数画素の段で切り替える＝滲ませない） */
-const DMG_BOUNCE=[[0.04,-1],[0.10,1]];
+const DMG_BOUNCE=[[0.05,2],[0.12,1]];   // 会心：出た瞬間に2段大きく→1段→元の大きさ（大きくなるだけのバウンス）
 function dmgCritBounce(age){ if(!(age>=0)) return 0; for(const [t,d] of DMG_BOUNCE) if(age<t) return d; return 0; }
 function dmgDotPx(sc){ return Math.max(1, Math.round(Math.max(9,TS*0.36)/10*sc)); }
 /* x,y は絵の中心（盤面座標）。1ドット＝端末画素の整数倍（盤面の文字 label と同じ大きさ）。層の考え方は pxLabel と同じ。
