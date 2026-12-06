@@ -9667,7 +9667,7 @@ function tickMiasma(dt){
   }
   livingParty().forEach(a=>{
     const d=Math.max(1, Math.round(allyStats(a).maxHp*pct*(1-trV(a,'tomori')/100)));
-    a.hpNow-=d; pop(a.x,a.y-0.4,d,col);
+    a.hpNow-=d; pop(a.x,a.y-0.4,d,col,'',false,true);
     if(a.hpNow<=0) downAlly(a);
   });
 }
@@ -10002,7 +10002,7 @@ function updateNpc(dt){
   if(a.homeX===undefined){ a.homeX=a.x; a.homeY=a.y; }
 
   const st=allyStats(a);
-  tickStatus(a, dt, (d,col)=>{ a.hpNow-=d; pop(a.x,a.y-0.4,d,col); });
+  tickStatus(a, dt, (d,col)=>{ a.hpNow-=d; pop(a.x,a.y-0.4,d,col,'',false,true); });
   if(a.hpNow<=0){ downAlly(a); return; }
 
   /* **壁の向こうは見ない。** 素の nearestEnemyTo は視線を見ないので、
@@ -11610,7 +11610,7 @@ function tickHazards(dt){
     const h=hazardAt(a.x,a.y); if(!h || !(h.dps>0)) return;   // dps 0 の床では削らない（主人公と同じ）
     const cap = allyStats(a).maxHp*dotPct()*step;
     const dmg=Math.max(1, Math.round(Math.min(h.dps*step*(1+lv*0.05)*0.8, cap)));
-    a.hpNow-=dmg; pop(a.x,a.y-0.4,dmg,h.edge);
+    a.hpNow-=dmg; pop(a.x,a.y-0.4,dmg,h.edge,'',false,true);
     // 浅い階の出血よけは仲間にも掛ける（ここだけ通していなかった）
     if(h.st && rnd()<0.30 && !statusSuppressed(a, h.st)) addStatus(a, h.st, lv);
     if(a.hpNow<=0) downAlly(a);
@@ -13156,7 +13156,7 @@ function allyUpdate(a, dt){
   const st = allyStats(a);
 
   // 状態異常は敵・主人公と同じエンジンを通す
-  tickStatus(a, dt, (d,col)=>{ a.hpNow-=d; pop(a.x,a.y-0.4,d,col); });
+  tickStatus(a, dt, (d,col)=>{ a.hpNow-=d; pop(a.x,a.y-0.4,d,col,'',false,true); });
   if(a.hpNow<=0){ downAlly(a); return; }
   if(hasStatus(a,'stagger')){ a.hit=Math.max(a.hit,0.05); return; }
   /* 第40階層の主の凍結。**再使用時間ごと止める**——解けた瞬間に
@@ -14005,7 +14005,7 @@ function hitAlly(a, e, boltDmg, dmgType, boltLv, from){
   a.hpNow -= dm;
   feelImpact(a,e,false,type,null);
   a.hit = 0.12;
-  pop(a.x, a.y-0.4, dm, DTYPE[type]?DTYPE[type].col:'#ff8a80');
+  pop(a.x, a.y-0.4, dm, DTYPE[type]?DTYPE[type].col:'#ff8a80','',false,true);
   damageAllyGear(a,'armor',DUR.armorPerHit);
   if(e && !boltDmg) knockBack(a, e, e.push);   // 根の層。触れた者を押す
   if(a.hpNow<=0) downAlly(a);
@@ -14057,8 +14057,10 @@ function heal(v){ const st=stats(S.hero); S.hero.hpNow=Math.min(st.maxHp,S.hero.
 /* 数字の太字は**意味を持たせる**。Silkscreen には本物の Bold があるので、
    全部を太字にすると太さが情報を運ばなくなる。
    太くするのは「いつもと違う一撃」だけ——会心と、弱点を突いたとき。 */
-function pop(x,y,v,c,mark,bold){
-  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:0.7,bold:!!bold});
+function pop(x,y,v,c,mark,bold,ally){
+  /* 数字は専用ドット字（dmgFontDraw）。0.45秒で消える。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
+  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:0.45,max:0.45,bold:!!bold,ally:!!ally,
+    jx:(Math.random()-0.5)*0.36, jy:(Math.random()-0.5)*0.24});
 }
 /* ---------- 技名の名乗り ----------
    技は出た瞬間に画面が派手になるので、**何が起きたのか**が絵だけでは読めない。
@@ -16263,7 +16265,7 @@ function tickLeech(dt){
       livingParty().forEach(a=>{
         if(!poolAt(a.x, a.y)) return;
         const dmg=Math.max(1, Math.round(hz.dps*step*(1+lv*0.06)*0.5));
-        a.hpNow=Math.max(1, a.hpNow-dmg); pop(a.x, a.y, dmg, hz.edge);
+        a.hpNow=Math.max(1, a.hpNow-dmg); pop(a.x, a.y, dmg, hz.edge,'',false,true);
       });
     }
   }
@@ -16513,7 +16515,7 @@ function mHurt(o, dmg, col){      // 軽減なしで削る（毒・砂時計）
     if(godMode()) return;
     S.hero.hpNow-=dmg; popPlayerDamage(dmg, col, true); W.fx.push({t:'hurt', life:0.10});
     if(S.hero.hpNow<=0) die();
-  }else if(mIsAlly(o)){ o.hpNow=Math.max(1, o.hpNow-dmg); pop(o.x, o.y-0.4, dmg, col); }
+  }else if(mIsAlly(o)){ o.hpNow=Math.max(1, o.hpNow-dmg); pop(o.x, o.y-0.4, dmg, col,'',false,true); }
   else{ o.hp-=dmg; pop(o.x, o.y, dmg, col); if(o.boss) o.revealed=true; if(o.hp<=0 && !o.dead) killEnemy(o); }
 }
 /* 1服。kind：'heal' 癒し／'might' 昂り／null 目が開いた技に当たったぶん（効き目なし） */
@@ -17840,7 +17842,7 @@ function hitPlayer(e, boltDmg, dmgType, boltLv){
     const taken = Math.max(1, Math.round(dm*0.25));
     dm -= taken;
     cover.hpNow -= taken; cover.hit=0.12;
-    pop(cover.x, cover.y-0.4, taken, '#d0a25a');
+    pop(cover.x, cover.y-0.4, taken, '#d0a25a','',false,true);
     if(cover.hpNow<=0) downAlly(cover);
   }
 
@@ -21567,8 +21569,10 @@ function draw(){
   drawLinkAttack(camX,camY);          // 一斉攻撃の土煙。数字はこの上に出す
   // ダメージ数値
   ctx.font=(TS*0.46)+'px '+FX_FONT; ctx.textAlign='center';
+  drawDmgPops(camX,camY);                    // 数字（v を持つもの）は専用ドット字で。字形に無い印（落・無傷など）だけ下の文字描画に残す
   W.pops.forEach(p=>{
     if(p.delay>0) return;                    // 順番待ちのものはまだ描かない
+    if(p.v!==undefined && !p.reward){ const st=dmgPopStyle(p); if(dmgFontBitmap(st.txt,st.col)) return; }
     ctx.globalAlpha=clamp(p.life/0.3,0,1); ctx.fillStyle=p.c;
     const txt = p.txt !== undefined ? p.txt : ((p.player?'-':'')+p.v + (p.mark||''));
     const sz = Math.round(p.reward ? Math.max(11,TS*.26) : TS*.46);
@@ -22090,6 +22094,132 @@ function pxLabel(text,x,y,color,s){
   if(bo) ctx.drawImage(bm._fg, dx+bo, dy, bm.width*q, bm.height*q);
   ctx.restore();
   return true;
+}
+/* ---------- ダメージ数字の専用ドット字（2026-12-06） ----------
+   参考動画の数字に似せた太いドット字。高さ7ドット・幅5ドット（線は2ドット幅）。白一色＋黒い1ドットの縁取り。
+   字は行の文字列で持つ（'#'＝ドット）。縁取りは描画時に足す。隣の字とは字間1ドットで、縁取りがつながる。
+   動き：当たった所にいきなり出る → 0.2秒で上へ減速しながら浮く → 止まる → 0.45秒で消える（フェード・拡大なし）。 */
+const DMGFONT={
+  '0':['.###.','##.##','##.##','##.##','##.##','##.##','.###.'],
+  '1':['.##..','###..','.##..','.##..','.##..','.##..','#####'],
+  '2':['.###.','##.##','...##','..##.','.##..','##...','#####'],
+  '3':['.###.','##.##','...##','.###.','...##','##.##','.###.'],
+  '4':['...##','..###','.####','##.##','#####','...##','...##'],
+  '5':['#####','##...','####.','...##','...##','##.##','.###.'],
+  '6':['.###.','##.##','##...','####.','##.##','##.##','.###.'],
+  '7':['#####','...##','...##','..##.','.##..','.##..','.##..'],
+  '8':['.###.','##.##','##.##','.###.','##.##','##.##','.###.'],
+  '9':['.###.','##.##','##.##','.####','...##','##.##','.###.'],
+  'A':['.###.','##.##','##.##','##.##','#####','##.##','##.##'],
+  'B':['####.','##.##','##.##','####.','##.##','##.##','####.'],
+  'C':['.####','##.##','##...','##...','##...','##.##','.####'],
+  'D':['####.','##.##','##.##','##.##','##.##','##.##','####.'],
+  'E':['#####','##...','##...','####.','##...','##...','#####'],
+  'F':['#####','##...','##...','####.','##...','##...','##...'],
+  'G':['.####','##...','##...','##.##','##.##','##.##','.####'],
+  'H':['##.##','##.##','##.##','#####','##.##','##.##','##.##'],
+  'I':['#####','.###.','.###.','.###.','.###.','.###.','#####'],
+  'J':['...##','...##','...##','...##','##.##','##.##','.###.'],
+  'K':['##.##','##.##','####.','###..','####.','##.##','##.##'],
+  'L':['##...','##...','##...','##...','##...','##...','#####'],
+  'M':['##.##','#####','#####','#####','##.##','##.##','##.##'],
+  'N':['##.##','###.#','#####','#.###','##.##','##.##','##.##'],
+  'O':['.###.','##.##','##.##','##.##','##.##','##.##','.###.'],
+  'P':['####.','##.##','##.##','####.','##...','##...','##...'],
+  'Q':['.###.','##.##','##.##','##.##','##.##','.####','...##'],
+  'R':['####.','##.##','##.##','####.','###..','##.##','##.##'],
+  'S':['.####','##...','##...','.###.','...##','...##','####.'],
+  'T':['#####','.###.','.###.','.###.','.###.','.###.','.###.'],
+  'U':['##.##','##.##','##.##','##.##','##.##','##.##','.###.'],
+  'V':['##.##','##.##','##.##','##.##','##.##','.###.','..#..'],
+  'W':['##.##','##.##','##.##','#####','#####','#####','##.##'],
+  'X':['##.##','##.##','.###.','..#..','.###.','##.##','##.##'],
+  'Y':['##.##','##.##','.###.','.###.','.###.','.###.','.###.'],
+  'Z':['#####','...##','..##.','.##..','##...','##...','#####'],
+  '+':['.....','..#..','..#..','#####','..#..','..#..','.....'],
+  '-':['.....','.....','.....','####.','####.','.....','.....'],
+  '.':['..','..','..','..','..','##','##'],
+  '%':['##..#','##..#','...#.','..#..','.#...','#..##','#..##'],
+  '!':['##','##','##','##','##','..','##'],
+  '?':['.###.','##.##','...##','..##.','.##..','.....','.##..'],
+  '/':['...##','...##','..##.','.##..','.##..','##...','##...'],
+  ':':['..','##','##','..','##','##','..'],
+  '×':['.....','.....','##.##','.###.','##.##','.....','.....'],
+  '★':['..#..','..#..','#####','.###.','.###.','##.##','#...#'],
+  '▲':['.....','.....','..#..','.###.','#####','.....','.....'],
+  '▼':['.....','.....','#####','.###.','..#..','.....','.....'],
+  '↓':['..#..','..#..','..#..','#####','.###.','..#..','.....'],
+};
+const DMGFONT_H=7, DMGFONT_INK='#0b0b10';
+const _dmgBmCache=new Map();
+/* 文字列を（縁取り付きの）絵にする。字形に無い字が混ざっていたら null */
+function dmgFontBitmap(text,color){
+  const key=text+'\u0001'+color; let bm=_dmgBmCache.get(key);
+  if(bm!==undefined) return bm;
+  bm=null;
+  const chars=Array.from(String(text));
+  if(chars.length && chars.every(ch=>DMGFONT[ch])){
+    let cw=0; const xs=[];
+    chars.forEach((ch,i)=>{ xs.push(cw); cw+=DMGFONT[ch][0].length+(i<chars.length-1?1:0); });
+    const h=DMGFONT_H, bw=cw+2, bh=h+2, ink=new Uint8Array(cw*h);
+    chars.forEach((ch,k)=>DMGFONT[ch].forEach((row,j)=>{ for(let i=0;i<row.length;i++) if(row[i]==='#') ink[j*cw+xs[k]+i]=1; }));
+    const at=(i,j)=> i>=0&&j>=0&&i<cw&&j<h && ink[j*cw+i];
+    const c=document.createElement('canvas'); c.width=bw; c.height=bh; const cx=c.getContext('2d');
+    cx.fillStyle=DMGFONT_INK;
+    for(let j=-1;j<=h;j++) for(let i=-1;i<=cw;i++){
+      if(at(i,j)) continue;
+      let n=false; for(let v=-1;v<=1&&!n;v++) for(let u=-1;u<=1;u++) if(at(i+u,j+v)){ n=true; break; }
+      if(n) cx.fillRect(i+1,j+1,1,1);
+    }
+    cx.fillStyle=color;
+    for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(at(i,j)) cx.fillRect(i+1,j+1,1,1);
+    bm=c;
+  }
+  if(_dmgBmCache.size>300) _dmgBmCache.clear();
+  _dmgBmCache.set(key,bm);
+  return bm;
+}
+/* x,y は絵の中心（盤面座標）。1ドット＝端末画素の整数倍（盤面の文字 label と同じ大きさ）。層の考え方は pxLabel と同じ。
+   ビネットのあとに描くので、_uiQ が有効なら控えておく。 */
+function dmgFontDraw(text,x,y,color){
+  if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; dmgFontDraw(text,x,y,color); }); return true; }
+  const bm=dmgFontBitmap(text,color); if(!bm) return false;
+  const m=ctx.getTransform(), real=(ctx===uictx)?UIL.k:1, sc=Math.hypot(m.a,m.b)*real;
+  const q=Math.max(1, Math.round(Math.max(9,TS*0.36)/10*sc));
+  const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
+  const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
+  ctx.save(); ctx.setTransform(1/real,0,0,1/real,0,0); ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(bm, dx, dy, bm.width*q, bm.height*q);
+  ctx.restore();
+  return true;
+}
+/* ダメージ数字の文字列と色。敵へは白（会心・属性は色を保つ）、主人公・仲間が受けた分は赤み、回復は緑 */
+const DMG_KEEP_COLS=new Set(['#ffd06a','#ffd84a','#8b93a7']);
+function dmgPopStyle(p){
+  const heal = p.mark==='+';
+  let txt = (heal?'+':(p.player||p.ally?'-':'')) + p.v + (heal?'':(p.mark||''));
+  let col;
+  if(heal) col='#7fe08a';
+  else if(p.player||p.ally) col='#ff6a5a';
+  else if(DMG_KEEP_COLS.has(p.c) || Object.values(DTYPE).some(d=>d.col===p.c)) col=(p.c==='#ffd06a')?'#ffd84a':p.c;
+  else col='#ffffff';
+  return {txt,col};
+}
+/* 経過 t 秒の浮き：0.2秒で減速しながら上がり、あとは止まる。1ドット単位に量子化は呼び出し側 */
+function dmgPopRise(t){ const u=Math.min(Math.max(t/0.2,0),1); return 0.75*(1-(1-u)*(1-u)); }
+function drawDmgPops(camX,camY){
+  let n=0;
+  for(let i=W.pops.length-1;i>=0 && n<48;i--){
+    const p=W.pops[i];
+    if(p.v===undefined || p.reward || p.delay>0) continue;
+    const st=dmgPopStyle(p); if(!dmgFontBitmap(st.txt,st.col)) continue;
+    n++;
+    const t=(p.max||0.45)-p.life;
+    const x=(p.x+(p.jx||0))*TS-camX, y=(p.y+(p.jy||0)-dmgPopRise(t))*TS-camY-TS*0.35;
+    ctx.globalAlpha=1;
+    dmgFontDraw(st.txt, Math.round(x), Math.round(y), st.col);
+  }
+  ctx.globalAlpha=1;
 }
 /* 盤面に置くドット絵の印。label() と同じで、**ビネットのあとに**描く
    ——先に描くと暗幕の下に沈んで、頭上の印が読めなくなる。 */
