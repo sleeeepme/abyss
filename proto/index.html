@@ -13788,6 +13788,8 @@ function allyAttack(a, st, tgt){
   a.shots = (a.shots||0)+1;
   const ang = Math.atan2(tgt.y-a.y, tgt.x-a.x);
   a.dirx=Math.cos(ang); a.diry=Math.sin(ang);
+  // 攻撃の方へ少し踏み込む（見た目だけ）。杖（魔法）の職は踏み込まない
+  if(typeof feelAttackLunge==='function' && j.weapon!=='staff') feelAttackLunge(a, ang);
   if(rnd()<DUR.weaponHitChance) damageAllyGear(a,'weapon',1);
   /* 仲間の閃き。主人公と同じ「相手がいるときだけ」だが、確率は高くしてある——
      仲間は失われるので、同じ確率だと覚えたそばから消えて何も残らない。 */

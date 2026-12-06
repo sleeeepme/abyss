@@ -27,6 +27,13 @@ function feelHash(x,y,s=0){let n=Math.imul(x+17,374761393)^Math.imul(y+31,668265
 function feelDecorAt(x,y,Z){return feelHash(x,y)<(Z.id==='root'?.30:Z.id==='stone'?.23:.16);}
 function feelMotion(e){let m=FEEL.motion.get(e);if(!m){m={speed:0,phase:0,flash:0,crit:0,step:0,recoil:0,recoilX:0,recoilY:0,
   idlePhase:feelHash(Math.floor((e?.x||0)*17),Math.floor((e?.y||0)*17),11)*Math.PI*2};FEEL.motion.set(e,m);}return m;}
+/* 仲間が殴った瞬間、攻撃の方へ少しだけ踏み込む（2026-12-06 ユーザー指定「攻撃している感」）。
+   魔法（杖）の仲間は踏み込まない（同日「魔法系の攻撃は揺らさなくても良い」）。見た目だけで座標は動かさない */
+const FEEL_LUNGE={sec:.16, out:.3, dist:.13}, FEEL_ALLY_RECOIL=.17;   // 仲間の被弾の反動（敵は recoilDistance .09）
+function feelAttackLunge(e,ang){
+  if(!e||FEEL_REDUCED.matches||!Number.isFinite(ang))return;
+  const m=feelMotion(e); m.lunge=FEEL_LUNGE.sec; m.lungeX=Math.cos(ang)*FEEL_LUNGE.dist; m.lungeY=Math.sin(ang)*FEEL_LUNGE.dist;
+}
 function feelEntityOffset(e){
   if(FEEL_REDUCED.matches)return {x:0,y:0};
   const m=feelMotion(e);
@@ -34,7 +41,11 @@ function feelEntityOffset(e){
   // 歩行はスプライト内の脚だけで表現する。ここで座標まで揺らすと、
   // 新しい歩行アニメーションと二重になり、味方が不自然に跳ねて見える。
   // 被弾時の反動は移動アニメーションではないので残す。
-  return {x:m.recoilX*recoil,y:m.recoilY*recoil};
+  /* 攻撃の踏み込み（feelAttackLunge）：素早く前へ出て、ゆっくり戻る */
+  let lx=0, ly=0;
+  if(m.lunge>0){ const t=1-m.lunge/FEEL_LUNGE.sec, k=t<FEEL_LUNGE.out ? t/FEEL_LUNGE.out : (1-t)/(1-FEEL_LUNGE.out);
+    lx=m.lungeX*k*TS; ly=m.lungeY*k*TS; }
+  return {x:m.recoilX*recoil+lx,y:m.recoilY*recoil+ly};
 }
 // 危険な床だけ薄く塗る。円環の中心と二叉射撃の中央は空けておく。
 function drawFeelStoneMove(m,c,camX,camY,progress,impact){
@@ -176,7 +187,8 @@ function feelImpact(e,src,crit,dt,elem){
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=-(e.dirx||1);dy=-(e.diry||0);}
   if(!Number.isFinite(dx)||!Number.isFinite(dy)){dx=-1;dy=0;}
   const n=Math.hypot(dx,dy)||1;
-  const distance=e.boss?FEEL_TUNING.bossRecoilDistance:FEEL_TUNING.recoilDistance;
+  /* 仲間が殴られたときは後ろへの反動を大きめに（2026-12-06 ユーザー指定）。敵は今まで通り */
+  const distance=e.boss?FEEL_TUNING.bossRecoilDistance:(!e.arch&&e!==P?FEEL_ALLY_RECOIL:FEEL_TUNING.recoilDistance);
   m.recoil=FEEL_TUNING.recoilSeconds;m.recoilX=dx/n*distance;m.recoilY=dy/n*distance;
   feelSpray(e.x,e.y,crit?'#fff1ad':'#ddd7be',crit?18:5,crit?2.4:1.2,'spark',e);   // 火花も相手に付いて動く（ノックバックで置き去りにしない）
   /* 当たりの絵は**当たった相手に付けて動かす。** 座標だけ控えると、ノックバック（knockBack は最大2.6マス
@@ -925,7 +937,7 @@ function updateFeel(dt){
   FEEL.dashCd=Math.max(0,FEEL.dashCd-dt);
   for(const e of new Set([P,...livingParty(),...(W.npc?[W.npc]:[]),...W.enemies])){
     const m=FEEL.motion.get(e);
-    if(m){m.recoil=Math.max(0,m.recoil-dt);m.artLife=Math.max(0,(m.artLife||0)-dt);m.artAge=(m.artAge||0)+dt;}
+    if(m){m.recoil=Math.max(0,m.recoil-dt);m.lunge=Math.max(0,(m.lunge||0)-dt);m.artLife=Math.max(0,(m.artLife||0)-dt);m.artAge=(m.artAge||0)+dt;}
   }
   FEEL.step=feelMotion(P).phase;
   let dx=P.moving?P.mvx:(P.dirx||1), dy=P.moving?P.mvy:(P.diry||0);
