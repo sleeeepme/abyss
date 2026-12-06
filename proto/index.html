@@ -22283,7 +22283,7 @@ const DMG_STEP=1, DMG_STEP_CRIT=1;   // 2026-12-06：通常は盤面の文字よ
 /* 会心だけ出た瞬間に弾む：0.04秒は1段小さく→0.10秒まで1段大きく→そのあと定位置（整数画素の段で切り替える＝滲ませない） */
 /* 会心：出た瞬間に拡大率を 100%→150%→100% と滑らかに（DMG_BOUNCE.dur 秒。2026-12-06 作者指定）。
    拡大中だけは1ドットが整数画素にならない（ごく短いので許す）。終わればまた整数画素に戻る */
-const DMG_BOUNCE={dur:0.08, peak:0.50};   // 0.16秒の倍の速さ（同日作者指定）   // 最大150%（同日作者指定で120→150）
+const DMG_BOUNCE={dur:0.48, peak:0.50};   // スロー見本（6倍）で見た速さを実際の速さに（同日作者指定）   // 最大150%（同日作者指定で120→150）
 function dmgCritBounce(age){ if(!(age>=0) || age>=DMG_BOUNCE.dur) return 1; return 1+DMG_BOUNCE.peak*Math.sin(Math.PI*age/DMG_BOUNCE.dur); }
 function dmgDotPx(sc){ return Math.max(1, Math.round(Math.max(9,TS*0.36)/10*sc)); }
 /* x,y は絵の中心（盤面座標）。1ドット＝端末画素の整数倍（盤面の文字 label と同じ大きさ）。層の考え方は pxLabel と同じ。
