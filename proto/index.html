@@ -14053,10 +14053,10 @@ function heal(v){ const st=stats(S.hero); S.hero.hpNow=Math.min(st.maxHp,S.hero.
 function pop(x,y,v,c,mark,bold,ally){
   /* 数字は専用ドット字（dmgFontDraw）。1.0秒かけて放物線でポーンと飛び、後半でフェードして消える（2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
   W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:1.0,max:1.0,bold:!!bold,ally:!!ally,
-    jx:(Math.random()-0.5)*1.0, jy:(Math.random()-0.5)*0.5,   // 出る位置のずれ：左右±0.5・上下±0.25マス（2026-12-06 作者指定で広げた）
+    jx:(Math.random()-0.5)*1.4, jy:(Math.random()-0.5)*0.5,   // 出る位置のずれ：左右±0.7・上下±0.25マス（2026-12-06 作者指定で広げた）
     /* 真上に打ち上がるだけ（向き da=0）。上がる高さを 0.8〜1.25 倍でばらつかせて、多段が重ならないようにする
        （2026-12-06 作者指定）。見た目だけの揺らぎなので Math.random（rnd は使わない） */
-    da:0, dr:0.8+Math.random()*0.45});
+    da:null, dr:0.8+Math.random()*0.45});
 }
 /* ---------- 技名の名乗り ----------
    技は出た瞬間に画面が派手になるので、**何が起きたのか**が絵だけでは読めない。
@@ -22306,11 +22306,12 @@ function dmgPopStyle(p){
   return {txt,col,crit:!!p.bold && !heal && !p.player && !p.ally};
 }
 /* 経過 t 秒の浮き：0.2秒で減速しながら上がり、あとは止まる。1ドット単位に量子化は呼び出し側 */
-/* 打ち上がるだけ（2026-12-06 作者指定：横へ遠く飛びすぎた）。真上へ減速しながら DMG_ARC.h マス（×dr）上がって止まり、
-   1.0秒のうち後ろ DMG_ARC.fade 秒で薄れて消える。重なりは出る位置のずれ（jx/jy）と高さのばらつき（dr）でほどく */
-const DMG_ARC={h:0.8, up:0.45, fade:0.15};   // 消えるときはスッと（2026-12-06 作者指定）
-function dmgPopArc(t,da,dr){ const u=Math.min(Math.max(t/DMG_ARC.up,0),1);
-  return {x:0, y:DMG_ARC.h*(dr||1)*(1-(1-u)*(1-u))}; }
+/* 放射状に飛ぶ（2026-12-06 作者指定：参考動画のように、出た位置の左右それぞれ外側へ。落ちない）。
+   向きは出た位置のずれ jx で決まる：真ん中なら真上、左に出たものほど左上・右ほど右上（最大 DMG_ARC.spread ラジアン）。
+   減速しながら DMG_ARC.h マス（×dr）進んで止まり、1.0秒のうち後ろ DMG_ARC.fade 秒でスッと消える */
+const DMG_ARC={h:1.2, up:0.45, fade:0.15, spread:1.2};
+function dmgPopArc(t,da,dr){ const u=Math.min(Math.max(t/DMG_ARC.up,0),1), r=DMG_ARC.h*(dr||1)*(1-(1-u)*(1-u));
+  return {x:Math.sin(da||0)*r, y:Math.cos(da||0)*r}; }
 function dmgPopRise(t){ return dmgPopArc(t,0,1).y; }
 function drawDmgPops(camX,camY){
   let n=0;
@@ -22320,7 +22321,9 @@ function drawDmgPops(camX,camY){
     const st=dmgPopStyle(p); if(!dmgFontBitmap(st.txt,st.col)) continue;
     n++;
     const t=(p.max||1.0)-p.life;
-    const o=dmgPopArc(t, p.da||0, p.dr), mx=p.max||1.0;
+    const jr=Math.max(-1,Math.min(1,(p.jx||0)/0.7));   // 出た側の外へ。真ん中付近でも真上には行かず、左右どちらかへ（最低 0.3 ラジアン）
+    const da=(p.da!=null) ? p.da : Math.sign(jr||1)*(0.3+Math.abs(jr)*(DMG_ARC.spread-0.3));
+    const o=dmgPopArc(t, da, p.dr), mx=p.max||1.0;
     const x=(p.x+(p.jx||0)+o.x)*TS-camX, y=(p.y+(p.jy||0)-o.y)*TS-camY-TS*0.35;
     ctx.globalAlpha=Math.max(0, Math.min(1, (mx-t)/DMG_ARC.fade));
     dmgFontDraw(st.txt, Math.round(x), Math.round(y), st.col, st.crit, t);
