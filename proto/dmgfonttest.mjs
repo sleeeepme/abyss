@@ -24,7 +24,7 @@ R.motion = await pg.evaluate(()=>{
   window.dmgFontDraw=function(t,x,y,c){ if(!_uiQ) calls.push({t,x,y,c,a:ctx.globalAlpha}); return orig(t,x,y,c); };
   pop(P.x+2,P.y,10,'#fff');
   const ys=[]; let n=0, maxT=0, goneAt=null; const dt=0.05;
-  for(let i=0;i<24;i++){
+  for(let i=0;i<26;i++){
     calls.length=0; draw();
     const c=calls.find(k=>k.t==='10'); ys.push(c?c.y:null);
     if(!c && goneAt===null) goneAt=i*dt;
@@ -32,20 +32,20 @@ R.motion = await pg.evaluate(()=>{
   }
   const vis=ys.filter(y=>y!==null);
   window.dmgFontDraw=orig;
-  const monotone=vis.every((y,i)=>i===0||y<=vis[i-1]);
-  const d1=vis[1]-vis[0], dLast=vis[vis.length-1]-vis[vis.length-2];
-  return {appears: vis.length>0, risesUp: vis[0]-vis[vis.length-1] >= 8, monotone,
-    easesOut: Math.abs(vis[1]-vis[0]) >= Math.abs(vis[vis.length-1]-vis[vis.length-2]),
-    holdsStill: ys.length>=9 && ys[7]!==null && ys[7]===ys[6],
-    vanishes: goneAt!==null && goneAt>=0.45 && goneAt<=0.65};
+  // 放物線（2026-12-06）：上へ飛んで頂点を越えたら下がる／1.0秒前後で消える
+  const top=Math.min(...vis), topI=vis.indexOf(top);
+  return {appears: vis.length>0, risesUp: vis[0]-top >= 8,
+    arcs: topI>2 && topI<vis.length-2 && vis[vis.length-1]>top,
+    vanishes: goneAt!==null && goneAt>=0.9 && goneAt<=1.1};
 });
 R.alpha = await pg.evaluate(()=>{
   W.pops=[]; const al=[]; const orig=window.dmgFontDraw;
   window.dmgFontDraw=function(t,x,y,c){ if(!_uiQ) al.push(ctx.globalAlpha); return orig(t,x,y,c); };
   pop(P.x+2,P.y,7,'#fff');
-  for(let i=0;i<9;i++){ draw(); TH.step(0.05); }
+  for(let i=0;i<20;i++){ draw(); TH.step(0.05); }
   window.dmgFontDraw=orig;
-  return {drew: al.length>0, neverFaded: al.every(a=>a===1)};
+  // 前半は濃いまま、後半で薄れていく（2026-12-06：フェードアウトに変更）
+  return {drew: al.length>0, solidFirst: al.slice(0,10).every(a=>a===1), fadesOut: al[al.length-1]<0.5 && al.every((a,i)=>i===0||a<=al[i-1]+1e-9)};
 });
 R.multi = await pg.evaluate(()=>{
   W.pops=[]; for(let i=0;i<6;i++) pop(P.x+2,P.y,1,'#fff');

@@ -14051,8 +14051,8 @@ function heal(v){ const st=stats(S.hero); S.hero.hpNow=Math.min(st.maxHp,S.hero.
    全部を太字にすると太さが情報を運ばなくなる。
    太くするのは「いつもと違う一撃」だけ——会心と、弱点を突いたとき。 */
 function pop(x,y,v,c,mark,bold,ally){
-  /* 数字は専用ドット字（dmgFontDraw）。0.55秒で消える（参考動画の実測 約0.45〜0.5秒に合わせた：2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
-  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:0.55,max:0.55,bold:!!bold,ally:!!ally,
+  /* 数字は専用ドット字（dmgFontDraw）。1.0秒かけて放物線でポーンと飛び、後半でフェードして消える（2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
+  W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:1.0,max:1.0,bold:!!bold,ally:!!ally,
     jx:(Math.random()-0.5)*0.5, jy:(Math.random()-0.5)*0.3,
     /* 飛び出す向き：真上から左右に最大75°、飛ぶ距離も 0.8〜1.35 倍でばらつかせて、重ならないよう広く散らす
        （2026-12-06 作者指定）。見た目だけの揺らぎなので Math.random（rnd は使わない） */
@@ -22281,7 +22281,12 @@ function dmgPopStyle(p){
   return {txt,col,crit:!!p.bold && !heal && !p.player && !p.ally};
 }
 /* 経過 t 秒の浮き：0.2秒で減速しながら上がり、あとは止まる。1ドット単位に量子化は呼び出し側 */
-function dmgPopRise(t){ const u=Math.min(Math.max(t/0.2,0),1); return 0.75*(1-(1-u)*(1-u)); }
+/* 放物線：打ち上げの速さ DMG_ARC.v（マス/秒）を向き da（真上から左右）に、重力 g で落ちる。
+   1.0秒のうち後ろ DMG_ARC.fade 秒で薄れて消える。dr は飛ぶ強さのばらつき */
+const DMG_ARC={v:4.2, g:7.5, side:0.7, fade:0.45};
+function dmgPopArc(t,da,dr){ const v=DMG_ARC.v*(dr||1);
+  return {x:Math.sin(da)*v*DMG_ARC.side*t, y:Math.cos(da)*v*t-0.5*DMG_ARC.g*t*t}; }
+function dmgPopRise(t){ return dmgPopArc(t,0,1).y; }
 function drawDmgPops(camX,camY){
   let n=0;
   for(let i=W.pops.length-1;i>=0 && n<48;i--){
@@ -22289,10 +22294,10 @@ function drawDmgPops(camX,camY){
     if(p.v===undefined || p.reward || p.delay>0) continue;
     const st=dmgPopStyle(p); if(!dmgFontBitmap(st.txt,st.col)) continue;
     n++;
-    const t=(p.max||0.55)-p.life;
-    const r=dmgPopRise(t)*(p.dr||1), da=p.da||0;
-    const x=(p.x+(p.jx||0)+Math.sin(da)*r)*TS-camX, y=(p.y+(p.jy||0)-Math.cos(da)*r)*TS-camY-TS*0.35;
-    ctx.globalAlpha=1;
+    const t=(p.max||1.0)-p.life;
+    const o=dmgPopArc(t, p.da||0, p.dr), mx=p.max||1.0;
+    const x=(p.x+(p.jx||0)+o.x)*TS-camX, y=(p.y+(p.jy||0)-o.y)*TS-camY-TS*0.35;
+    ctx.globalAlpha=Math.max(0, Math.min(1, (mx-t)/DMG_ARC.fade));
     dmgFontDraw(st.txt, Math.round(x), Math.round(y), st.col, st.crit, t);
   }
   ctx.globalAlpha=1;
