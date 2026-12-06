@@ -14054,9 +14054,9 @@ function pop(x,y,v,c,mark,bold,ally){
   /* 数字は専用ドット字（dmgFontDraw）。1.0秒かけて放物線でポーンと飛び、後半でフェードして消える（2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
   W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:1.0,max:1.0,bold:!!bold,ally:!!ally,
     jx:(Math.random()-0.5)*0.5, jy:(Math.random()-0.5)*0.3,
-    /* 飛び出す向き：真上から左右に最大75°、飛ぶ距離も 0.8〜1.35 倍でばらつかせて、重ならないよう広く散らす
+    /* 真上に打ち上がるだけ（向き da=0）。上がる高さを 0.8〜1.25 倍でばらつかせて、多段が重ならないようにする
        （2026-12-06 作者指定）。見た目だけの揺らぎなので Math.random（rnd は使わない） */
-    da:(Math.random()*2-1)*1.31, dr:0.8+Math.random()*0.55});
+    da:0, dr:0.8+Math.random()*0.45});
 }
 /* ---------- 技名の名乗り ----------
    技は出た瞬間に画面が派手になるので、**何が起きたのか**が絵だけでは読めない。
@@ -21598,12 +21598,17 @@ function draw(){
     if(p.v!==undefined && !p.reward){ const st=dmgPopStyle(p); if(dmgFontBitmap(st.txt,st.col)) return; }
     ctx.globalAlpha=clamp(p.life/0.3,0,1); ctx.fillStyle=p.c;
     const txt = p.txt !== undefined ? p.txt : ((p.player?'-':'')+p.v + (p.mark||''));
-    const sz = p.reward ? Math.max(9,TS*0.36) : Math.round(TS*.46);   // 撃破の EXP などはダメージ数字と同じ大きさ（1ドット＝dmgDotPx：2026-12-06 作者指定）
+    const sz = Math.max(9,TS*0.36);   // EXP・SP・G・状態異常名なども、ダメージ数字と同じ大きさ（1ドット＝dmgDotPx：2026-12-06 作者指定）
     ctx.font = ((p.bold || p.reward) ? 'bold ' : '') + sz + 'px ' + FX_FONT;
     const tx=Math.round(p.x*TS-camX), ty=Math.round(p.y*TS-camY-TS*.5-((p.max||.7)-p.life)*26);
     /* 文字の代わりにドット絵を出すもの（閃きの灯りなど） */
     if(p.pic){ if(window.UI_ICONS) UI_ICONS.draw(ctx, p.pic, tx, ty, TS*.62); return; }
-    if(/[A-Za-z0-9]/.test(txt) && fxTextDraw(txt, tx, ty, p.c, sz)) return;   // 英数字を含む文字は専用ドット字の絵で（EXP・SP・G など）
+    /* 英数字を含む文字は専用ドット字の絵で（EXP・SP・G など）。ダメージ数字と同じく控えて最後に、文字の層で描く
+       （主キャンバスに描くと、解像度を落とした端末で1ドットの大きさが数字とずれた） */
+    if(/[A-Za-z0-9]/.test(txt) && fxBitmap(txt, p.c)){
+      if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; fxTextDraw(txt, tx, ty, p.c, sz); }); }
+      else fxTextDraw(txt, tx, ty, p.c, sz);
+      return; }
     ctx.strokeStyle='#091017'; ctx.lineWidth=3; ctx.lineJoin='round';
     ctx.strokeText(txt,tx,ty); ctx.fillText(txt,tx,ty);
   });
@@ -22301,11 +22306,11 @@ function dmgPopStyle(p){
   return {txt,col,crit:!!p.bold && !heal && !p.player && !p.ally};
 }
 /* 経過 t 秒の浮き：0.2秒で減速しながら上がり、あとは止まる。1ドット単位に量子化は呼び出し側 */
-/* 放物線：打ち上げの速さ DMG_ARC.v（マス/秒）を向き da（真上から左右）に、重力 g で落ちる。
-   1.0秒のうち後ろ DMG_ARC.fade 秒で薄れて消える。dr は飛ぶ強さのばらつき */
-const DMG_ARC={v:4.2, g:7.5, side:0.7, fade:0.45};
-function dmgPopArc(t,da,dr){ const v=DMG_ARC.v*(dr||1);
-  return {x:Math.sin(da)*v*DMG_ARC.side*t, y:Math.cos(da)*v*t-0.5*DMG_ARC.g*t*t}; }
+/* 打ち上がるだけ（2026-12-06 作者指定：横へ遠く飛びすぎた）。真上へ減速しながら DMG_ARC.h マス（×dr）上がって止まり、
+   1.0秒のうち後ろ DMG_ARC.fade 秒で薄れて消える。重なりは出る位置のずれ（jx/jy）と高さのばらつき（dr）でほどく */
+const DMG_ARC={h:0.8, up:0.45, fade:0.45};
+function dmgPopArc(t,da,dr){ const u=Math.min(Math.max(t/DMG_ARC.up,0),1);
+  return {x:0, y:DMG_ARC.h*(dr||1)*(1-(1-u)*(1-u))}; }
 function dmgPopRise(t){ return dmgPopArc(t,0,1).y; }
 function drawDmgPops(camX,camY){
   let n=0;

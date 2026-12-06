@@ -35,10 +35,10 @@ R.motion = await pg.evaluate(()=>{
   }
   const vis=ys.filter(y=>y!==null);
   window.dmgFontDraw=orig;
-  // 放物線（2026-12-06）：上へ飛んで頂点を越えたら下がる／1.0秒前後で消える
+  // 打ち上がるだけ（2026-12-06）：上へ上がって止まる／1.0秒前後で消える
   const top=Math.min(...vis), topI=vis.indexOf(top);
   return {appears: vis.length>0, risesUp: vis[0]-top >= 8,
-    arcs: topI>2 && topI<vis.length-2 && vis[vis.length-1]>top,
+    upOnly: vis.every((y,i)=>i===0||y<=vis[i-1]),   // 打ち上がるだけ（落ちない：2026-12-06）
     vanishes: goneAt!==null && goneAt>=0.9 && goneAt<=1.1};
 });
 R.alpha = await pg.evaluate(()=>{
