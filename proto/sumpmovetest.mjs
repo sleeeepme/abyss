@@ -29,7 +29,7 @@ const R=await pg.evaluate(()=>{
   const lastImpact=()=>W.fx.filter(f=>f.t==='stoneImpact').at(-1);
   function moveCoverage(move,cast,impact=false){
     const camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2;
-    drawStoneMoveDots(move,cast,camX,camY,.5,impact);
+    drawStoneMoveTelegraph(move,cast,camX,camY,.5,impact);
     return (px,py)=>teleCovAt(px*TS-camX,py*TS-camY);
   }
   check('通常出現した24種とシルトモスを収集',samples.size===25);

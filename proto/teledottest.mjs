@@ -1,10 +1,6 @@
-/* 予兆はドットで描く（2026-12-02）。
-   ・各ボスの技の予兆を実際に描き、画面の各点について「当たり判定（bossMoveHits・半径0）」と
-     「ドットで塗ったマス」を突き合わせる。食い違う点のうち、周り1ドットの中に判定の境目が無いもの
-     （＝境界から1ドット以上ずれたもの）の数を数える。0 が期待どおり。
-   ・雑魚の固有技の床の印もドットで描かれ、キャンバス外の丸め（arc）を使わない。
-   ・裏画用紙は使い回し（同じ canvas のまま）。 */
-import { boot, install, done } from './_h.mjs';
+/* ボスの予兆パスと本編の当たり判定、雑魚の予兆、盤面への加算合成を確認する。 */
+import assert from 'node:assert/strict';
+import { boot, install } from './_h.mjs';
 const {b, pg, errs} = await boot(); await install(pg);
 const R = {}, N = {};
 const res = await pg.evaluate(()=>{
@@ -48,23 +44,46 @@ const res = await pg.evaluate(()=>{
   return {out,cnt};
 });
 Object.assign(R, res.out); N.counts = res.cnt;
-/* 使い回し：2回描いても同じ裏画用紙 */
-R.reuse = await pg.evaluate(()=>{
-  const a=TELE.mask; teleOpen(); teleCircle(100,100,30,teleWo(.2,.6)); teleFlush(); teleOpen(); teleFlush();
-  return {sameBuffers: a===TELE.mask, closed: TELE.open===false};
+R.composite = await pg.evaluate(()=>{
+  const main=ctx, layerOn=UIL.on, uiQueue=_uiQ;
+  ctx=cv.getContext('2d');
+  ctx.save();
+  try{
+    const m=ctx.getTransform(), sample=(x,y)=>[...ctx.getImageData(Math.floor(x*m.a+m.e),Math.floor(y*m.d+m.f),1,1).data];
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle='rgb(30,80,110)';
+    ctx.fillRect(0,0,120,120);
+    UIL.on=true;
+    _uiQ=[];
+    let world=false, ui=false;
+    uiLater(()=>{
+      world=ctx.canvas===cv;
+      teleOpen(); teleRing(45,45,11,27,teleWo(.2,.7)); teleFlush();
+    },true);
+    uiLater(()=>{ ui=ctx.canvas===cvui; });
+    flushUiQ(_uiQ);
+    const clear=sample(45,45), inside=sample(64,45);
+    return {
+      world, ui,
+      restored:ctx.globalCompositeOperation==='source-over',
+      hollow:clear[0]===30 && !teleCovAt(45,45) && teleCovAt(64,45),
+      added:inside[0]>=79 && inside[1]>=96 && inside[2]>=122 && inside[3]===255,
+    };
+  }finally{ _uiQ=uiQueue; UIL.on=layerOn; ctx.restore(); ctx=main; }
 });
 /* 雑魚の固有技の印 */
 R.stone = await pg.evaluate(()=>{
   const camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2; let ok=true; const kinds=new Set();
   for(const fam of Object.values(STONE_MOVES)) for(const m of Object.values(fam)){
     kinds.add(m.kind);
-    const c={x:P.x+2,y:P.y,angle:0.4,length:3};
-    try{ drawStoneMoveDots(m,c,camX,camY,0.5,false); drawStoneMoveDots(m,c,camX,camY,0.5,true); }catch(e){ ok=false; }
+    const c={x:P.x+2,y:P.y,angle:0.4,length:3,lanes:[{x:P.x+2,y:P.y,angle:0.4,length:3}]};
+    try{ drawStoneMoveTelegraph(m,c,camX,camY,0.5,false); drawStoneMoveTelegraph(m,c,camX,camY,0.5,true); }catch(e){ ok=false; }
   }
   return {noThrow:ok, kinds:[...kinds].sort().join()};
 });
-R.noSmoothArcInCast = await pg.evaluate(()=>{
-  const src=drawBossCast.toString()+marethDrawCast.toString()+drawStoneMoveDots.toString()+drawEnemyTeleRing.toString();
-  return !/\.arc\(|\.stroke\(|setLineDash/.test(src);
-});
 console.log(JSON.stringify({errs, R, N},null,1)); await b.close();
+assert.deepEqual(errs,[]);
+for(const [key,value] of Object.entries(res.out)) assert.equal(value.bad,true,key);
+assert(Object.values(R.composite).every(Boolean));
+assert(R.stone.noThrow);
