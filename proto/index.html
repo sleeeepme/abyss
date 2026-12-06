@@ -14053,7 +14053,7 @@ function heal(v){ const st=stats(S.hero); S.hero.hpNow=Math.min(st.maxHp,S.hero.
 function pop(x,y,v,c,mark,bold,ally){
   /* 数字は専用ドット字（dmgFontDraw）。1.0秒かけて放物線でポーンと飛び、後半でフェードして消える（2026-12-06 作者指定）。多段が重ならないよう描画位置だけ少しずらす（Math.random：乱数列は進めない） */
   W.pops.push({x,y,v:Math.round(v),c,mark:mark||'',life:1.0,max:1.0,bold:!!bold,ally:!!ally,
-    jx:(Math.random()-0.5)*0.5, jy:(Math.random()-0.5)*0.3,
+    jx:(Math.random()-0.5)*1.0, jy:(Math.random()-0.5)*0.5,   // 出る位置のずれ：左右±0.5・上下±0.25マス（2026-12-06 作者指定で広げた）
     /* 真上に打ち上がるだけ（向き da=0）。上がる高さを 0.8〜1.25 倍でばらつかせて、多段が重ならないようにする
        （2026-12-06 作者指定）。見た目だけの揺らぎなので Math.random（rnd は使わない） */
     da:0, dr:0.8+Math.random()*0.45});
