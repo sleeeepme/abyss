@@ -21236,7 +21236,8 @@ function draw(){
       ctx.globalAlpha=0.4+0.35*Math.sin(performance.now()/380);
       ctx.beginPath(); pxArc(ctx,sx,sy,TS*0.55,0,7); ctx.stroke();
       ctx.globalAlpha=1;
-      if(!(window.UI_ICONS && UI_ICONS.draw(ctx, d.pic, sx, sy, TS*0.66))){
+      // 16ドットのイベント絵は主人公と同じ幅で描き、1ドットの大きさを揃える。
+      if(!(window.UI_ICONS && UI_ICONS.draw(ctx, d.pic, sx, sy, TS))){
         ctx.fillStyle=d.col;
         ctx.beginPath(); pxArc(ctx,sx, sy, TS*0.20, 0, 7); ctx.fill();
       }
