@@ -6,14 +6,15 @@ R.font = await pg.evaluate(()=>{
   const need='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-.%!?/:×★'.split('');
   const missing=need.filter(c=>!DMGFONT[c]);
   const dims=Object.entries(DMGFONT).every(([k,rows])=>rows.length===7 && rows.every(r=>r.length===rows[0].length && /^[.#]+$/.test(r)));
-  const wide=Array.from('0123456789ABCDEFGHJKLMNOPQRSTUVWXYZ').every(c=>DMGFONT[c][0].length===5);
+  const wide=Array.from('0123456789ABCDEFGHJKLMNPQRSTUVWXYZ').every(c=>DMGFONT[c][0].length===5);
+  const zeroVsO=DMGFONT['0'].join()!==DMGFONT['O'].join() && DMGFONT['O'][0].length===6;
   const bm=dmgFontBitmap('10','#ffffff');
   const d=bm.getContext('2d').getImageData(0,0,bm.width,bm.height).data;
   let semi=0, white=0, ink=0, other=0;
   for(let i=0;i<d.length;i+=4){ const a=d[i+3]; if(a!==0 && a!==255) semi++;
     if(a===255){ const k=d[i]+','+d[i+1]+','+d[i+2]; if(k==='255,255,255') white++; else if(k==='11,11,16') ink++; else other++; } }
   const edgeInk=(()=>{ for(let x=0;x<bm.width;x++){ if(d[x*4+3]===255 && d[x*4]===255) return false; } return true; })();
-  return {allGlyphs: missing.length===0, sevenHigh: dims, fiveWide: wide, sizeOk: bm.height===9 && bm.width===13,
+  return {allGlyphs: missing.length===0, zeroDiffersFromO: zeroVsO, sevenHigh: dims, fiveWide: wide, sizeOk: bm.height===9 && bm.width===13,
     noSemiAlpha: semi===0, onlyWhiteAndInk: other===0 && white>0 && ink>0, outlineOnEdge: edgeInk,
     unknownIsNull: dmgFontBitmap('落','#fff')===null && dmgFontBitmap('1落','#fff')===null};
 });
@@ -104,7 +105,7 @@ R.abyssDot = await pg.evaluate(async()=>{
   const fx=getComputedStyle(document.documentElement).getPropertyValue('--font-fx'), fn=getComputedStyle(document.documentElement).getPropertyValue('--font');
   return {faceLoaded: faces.includes('AbyssDot') && document.fonts.check('20px AbyssDot'),
     noSilkscreen: !faces.includes('Silkscreen') && !/Silkscreen/.test(css) && !/Silkscreen/.test(fx+fn),
-    fxStackStartsAbyssDot: /^"?AbyssDot"?/.test(fx.trim()) && /"BestTenDOT"/.test(fx),
+    fxStackStartsAbyssDot: /^"?AbyssDot"?/.test(fx.trim()) && /"BestTenDOT"/.test(fx), fontStackStartsAbyssDot: /^"?AbyssDot"?/.test(fn.trim()) && /"BestTenDOT"/.test(fn),
     advanceIsGlyphPlusOneDot: Math.abs(w('20px AbyssDot','0')-20*(5+1)*0.125)<0.01,
     lowercaseIsUppercaseGlyph: w('20px AbyssDot','a')===w('20px AbyssDot','A') && w('20px AbyssDot','i')===w('20px AbyssDot','I'),
     appliesToDigits: w('20px AbyssDot,serif','8')!==w('20px serif','8'),
