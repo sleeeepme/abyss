@@ -79,6 +79,13 @@ for (let s = 0; s < SEEDS; s++) {
         const src = arguments[0], k = (src && src.boss ? (src.form2 ? 'F1:' : 'F2:') : 'add:') + (src && src.cast ? src.cast.id : '') + '@' + stk;
         dmgLog[k] = (dmgLog[k] || 0) + Math.round(lost); }
       return r; };
+    window._brk = { n: 0 };   // 崩しゲージが満ちた回数（bossBreak の呼び出し）
+    if (!window._bbOrig) window._bbOrig = bossBreak;
+    bossBreak = function (e) { if (e === boss) { window._brk.n++; } return window._bbOrig.apply(this, arguments); };
+    window._ah = { leg: 0, body: 0, hero: { leg: 0, body: 0 } };   // 第二形態のあいだの命中先（仲間／主人公）：脚か体か
+    if (!window._heOrig) window._heOrig = hitEnemy;
+    hitEnemy = function (e, st, m, opt) { const r = window._heOrig.apply(this, arguments);
+      if (e === boss && e.parts) { const k = (!opt || !opt.src || opt.src === S.hero) ? window._ah.hero : window._ah; if (e._hitWho === 'body') k.body++; else k.leg++; } return r; };
     window._nearS = { hits: 0, nearHits: 0, nearT: 0, f2T: 0, lost: 0, nearLost: 0, st: {}, mv: {} };
     let t = 0, form2At = null, legs = 0, win = false, minHp = 1;
     while (t < cap) {
@@ -125,7 +132,7 @@ for (let s = 0; s < SEEDS; s++) {
     }
     stickDx = stickDy = 0;
     legs = boss.parts ? boss.parts.filter(p => p.broken).length : 0;
-    return { seed, win, t: +t.toFixed(0), form2At: form2At == null ? null : +form2At.toFixed(0), legs,
+    return { brk: window._brk, ah: window._ah, seed, win, t: +t.toFixed(0), form2At: form2At == null ? null : +form2At.toFixed(0), legs,
       bossHp: boss.dead ? 0 : Math.round(boss.hp / boss.maxHp * 100), inForm2: !boss.form2,
       lv: S.hero ? S.hero.lv : lv, atk: +st0.atk.toFixed(0), maxHp: Math.round(st0.maxHp), def: Math.round(st0.def || 0),
       weapon: S.hero && S.hero.equip.weapon ? S.hero.equip.weapon.nm : '-', minHp: +minHp.toFixed(2), dmg: dmgLog, ns: window._nearS };
@@ -147,5 +154,9 @@ console.log(' 攻撃', med(res.map(r => r.atk)), '最大HP', med(res.map(r => r.
   const tot = {}; res.forEach(r => Object.entries(r.dmg).forEach(([k, v]) => { const kk = k.split('@')[0]; tot[kk] = (tot[kk] || 0) + v; }));
   console.log(' 被ダメ内訳', JSON.stringify(Object.entries(tot).sort((x, y) => y[1] - x[1]).slice(0, 16))); }
 if (process.argv.includes('--v')) res.forEach(r => console.log(JSON.stringify(r)));
+{ const bn = res.reduce((x, r) => x + r.brk.n, 0), tt = res.reduce((x, r) => x + r.t, 0);
+  console.log(` 崩しゲージのブレイク 計${bn}回 / 戦闘${tt}秒 = ${(bn / Math.max(1, tt) * 60).toFixed(2)}回/分（1本あたり ${(bn / SEEDS).toFixed(2)}回）`); }
+{ const x = k => res.reduce((n, r) => n + r.ah[k], 0), y = k => res.reduce((n, r) => n + r.ah.hero[k], 0);
+  console.log(` 第二形態の命中先 仲間：脚${x('leg')}/体${x('body')}  主人公：脚${y('leg')}/体${y('body')}`); }
 if (errs.length) console.log('errs', errs.slice(0, 3));
 await b.close();

@@ -191,10 +191,10 @@ R.rarityToughens = await pg.evaluate(()=>{
   const lost=w.map(x=>x.lost);
   return {lost, muls:[0,1,2,3,4].map(r=>gearDurMul({rar:r,up:0})),
           allIntegers: w.every(x=>x.integer),
-          commonUnchanged: lost[0]===2000,          // 素の Common は今まで通り
+          commonUnchanged: lost[0]===1400,          // 未強化の武器は減りが0.7倍（旧: 2000＝そのまま）
           eachTierTougher: lost.every((v,i)=>i===0 || v < lost[i-1]),
           relicMuchTougher: lost[4] < lost[0]*0.4,
-          ok: lost[0]===2000 && lost.every((v,i)=>i===0 || v<lost[i-1])
+          ok: lost[0]===1400 && lost.every((v,i)=>i===0 || v<lost[i-1])
               && lost[4] < lost[0]*0.4 && w.every(x=>x.integer)};
 });
 

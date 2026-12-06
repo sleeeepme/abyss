@@ -68,7 +68,7 @@ R.actualDamageAndSupport=await pg.evaluate(()=>{
   const cooldown=artCooldown(shield,false)/(ART_CD[2]);
   const all=ART_BASES.flatMap(base=>artsOf(base)).every(def=>{
     S.artUses[def.id]=200;const effective=artGrowthDef(def,S.hero);
-    return artTier(effective)===artTier(def) && Math.abs(artCooldown(def,false)/(def.cd||ART_CD[artTier(def)-1])-.88)<1e-9
+    return artTier(effective)===artTier(def) && Math.abs(artCooldown(def,false)/((def.cd||ART_CD[artTier(def)-1])*(def.cdMul||1))-.88)<1e-9
       && ((def.growHits||def.growN||def.growR)   // 連続攻撃の技は回数、回転系は範囲が増える（威力は据え置き）
             ? effective.mult===def.mult && (!def.growHits||effective.hits===def.growHits[4]) && (!def.growN||effective.n===def.growN[4])
               && (!def.growR||Math.abs(effective.r/def.r-(1+4*def.growR))<1e-9)

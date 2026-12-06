@@ -557,6 +557,7 @@
   .fgwho img{width:20px;height:20px;image-rendering:pixelated;flex:none}
   .fgwho.on{background:#1e2634}
   #m-forge{justify-content:flex-start;padding-top:max(12px,env(safe-area-inset-top))}
+  #m-forge .box{max-height:calc(100dvh - 60px)}
   #m-forge .box > h1{margin-bottom:6px}
   #fg-purse{display:flex;justify-content:center;flex-wrap:wrap;gap:3px 10px;margin:0 0 10px;
     font-size:12px;color:var(--dim);line-height:1.5}
@@ -702,8 +703,12 @@
   #mapbtn:active{--pf:#2e3648}
   #statbtn:active{--pf:#2e3648}
   #statbtn .art-guide-note{display:none}
-  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;background:#202735;border:2px solid #ffd06a;color:#fff3c0;font-size:12px;line-height:1.6;pointer-events:none;text-align:left}
-  #statbtn .art-guide-note::after{content:'';position:absolute;left:100%;top:calc(50% - 8px);border:8px solid transparent;border-left-color:#ffd06a}
+  /* 案内の吹き出しは初回案内（#m-tut）と同じドットの枠・階段の尻尾（2026-12-02 作者指定：全部ドットで） */
+  #statbtn.art-guide .art-guide-note{display:block;position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);width:190px;padding:10px 12px;color:#fff3c0;font-size:12px;line-height:18px;pointer-events:none;text-align:left;isolation:isolate;filter:drop-shadow(0 4px 0 #0008)}
+  #statbtn .art-guide-note::before{content:'';position:absolute;inset:0;z-index:-1;clip-path:var(--pxr3);
+    background:linear-gradient(#202735,#202735) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat,#ffd06a}
+  #statbtn .art-guide-note::after{content:'';position:absolute;left:100%;top:calc(50% - 8px);width:8px;height:16px;background:#ffd06a;
+    clip-path:polygon(0 0,25% 0,25% 12.5%,50% 12.5%,50% 25%,75% 25%,75% 37.5%,100% 37.5%,100% 62.5%,75% 62.5%,75% 75%,50% 75%,50% 87.5%,25% 87.5%,25% 100%,0 100%)}
   #bagbtn:active{--pf:#2e3648}
   #bagcount{position:absolute;right:-3px;top:-3px;min-width:18px;height:18px;
     background:#4a9d6e;color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center;padding:0 4px}
@@ -720,9 +725,13 @@
     touch-action:pan-y;
     align-items:center;justify-content:center;padding:24px;text-align:center}
   .modal.on{display:flex}
-  /* 初回アクション案内。入力はモーダルで止め、盤面は透かして見せる。 */
+  /* 初回アクション案内。入力はモーダルで止め、盤面は透かして見せる。
+     閃き（.live）だけは止めない：窓ではなく、吹き出しだけがタップを受ける。 */
   #m-tut{background:none;justify-content:flex-start;
     padding:max(12px,calc(50dvh - 230px)) 16px 24px}
+  #m-tut.live{position:fixed;top:0;right:0;bottom:0;left:0;z-index:19;display:none;pointer-events:none}
+  #m-tut.live.on{display:block}
+  #m-tut.live .tut-bubble{pointer-events:auto}
   #m-tut .tut-bubble{position:relative;width:min(100%,260px);padding:12px 14px;
     color:#fff3c0;text-align:left;isolation:isolate;filter:drop-shadow(0 4px 0 #0008)}
   #m-tut .tut-bubble::before{content:'';position:absolute;inset:0;z-index:-1;
@@ -730,11 +739,11 @@
   #m-tut .tut-bubble::after{content:'';position:absolute;inset:2px;z-index:-1;
     background:#202735;clip-path:var(--pxr2)}
   #m-tut .tut-tail{position:absolute;top:100%;left:calc(50% - 8px);width:16px;height:8px;
-    background:#ffd06a;clip-path:polygon(0 0,100% 0,100% 25%,75% 25%,75% 50%,62.5% 50%,62.5% 100%,37.5% 100%,37.5% 50%,25% 50%,25% 25%,0 25%)}
+    background:#ffd06a;clip-path:polygon(0 0,100% 0,100% 25%,87.5% 25%,87.5% 50%,75% 50%,75% 75%,62.5% 75%,62.5% 100%,37.5% 100%,37.5% 75%,25% 75%,25% 50%,12.5% 50%,12.5% 25%,0 25%)}
   #m-tut[data-target] .tut-bubble{position:absolute;right:var(--tut-right);top:var(--tut-top);
     width:min(260px,calc(100% - var(--tut-right) - 12px))}
   #m-tut[data-target] .tut-tail{top:var(--tut-tail);left:100%;width:8px;height:16px;
-    clip-path:polygon(0 0,25% 0,25% 25%,50% 25%,50% 37.5%,100% 37.5%,100% 62.5%,50% 62.5%,50% 75%,25% 75%,25% 100%,0 100%)}
+    clip-path:polygon(0 0,25% 0,25% 12.5%,50% 12.5%,50% 25%,75% 25%,75% 37.5%,100% 37.5%,100% 62.5%,75% 62.5%,75% 75%,50% 75%,50% 87.5%,25% 87.5%,25% 100%,0 100%)}
   #tut-title{margin:0;font-size:16px}
   #tut-body{margin:6px 0 0;font-size:12px;line-height:1.65}
   /* ---------- 街での短い知らせ ----------
@@ -772,6 +781,25 @@
   .modal .box > button.primary{
     position:sticky; bottom:0; z-index:2;
     box-shadow:0 0 0 10px var(--bg), 0 -14px 18px -10px var(--bg)}
+  /* ページを離れる側のボタン（閉じる／立ち去る／戻る）の固定フッター。
+     本文はスクロールしても、これは箱の底に残る。背景は箱と同じ色で、上の行が透けない。
+     箱が画面の端に接しないので safe-area は箱の外の余白(.modal の padding)が受ける。 */
+  .modal .box > .foot{
+    position:sticky; bottom:0; z-index:3; margin-top:12px;
+    background:var(--bg); padding:8px 0 2px;
+    box-shadow:0 -12px 16px -10px var(--bg)}
+  /* 画面（街の施設など）の「戻る」は画面下に固定。subhead の中に在るので、
+     ボタン自体を fixed にして、下の帯で本文が透けるのを防ぐ。 */
+  .screen:has(.subhead .back)::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:11;
+    height:calc(68px + env(safe-area-inset-bottom));background:var(--bg);pointer-events:none;
+    box-shadow:0 -10px 14px -8px var(--bg)}
+  .screen.banner:has(.subhead .back)::after{bottom:calc(50px + env(safe-area-inset-bottom))}
+  .screen:has(.subhead .back){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .screen.banner:has(.subhead .back){padding-bottom:calc(134px + env(safe-area-inset-bottom))}
+  /* 大きさはモーダルの「閉じる」と同じ（2026-12-04 作者指定）：文字16px・上下12px・幅は箱の中いっぱい */
+  .screen .subhead .back{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:12;
+    width:min(calc(100vw - 48px),342px);padding:12px 16px;font-size:16px;background:#232a38}
+  .screen.banner .subhead .back{bottom:calc(58px + env(safe-area-inset-bottom))}
   .lost{color:var(--c-relic);font-size:12px;line-height:1.8}
 
   /* ---------- 街（ハブ） ----------
@@ -951,7 +979,7 @@
 </div>
 <noscript><style>#nojs{display:flex!important}</style></noscript>
 
-<div id="wrap"><canvas id="cv"></canvas></div>
+<div id="wrap"><canvas id="cv"></canvas><canvas id="cvui" aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;display:none"></canvas></div>
 
 <!-- ============ タイトル ============ -->
 <div class="screen on" id="scr-title">
@@ -1028,10 +1056,11 @@
   <h1>どこから潜るか</h1>
   <p class="sub">潜り始める階層を選ぶ。</p>
   <div id="startdepth" class="btnrow" style="flex-wrap:wrap"></div>
-  <div style="height:12px"></div>
+  <div class="foot">
   <button class="primary" id="ds-go">この階層から潜る</button>
   <div style="height:8px"></div>
   <button class="ghost" id="ds-close">閉じる</button>
+  </div>
 </div></div>
 
 <!-- タイトル→街／街→アビスの遷移に挟む黒暗転（演出のみ・画面は即切替） -->
@@ -1054,7 +1083,7 @@
   <p class="sub" id="char-art-hint"></p>
   <div class="grid" id="char-arts"></div>
 
-  <h2>恩寵 <span style="color:var(--dim);font-weight:400;font-size:12px">死ぬまで有効</span></h2>
+  <h2>恩寵</h2>
   <div class="grid" id="town-boons"></div>
 
   <h2>資質 <span style="color:var(--dim);font-weight:400;font-size:12px">レベルアップやガチャで手に入る</span></h2>
@@ -1241,16 +1270,16 @@
 <!-- 探索中のステータス。持ち物と同居させると、
      「装備を替えたい」ときにも能力値の壁を毎回スクロールする羽目になる。 -->
 <div class="modal" id="m-stat"><div class="box" style="text-align:left;max-height:90vh;overflow-y:auto">
-  <h1 style="text-align:center">ステータス</h1>
-  <p class="sub" style="text-align:center">開いている間はゲームが止まります</p>
+  <h1 id="stat-name" style="text-align:center;font-size:20px">ステータス</h1>
+  <div id="stat-art"></div>
+  <p class="sub" id="stat-sub" style="text-align:center;font-size:14px"></p>
 
   <div class="card" id="bag-stats"></div>
 
-  <h2>技 <span style="color:var(--dim);font-weight:400;font-size:12px">3つの枠・タップでセット</span></h2>
-  <p class="sub" id="bag-art-hint"></p>
+  <h2>技 <span style="color:var(--dim);font-weight:400;font-size:12px">タップでセット</span></h2>
   <div class="grid" id="bag-arts"></div>
 
-  <h2>恩寵 <span style="color:var(--dim);font-weight:400;font-size:12px">ボス撃破で得た・死ぬまで有効</span></h2>
+  <h2>恩寵</h2>
   <div class="grid" id="bag-boons"></div>
 
   <h2>資質 <span style="color:var(--dim);font-weight:400;font-size:12px">レベルアップやガチャで手に入る</span></h2>
@@ -1306,11 +1335,11 @@
   <div class="card" id="ally-stats"></div>
   <h2>装備</h2>
   <div class="grid" id="ally-gear"></div>
-  <div style="height:14px"></div>
+  <div class="foot">
   <button class="primary" id="ally-join">連れて行く</button>
   <div style="height:8px"></div>
   <button class="ghost" id="ally-pass">見送る</button>
-  <div style="height:20px"></div>
+  </div>
 </div></div>
 
 <!-- ============ 道中のイベント ============ -->
@@ -1345,8 +1374,7 @@
   <h2 id="ae-srchead">渡せる物</h2>
   <p class="sub" id="ae-note" style="display:none"></p>
   <div class="grid" id="ae-src"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="ae-close">閉じる</button>
+  <div class="foot"><button class="ghost" id="ae-close">閉じる</button></div>
 </div></div>
 
 <!-- ============ 打ち直し（街の鍛冶屋 / 道中の露天の鍛冶場で共用） ============ -->
@@ -1368,7 +1396,7 @@
     <div class="card" id="fg-fixlist"></div>
     <button id="fg-fix">修理する</button>
   </section>
-  <button class="ghost" id="fg-close">閉じる</button>
+  <div class="foot"><button class="ghost" id="fg-close">閉じる</button></div>
 </div></div>
 
 <!-- ============ 道中の商人 ============ -->
@@ -1379,8 +1407,7 @@
     <div class="row"><span class="k">今回の所持金</span><span id="ms-gold" style="color:#d6b34a"></span></div>
   </div>
   <div class="grid" id="ms-list"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="ms-close">立ち去る</button>
+  <div class="foot"><button class="ghost" id="ms-close">立ち去る</button></div>
 </div></div>
 
 <!-- ============ 仲間の死亡 / 広告での蘇生 ============ -->
@@ -1428,7 +1455,7 @@
     <button class="sw ghost" id="dbg-kin">実行</button>
   </div>
   <div class="row">
-    <div><b>総攻撃ゲージを満タンにする</b><s>連携値を最大にし、総攻撃を使える状態にする</s></div>
+    <div><b>総攻撃ゲージを満タンにする</b><s>連携値を最大にする（総攻撃は生きている仲間がいるときだけ撃てる）</s></div>
     <button class="sw ghost" id="dbg-link">実行</button>
   </div>
   <div class="row">
@@ -1460,8 +1487,7 @@
   <h1>仲間を追加</h1>
   <p class="sub">タップした職を1人追加する</p>
   <div class="grid" id="dbgally-list"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="dbgally-close">閉じる</button>
+  <div class="foot"><button class="ghost" id="dbgally-close">閉じる</button></div>
 </div></div>
 
 <!-- ============ 第51階層（アビスの口）の門番を撃破＝踏破 ============ -->
@@ -1479,8 +1505,7 @@
   <h1 id="wear-title" style="text-align:center">誰に装備させる</h1>
   <p class="sub" id="wear-sub" style="text-align:center"></p>
   <div class="grid" id="wear-list"></div>
-  <div style="height:12px"></div>
-  <button class="ghost" id="wear-cancel">やめる</button>
+  <div class="foot"><button class="ghost" id="wear-cancel">やめる</button></div>
 </div></div>
 
 <!-- 冒険者の名前。愛着の入口なので、決めるのはここ1回だけにする -->
@@ -1978,6 +2003,47 @@ const ZAKO = {
   storm:  {rush:'ホロウアーマー',     range:'フローティングブレイド', turret:'ドリフトスピア', swarm:'インペイラー'},
   undead: {rush:'クロウリングデッド', range:'フォールンカンパニー', turret:'プレイングデッド', swarm:'デッドスプリンター'},
 };
+/* ---------- 雑魚の耐性：体の作り（種ごと）＋ 属性（系統） ----------
+   物理3種（斬撃・刺突・打撃）は「体の作り」で決まる。骨は打撃に弱く、獣は斬撃に弱い。
+   属性（炎・氷・雷・魔）は系統の色で決まる。同じ系統の4種でも物理の効き方が違う。
+   実効耐性＝系統の属性部分＋体質。体質に属性があれば系統の値へ足す。
+   ボスは FAMILY.res（物理込み）をそのまま使う。ここは雑魚と規格外だけ。 */
+const BODY_KIND = {
+  bone:   {blunt:-40, slash:30, pierce:25},
+  beast:  {slash:-30, fire:-25, blunt:10},
+  shell:  {blunt:-30, slash:25, pierce:5, fire:-15},
+  soft:   {slash:-25, pierce:25, blunt:25},
+  stone:  {blunt:-35, slash:35, pierce:15},
+  metal:  {blunt:-30, shock:-20, slash:35, pierce:10},
+  spirit: {slash:20, pierce:20, arcane:-30, fire:-15},
+  plant:  {fire:-35, slash:-20, pierce:20},
+  amphib: {slash:-20, blunt:25},
+};
+const BODY_NM = {bone:'骨', beast:'獣', shell:'甲殻', soft:'軟体', stone:'石', metal:'金属', spirit:'霊', plant:'植物', amphib:'両生'};
+const ZAKO_BODY = {
+  beast:  {rush:'beast', range:'shell', turret:'amphib', swarm:'beast'},
+  slime:  {rush:'amphib', range:'beast', turret:'soft', swarm:'soft'},
+  arcane: {rush:'plant', range:'plant', turret:'plant', swarm:'soft'},
+  armor:  {rush:'stone', range:'spirit', turret:'stone', swarm:'stone'},
+  flame:  {rush:'beast', range:'beast', turret:'shell', swarm:'metal'},
+  frost:  {rush:'spirit', range:'beast', turret:'spirit', swarm:'spirit'},
+  storm:  {rush:'metal', range:'metal', turret:'metal', swarm:'metal'},
+  undead: {rush:'bone', range:'bone', turret:'bone', swarm:'bone'},
+};
+const _ZRES_CACHE = {};
+function zakoBodyOf(famId, archId){ const r=ZAKO_BODY[famId]; return (r && r[archId]) || null; }
+function zakoRes(fam, archId){
+  const fid = (fam && typeof fam==='object') ? fam.id : fam;
+  const key = fid+'/'+archId;
+  if(_ZRES_CACHE[key]) return _ZRES_CACHE[key];
+  const f = FAMILY.find(x=>x.id===fid);
+  const out = {};
+  if(f) for(const t in f.res){ if(t!=='slash' && t!=='pierce' && t!=='blunt') out[t]=f.res[t]; }
+  const body = BODY_KIND[zakoBodyOf(fid, archId)];
+  if(body) for(const t in body) out[t]=(out[t]||0)+body[t];
+  else if(f) Object.assign(out, f.res);   // 割り当ての無い組は系統の値のまま
+  return (_ZRES_CACHE[key] = out);
+}
 function zakoName(famId, archId){
   const row = ZAKO[famId];
   return (row && row[archId]) || null;
@@ -2329,13 +2395,17 @@ function gearDurMul(it){
   return r * (1 + (it.up||0)*UP_DUR_TOUGH);
 }
 /* 傷みを与えて、実際に落ちた整数ぶんを返す（0 なら今回は減っていない）。 */
+/* 未強化（強化値 0）の武器は減りを 0.7 倍にする（作者依頼 2026-12）。
+   防具・盾・装飾品と、強化済みの武器は変えない。端数は下の _wear に持ち越す。 */
+const UNUPGRADED_WEAPON_WEAR = 0.7;
 function wearGear(it, amount, extraMul){
+  if(it.slot==='weapon' && !(it.up>0)) amount *= UNUPGRADED_WEAPON_WEAR;
   const mul = gearDurMul(it) * (extraMul||1);
   const trt = traitOf(it);                        // 特性「頑丈」「脆い刃」
   if(trt && trt.id==='ganjo') amount *= 1 - trt.v/100;
   if(trt && trt.id==='moroi') amount *= 2;
   it._wear = (it._wear||0) + amount/mul;
-  const step = Math.floor(it._wear);
+  const step = Math.floor(it._wear + 1e-9);   // 0.7×10 が 6.999… で 1 欠けないように
   if(step<=0) return 0;
   it._wear -= step;
   return step;
@@ -5730,6 +5800,7 @@ const WEAPON_ARTS={
   staff:[
     {id:'stflame',nm:'フレイム',   icon:'♨', col:'#ff8a4a', k:'conefield',
      t:2.5, r:3.6, arc:70, mult:0.15, every:0.4, dt:'fire', status:'burn',
+     cdMul:1.3,   // 置いて燃やし続ける分、回りが速すぎた（2026-12-03 ユーザー指定：リキャスト3割増）
      desc:'前方の扇状に3秒間、燃え続ける炎を出す'},
     {id:'sticicle',nm:'アイシクルエッジ', icon:'❆', col:'#7fd8ff', k:'line',
      len:5.5, wide:0.7, mult:0.80, hits:3, growHits:[3,3,4,4,5], every:0.2, knock:0.7, dt:'frost', status:'chill',
@@ -5766,7 +5837,7 @@ function artTier(def){
   return 1;
 }
 function artCooldown(def, isAlly, src){
-  const cd = def.cd || ART_CD[artTier(def)-1] || ART_CD[0];
+  const cd = (def.cd || ART_CD[artTier(def)-1] || ART_CD[0])*(def.cdMul||1);   // cd：技ごとの固定の重さ／cdMul：個別の倍率（フレイム）
   const lv=isAlly && !src ? 1 : artGrowthLevel(def,src);
   return cd*(isAlly?ART_ALLY_CD_MUL:1)*(1-(lv-1)*ART_GROWTH_CDR);
 }
@@ -7089,6 +7160,16 @@ const BOSS_MOVES={
   // 地団駄。その場で脚を交互に n 回踏み鳴らす（1回ごとに踏んだ脚の周りへ短い予兆→衝撃）。最後の1回だけ体の周り全体（big）。
   // 脚元に張り付く者への反撃の役（近くに者がいると選ばれやすい）。踏む脚を見て逆側へ回る・離れれば避けられる。激昂後は nRage 回
   stomp:   {nm:'地団駄',   tele:0.55, gap:0.45, lead:0.40, n:4, nRage:6, rad:1.6, big:2.6, mult:0.75, bigMult:1.10, cd:[4.5,6.0], min:0, max:3.4},
+  /* 薙ぎ払い（ヴェラ第二形態・2026-12-04）。**脚を全部壊されて動けない間だけ**撃つ大技（moves には入れない。bossCast が直に出す）。
+     溜め1.0秒（目が光り、扇の予兆）→撃つ瞬間に画面停止 freeze 秒→目から太い光線が dur 秒で扇（arc 度）を回る→隙 rec 秒。
+     懐（目から safe マス以内＝体のすぐ際。体は絵の形で入れず、立てる最短は目から 2.1〜3.2 マス）は光線の根元より内側で当たらない／柱の陰は当たらない（貫きと同じ規則）／1回の薙ぎで同じ相手には1回だけ。
+     mult は貫き（1.25）の 1.8 倍。first＝全脚破壊（ダウン明け）から最初の1回までの間、again＝動けないままの再使用待ち。
+     乱数は使わない（向きは溜めの始めの標的の方向・回る向きは時計回りに固定）。 */
+  eyesweep:{nm:'薙ぎ払い', tele:1.0, len:9.0, arc:200, wide:0.7, safe:0, push:1.4, eyeOy:-0.30, freeze:0.5, dur:0.2, legs:4, rec:1.0, mult:0.75, first:0.8, again:7.0, cd:[6.0,8.0], min:0, max:99},
+  /* 連射（ヴェラ第二形態・2026-12-05）。薙ぎ払いと同じく**脚を全部壊されて動けない間だけ**。薙ぎ払いの再使用待ちの合間に1回（薙ぎ払いの隙が明けて after 秒後）。
+     溜め tele 秒（目が短く速く明滅・範囲の予兆なし・画面停止なし）→目から短い光の棒（len×wide マス）を gap 秒おきに n 発。
+     1発ごとにその瞬間の主人公へ向けて撃つ（偏差なし）。allyEvery 発目ごとは allyR マス以内の一番近い仲間へ。speed マス/秒で飛び、1発ごとに mult。柱・壁で消える。乱数は使わない。 */
+  eyebolts:{nm:'連射', tele:0, n:30, dur:2.4, spdLo:11, spdHi:17, jit:40, wildP:0.12, fanP:0.09, fanDeg:10, snipeP:0.29, leadP:0.22, snipeSpd:17, leadJit:8, len:1.0, wide:0.1, reach:10, mult:0.2, after:1.5, allyEvery:3, allyR:8, tail:0.25, cd:[1,1], min:0, max:99},
 };
 /* 既定のセット。UNIQUE_BOSSES に載っていない階（周回した61階以降）で使う。 */
 const BOSS_MOVESET={
@@ -8706,7 +8787,7 @@ function partHit(e, dmg, sx, sy, p){
   const bd=Math.max(1, Math.round(e.maxHp*(P_.breakDmg||0)));
   if(bd>0){ e.hp-=bd; pop(e.x, e.y-0.6, bd, '#ffd06a', '', true); }
   e.down=P_.down; e.cast=null; e.scut=null; e.tele=0; e.vx=0; e.vy=0; e.hit=0.4; e.combo=null;
-  addBreak(e, DUEL.pt.leg);                                     // 脚を砕けば崩しにも大きく入る
+  addBreak(e, DUEL.pt.leg, true);                                   // 脚を砕けば崩しにも大きく入る
   if(typeof feelKick==='function') feelKick(3.0, 0.25);
   W.fx.push({t:'shock', x:e.x+p.ox, y:e.y+p.oy, r:0.9, life:0.3, max:0.3, col:'#b8b0a0'});
   if(e.parts.filter(q=>q.broken).length>=(P_.lameAt||4) && !e.lame){
@@ -8961,7 +9042,7 @@ function spawnSlaters(fl, depth){
       const a=rnd()*Math.PI*2, d=0.3+rnd()*1.3;
       const e={
         x:r.cx+0.5+Math.cos(a)*d, y:r.cy+0.5+Math.sin(a)*d*0.8,
-        arch, fam, lv, elite:false, aff:[], pack:id, swarmling:true, _packN:n,
+        arch, fam, lv, elite:false, aff:[], pack:id, swarmling:true, _packN:n, flankSide:i%2 ? -1 : 1,
         maxHp: Math.max(4, Math.round((26+lv*11)*arch.hp)),
         atkV:  (5+lv*2.6)*arch.atk,
         def:   lv*0.8,
@@ -9307,7 +9388,7 @@ function spawnEnemies(fl, depth){
       maxHp: Math.round((26+lv*11)*a.hp*(elite?EM.hp:1)*hpMulD),
       atkV:  (5+lv*2.6)*a.atk*(elite?EM.atk:1)*bite,
       def:   lv*1.6*(elite?EM.def:1),
-      res:   fam.res, dt: fam.atk,      // 系統が耐性と攻撃属性を決める
+      res:   zakoRes(fam, a.id), dt: fam.atk,      // 属性は系統、物理は体の作り（zakoRes）
       st:{}, bu:{},
       state:'idle', t:0, cd:rf(0,1), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34
     };
@@ -9436,7 +9517,7 @@ function makeUnique(fl, depth, fams){
     maxHp: Math.round((26+lv*11)*a.hp*UM.hp),
     atkV:  (5+lv*2.6)*a.atk*UM.atk,
     def:   lv*1.6*1.5,
-    res:   fam.res, dt: fam.atk,
+    res:   zakoRes(fam, a.id), dt: fam.atk,
     st:{}, bu:{},
     state:'idle', t:0, cd:rf(0,1), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.44,
     ms:Math.max(a.ms,0.9), teleMul:0.85, col:fam.col,
@@ -12325,10 +12406,13 @@ function linkRange(){
   return b ? b.reach : 5.8;
 }
 function linkVal(){ return S.hero ? clamp(S.hero.link||0, 0, LINK.max) : 0; }
-function linkReady(){ return !!S.hero && linkVal() >= LINK.max; }
+/* 連携は仲間がいてこそ。生きている仲間（連れていて倒れていない者）が0人のあいだは
+   溜まらず、満ちていても使えない。溜まっていた分は残す（仲間が戻ればまた使える）。 */
+function linkHasAlly(){ return !!S.hero && livingParty().length>0; }
+function linkReady(){ return !!S.hero && linkHasAlly() && linkVal() >= LINK.max; }
 /* 溜める入口はここだけ。満ちた瞬間に一度だけ知らせる。 */
 function linkGain(v){
-  if(!S.hero || !S.run || _linkNow || !(v>0)) return;
+  if(!S.hero || !S.run || _linkNow || !(v>0) || !linkHasAlly()) return;
   const before=S.hero.link||0;
   if(before >= LINK.max) return;
   S.hero.link = Math.min(LINK.max, before+v);
@@ -13054,6 +13138,22 @@ function allyDodgeSpot(a, dt){
   return a.dodge.spot;
 }
 
+/* 仲間の狙い（2026-12-04 ユーザー指摘「味方が部位に攻撃していないように見える」）。
+   脚のある相手（ヴェラ第二形態）では、仲間はボスの中心を狙って立つので、一撃の大半が体に入り脚がほとんど削れなかった
+   （_vera --ally 2：仲間の命中 脚15%／体85%）。生きている脚のうち、立ち位置が主人公のリードに収まるものを仲間ごとに分けて狙う。
+   当たりの規則は変えない（hitEnemy が殴った者・弾に近い円を選ぶ）。主人公の立ち位置には依らない。乱数は引かない。 */
+function allyAim(a, tgt, keep){
+  if(!tgt || !tgt.parts) return tgt;
+  const legs=tgt.parts.filter(p=>!p.broken);
+  if(!legs.length) return tgt;
+  const base=Math.atan2(tgt.y-P.y, tgt.x-P.x), ok=[];
+  for(const p of legs){
+    const lx=tgt.x+p.ox, ly=tgt.y+p.oy, sx=lx-Math.cos(base)*keep, sy=ly-Math.sin(base)*keep;
+    if(Math.hypot(sx-P.x, sy-P.y) <= ALLY_LEASH) ok.push({x:lx, y:ly, r:p.r||0.6, boss:tgt.boss, hp:tgt.hp, dead:tgt.dead});
+  }
+  if(!ok.length) return tgt;
+  return ok[(a.slot||0) % ok.length];
+}
 function allyUpdate(a, dt){
   if(a.dead) return;
   const st = allyStats(a);
@@ -13120,7 +13220,7 @@ function allyUpdate(a, dt){
      引き際を持たせるだけで生存率が変わる（回復役がいれば立て直せる）。 */
   const wounded = hpFrac < j.bail;
 
-  let mvx=0, mvy=0, goal=null;
+  let mvx=0, mvy=0, goal=null, aim=null;
   if(wounded && tgt){
     // 敵から離れつつ、主人公の方へ寄る（1人で逃げて孤立しないように）
     const ex=a.x-tgt.x, ey=a.y-tgt.y, ed=Math.hypot(ex,ey)||1e-6;
@@ -13198,8 +13298,9 @@ function allyUpdate(a, dt){
        スロットごとに敵を囲む角度をずらし、保つ距離にも個体差を入れる。 */
     a.mode='fight';
     a.cover=null;
-    const dx=tgt.x-a.x, dy=tgt.y-a.y, d=Math.hypot(dx,dy)||1e-6;
     const keep = (st.proj ? st.range*0.7 : st.range*0.75) * (a.keepJit||1);
+    aim = allyAim(a, tgt, keep);          // 脚のある相手には、生きている脚のどれかを狙う（無ければ tgt のまま）
+    const dx=aim.x-a.x, dy=aim.y-a.y, d=Math.hypot(dx,dy)||1e-6;
     /* 角度の間隔は間合いで決める。近接は keep が 1.1 前後しかないので、
        固定 0.55rad だと弧の間隔が 0.6 マス＝ちょうど押し合う距離になり、
        敵を囲んだ全員が延々と押し合って震えていた。
@@ -13212,9 +13313,9 @@ function allyUpdate(a, dt){
        立ち位置が決まらず敵の周りを永久に周回してしまう（＝震え・往復の正体）。
        主人公基準にすれば、スロットごとの立ち位置が動かない点として決まり、
        しかも必ず主人公側の面に立つ。 */
-    const base = Math.atan2(tgt.y-P.y, tgt.x-P.x);
+    const base = Math.atan2(aim.y-P.y, aim.x-P.x);
     const ang  = base + ring + wob;
-    const spot = {x:tgt.x-Math.cos(ang)*keep, y:tgt.y-Math.sin(ang)*keep};
+    const spot = {x:aim.x-Math.cos(ang)*keep, y:aim.y-Math.sin(ang)*keep};
     /* 立ち位置がリードを越えていたら引き戻す。越えたままにすると
        「立ち位置へ出る → リードを越えて敵を見失う → 戻る」を延々と往復する。 */
     const sdp = Math.hypot(spot.x-P.x, spot.y-P.y);
@@ -13323,7 +13424,8 @@ function allyUpdate(a, dt){
   if(tgt && a.atkCd<=0 && a.mode!=='cover'){
     const d=Math.hypot(tgt.x-a.x, tgt.y-a.y);
     // 退いている最中でも、届くなら撃つ（射手はこれで機能する）
-    if(d <= st.range + tgt.r) allyAttack(a, st, tgt);
+    const aimT = aim || tgt, dA=Math.hypot(aimT.x-a.x, aimT.y-a.y);
+    if(dA <= st.range + aimT.r) allyAttack(a, st, aimT);
   }
 }
 
@@ -14125,6 +14227,7 @@ function onLevelUp(h, isPlayer){
     if(isPlayer) lvTextFx();
     else W.pops.push({x, y:y-0.7, txt:'LEVEL UP', c:jobDef(h.job).col, life:1.2});
     if(isPlayer) _lvFlash = 1.0; // HPバーを光らせる
+    cheerStart(h, isPlayer);      // 小さく2回跳ねて喜ぶ（描画のずらしだけ）
   };
   if(_feelHold) _feelHold.lv.push(show); else show();      // ボスの撃破演出中は演出のあとに
   if(isPlayer){
@@ -14132,6 +14235,53 @@ function onLevelUp(h, isPlayer){
        頭の上の「LEVEL UP!」と、横に上がる数値（lvGainFx）で見せる。Lv の数は左上の帯に出ている。 */
     grantCharPotential(h);       // レベルアップごとに1個、必ず潜在が手に入る（ユーザー要望）
   }
+}
+
+/* ==================== レベルアップで喜ぶ（2026-12-03） ====================
+   上がった本人が小さく2回跳ねる（音符は出さない：同日ユーザー指定）。近く（6マス以内）の
+   生きている仲間・主人公は0.15秒遅れて1回だけ小さく跳ねる（一緒に喜ぶ）。
+   **描画のずらしだけ**：位置・当たり・移動には触れない。乱数（RNG）も使わない。
+   状態は e.cheer = {t, kind:'main'|'join', delay}。列挙されない形で持たせるので
+   セーブ（JSON）には入らない。時間は update(dt) で進める（盤面が止まる演出中は止まる）。 */
+const CHEER = {
+  /* 速すぎて見えなかった（同日ユーザー指摘）ので、高く・ゆっくりに */
+  main:[{t0:0,    dur:0.80, h:11}, {t0:0.90, dur:0.66, h:7}],    // 合計 1.56 秒（さらにゆっくり：同日ユーザー指定）
+  join:[{t0:0,    dur:0.66, h:7}],
+  delay:0.15, near:6,
+};
+function cheerSet(e, c){ Object.defineProperty(e,'cheer',{value:c, writable:true, enumerable:false, configurable:true}); }
+function cheerStart(h, isPlayer){
+  const src = isPlayer ? P : h;
+  if(!src || src.dead) return;
+  cheerSet(src, {t:0, kind:'main', delay:0});          // 一度に何レベル上がっても始め直すだけ
+  const near=(e)=>Math.hypot(e.x-src.x, e.y-src.y) <= CHEER.near;
+  const others = (isPlayer ? [] : [P]).concat(livingParty().filter(a=>a!==src));
+  others.forEach(e=>{
+    if(!e || e.dead || !near(e)) return;
+    if(e.cheer && e.cheer.kind==='main') return;       // 自分が喜んでいる最中は重ねない
+    cheerSet(e, {t:0, kind:'join', delay:CHEER.delay});
+  });
+}
+function cheerTick(dt){
+  const run=(e)=>{
+    const c=e && e.cheer; if(!c) return;
+    if(c.delay>0){ c.delay-=dt; return; }
+    c.t+=dt;
+    const segs=CHEER[c.kind], last=segs[segs.length-1];
+    if(c.t>=last.t0+last.dur) cheerSet(e, null);
+  };
+  run(P); party().forEach(run);
+}
+/* 跳ねの高さ（画面px・上が正）。跳ねない状況では 0 */
+function cheerLift(e){
+  const c=e && e.cheer; if(!c || c.delay>0) return 0;
+  if(e.dead || e.fallAnim || (typeof FEEL_REDUCED!=='undefined' && FEEL_REDUCED.matches)) return 0;
+  if(dropInPose(e)) return 0;
+  for(const s of CHEER[c.kind]){
+    const k=(c.t-s.t0)/s.dur;
+    if(k>=0 && k<1) return Math.round(s.h*4*k*(1-k));
+  }
+  return 0;
 }
 let _lvFlash=0;
 /* ==================== レベルアップの文字と上がった数値（2026-11-19） ====================
@@ -14746,10 +14896,37 @@ const STONE_MOVES = {
   },
   moss:{rush:{kind:'sweep', reach:1, wind:.55, radius:1.25, arc:1.1, retreat:1.15}}
 };
-function stoneMoveFor(e){
-  if(!S.run || S.run.depth>10 || e.boss || e.elite || e.uniq || e.intruder ||
+// 水の層でも、再登場する種は石の層で覚えた動きを使う。
+const SUMP_MOVES = {
+  ...STONE_MOVES,
+  armor:{
+    rush:  {kind:'sweep', reach:1.7, wind:.84, radius:2.0, arc:1.2, rest:.48},
+    range: {kind:'mark', reach:6.0, wind:.82, radius:.82, orbit:true},
+    turret:{kind:'ring', reach:4.7, wind:.80, radius:2.25, bell:true,
+            after:{kind:'ring', wind:.68, inner:2.25, radius:4.8, bell:true}},
+    swarm: {kind:'lanes', reach:3.2, wind:.94, length:3.55, half:.50, rays:[0], rest:.72}
+  },
+  flame:{
+    rush:  {kind:'sweep', reach:1.8, wind:.68, radius:2.15, arc:.58, linger:1.0, retreat:.48},
+    range: {kind:'shots', reach:6.1, wind:.56, angles:[0,.35], speed:6.9, power:.60, alternate:true},
+    turret:{kind:'mark', reach:4.9, wind:.87, inner:.68, radius:1.72, linger:1.18},
+    swarm: {kind:'charge', reach:3.4, wind:.74, length:3.75, width:.57, speed:6.8,
+            after:{kind:'ring', wind:.70, radius:1.25, rest:.67}}
+  },
+  frost:{
+    rush:  {kind:'charge', reach:2.9, wind:.49, length:3.05, width:.31, speed:8.4, stopOnHit:true, rest:.38, retreat:.60},
+    range: {kind:'lanes', reach:5.9, wind:.72, length:6.1, half:.30, rays:[0,0], offsets:[-.82,.82], orbit:true},
+    turret:{kind:'lanes', reach:4.9, wind:.92, length:1.8, half:.30, rays:[0,Math.PI/2,Math.PI,-Math.PI/2], atTarget:true},
+    swarm: {kind:'sweep', reach:1.75, wind:.70, radius:2.0, arc:.47, retreat:.72}
+  },
+  moss:{rush:{kind:'ring', reach:1.35, wind:.66, radius:1.5, retreat:1.0}}
+};
+function mobMoveFor(e){
+  if(!S.run || S.run.depth>20 || W.fl?.arena || e.wasSplit || e.boss || e.elite || e.uniq || e.intruder ||
      e.revenant || e.summoned || e.mirror || e.pinned) return null;
-  return STONE_MOVES[e.fam?.id]?.[e.arch.id];
+  const table=S.run.depth<=10 ? STONE_MOVES : SUMP_MOVES;
+  const move=table[e.fam?.id]?.[e.arch.id];
+  return e.stoneCast?.second ? move?.after : move;
 }
 function stoneTargets(){
   const targets=aoeTargets();
@@ -14766,8 +14943,24 @@ function stoneChargeStep(body, angle, dist){
 }
 function beginStoneMove(e,m,tg){
   const angle=Math.atan2(tg.y-e.y,tg.x-e.x);
-  const mark=m.kind==='mark';
+  const mark=m.kind==='mark' || m.atTarget;
   const c={angle,x:mark?tg.x:e.x,y:mark?tg.y:e.y};
+  if(m.kind==='lanes'){
+    c.lanes=[];
+    for(const [i,turn] of m.rays.entries()){
+      const side=m.offsets?.[i]||0, a=angle+turn;
+      const x=c.x-Math.sin(angle)*side, y=c.y+Math.cos(angle)*side;
+      if(solid(x,y) || !losClear(c.x,c.y,x,y)) continue;
+      let length=0;
+      for(let s=.1;s<=m.length+.001;s+=.1){
+        if(solid(x+Math.cos(a)*s,y+Math.sin(a)*s)) break;
+        length=s;
+      }
+      if(length>0) c.lanes.push({x,y,angle:a,length});
+    }
+    if(!c.lanes.length) return false;
+  }
+  if(m.alternate) c.mirror=e.shotSide||1;
   if(m.kind==='charge'){
     const probe={x:e.x,y:e.y,r:e.r,cr:e.cr,canFall:e.canFall};
     c.length=0;
@@ -14775,8 +14968,10 @@ function beginStoneMove(e,m,tg){
     if(c.length<.4) return false;
   }
   e.stoneCast=c;
-  e.tele=m.wind;
-  e.cd=(e.arch.range>3?2.2:1.5);
+  const aq=aquaMul(e);
+  c.wind=aq>1 ? Math.max(.40,m.wind/aq) : m.wind;
+  e.tele=c.wind;
+  e.cd=(e.arch.range>3?2.2:1.5)/aq;
   e.stoneCd=e.cd*2;
   e.fx=Math.cos(angle); e.fy=Math.sin(angle);
   return true;
@@ -14786,36 +14981,101 @@ function stoneAreaHits(e,m,c,already){
     const key=t.ent||'hero';
     if(already?.includes(key)) continue;
     const dx=t.x-c.x, dy=t.y-c.y, d=Math.hypot(dx,dy);
-    if(d>m.radius || d<(m.inner||0) || !losClear(c.x,c.y,t.x,t.y)) continue;
+    if(!losClear(c.x,c.y,t.x,t.y)) continue;
+    if(m.kind==='lanes'){
+      const inside=c.lanes.some(l=>{
+        const x=t.x-l.x,y=t.y-l.y,ux=Math.cos(l.angle),uy=Math.sin(l.angle);
+        const along=x*ux+y*uy;
+        return along>=0 && along<=l.length && Math.abs(y*ux-x*uy)<=m.half;
+      });
+      if(!inside) continue;
+    }else if(d>m.radius || d<(m.inner||0)) continue;
     if(m.kind==='sweep' && dx*Math.cos(c.angle)+dy*Math.sin(c.angle)<d*Math.cos(m.arc)) continue;
     if(already) already.push(key);
-    if(m.kind==='mark' || m.inner){
+    if(m.kind==='mark' || m.inner || m.atTarget || e.arch.range>3){
       if(t.ent) hitAlly(t.ent,null,e.atkV,e.dt,e.lv,e); else hitPlayer(null,e.atkV,e.dt,e.lv);
     }else if(t.ent) hitAlly(t.ent,e); else hitPlayer(e);
   }
+}
+const BELL_RALLY={steps:8, arrival:1.45, seconds:7};
+// 鳴った床から通れる道だけに音を配る。各個体は同じ道の続きを共有できる。
+function callBellRally(bell,origin){
+  const w=W.fl.W, start={x:Math.floor(origin.x)+.5,y:Math.floor(origin.y)+.5,next:null};
+  const key=(x,y)=>Math.floor(y)*w+Math.floor(x);
+  const paths=new Map([[key(start.x,start.y),start]]);
+  let edge=[start];
+  for(let n=0;n<BELL_RALLY.steps && edge.length;n++){
+    const next=[];
+    for(const cell of edge){
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const x=cell.x+dx, y=cell.y+dy, k=key(x,y);
+        if(paths.has(k) || !standable(x,y)) continue;
+        const step={x,y,next:cell}; paths.set(k,step); next.push(step);
+      }
+    }
+    edge=next;
+  }
+  for(const e of W.enemies){
+    if(e===bell || e.dead || e.boss || e.intruder || e.pinned || e.egg || e.hand ||
+       e.summoned || e.mirror || e.revenant || e.fallAnim) continue;
+    const step=paths.get(key(e.x,e.y));
+    if(!step || !step.next) continue;
+    if(!step.next.next && Math.hypot(e.x-origin.x,e.y-origin.y)<=BELL_RALLY.arrival) continue;
+    if(e.bellRally?.x===origin.x && e.bellRally.y===origin.y) e.bellRally.left=BELL_RALLY.seconds;
+    else e.bellRally={step,x:origin.x,y:origin.y,left:BELL_RALLY.seconds};
+  }
+}
+function tickBellRally(e,dt,slow){
+  const rally=e.bellRally;
+  let step=rally.step;
+  while(step && Math.hypot(step.x-e.x,step.y-e.y)<.09) step=step.next;
+  if(!step || (!step.next?.next && Math.hypot(e.x-rally.x,e.y-rally.y)<=BELL_RALLY.arrival)){
+    e.bellRally=null; return false;
+  }
+  rally.step=step;
+  const dx=step.x-e.x, dy=step.y-e.y, dist=Math.hypot(dx,dy);
+  e.fx=e.artDx=dx/dist; e.fy=e.artDy=dy/dist;
+  if(e.ms>0){
+    const travel=Math.min(dist,e.ms*slow*aquaMul(e)*dt);
+    moveEnt(e,e.fx*travel,e.fy*travel);
+  }else if(e.arch.id==='turret'){
+    hopStart(e,dx,dy,dist,{away:false,spread:0,dist:Math.min(dist,HOP_DIST)});
+  }
+  return true;
 }
 function releaseStoneMove(e,m){
   const c=e.stoneCast;
   e.stoneCast=null;
   const kind=m.kind;
-  feelFoeAttack(e,kind==='charge'?'lunge':(kind==='shots'||kind==='mark'?'shot':'swing'));
+  if(m.bell){ feelFoeAttack(e,'bell'); callBellRally(e,c); }
+  else feelFoeAttack(e,kind==='charge'?'lunge':(kind==='shots'||kind==='mark'?'shot':'swing'));
   if(kind==='charge'){
     e.stoneRun={angle:c.angle,left:c.length,hit:[]};
     return;
   }
   if(kind==='shots'){
     for(const offset of m.angles){
-      const angle=c.angle+offset;
+      const angle=c.angle+offset*(c.mirror||1);
       W.fx.push({t:'bolt',x:c.x,y:c.y,vx:Math.cos(angle)*m.speed,vy:Math.sin(angle)*m.speed,
         life:1.6,dmg:e.atkV*m.power,dt:e.dt,lv:e.lv,from:e});
     }
   }else{
     const life=m.linger||.22, hit=[];
-    W.fx.push({t:'stoneImpact',x:c.x,y:c.y,angle:c.angle,life,max:life,move:m,src:e,hit});
+    W.fx.push({...c,t:'stoneImpact',life,max:life,move:m,src:e,hit});
     stoneAreaHits(e,m,c,hit);
   }
+  if(m.after && !e.dead && S.run){
+    beginMobFollowup(e,m.after,c);
+  }
+  if(m.alternate) e.shotSide=-(c.mirror||1);
+  if(m.rest) e.stoneRest=m.rest;
   if(m.retreat || e.trait==='recoil') e.recoil=m.retreat||zakoTraitDef('recoil').hold;
   if(m.orbit) e.orbitSide=-(e.orbitSide||1);
+}
+function beginMobFollowup(e,move,origin){
+  const wind=Math.max(.40,move.wind/aquaMul(e));
+  e.stoneCast={x:origin.x,y:origin.y,angle:origin.angle,second:true,wind};
+  e.tele=wind;
 }
 function tickStoneRun(e,m,dt){
   const run=e.stoneRun;
@@ -14837,11 +15097,20 @@ function tickStoneRun(e,m,dt){
     }
     if(run.left<=1e-6) break;
   }
-  if(run.left<=1e-6){ e.stoneRun=null; e.stoneRest=m.rest; }
+  if(run.left<=1e-6){
+    e.stoneRun=null;
+    if(m.after && !e.dead && S.run){
+      beginMobFollowup(e,m.after,{x:e.x,y:e.y,angle:run.angle});
+    }else{
+      e.stoneRest=m.rest;
+      if(m.retreat) e.recoil=m.retreat;
+    }
+  }
 }
 
 function enemyUpdate(e,dt){
   if(e.dead) return;
+  if(e.bellRally && (e.bellRally.left-=dt)<=0) e.bellRally=null;
   veraKeepClear(e);   // ヴェラ第二形態：何かに押されて体が柱や壁に掛かっていたら戻す（moveEnt を通らない動きの保険）
 
   // 門番の分身（一時的なものだけ）。寿命が尽きたら跡形も残さず消える。
@@ -14864,6 +15133,7 @@ function enemyUpdate(e,dt){
   if(e.frz>0){ e.frz-=dt; if(e.frz<=0){ e.frz=0; e.frzMax=0; } return; }
   if(hasStatus(e,'stagger')){ e.hit=Math.max(e.hit,0.05); return; }   // 打撃で止まる
   if(e.parts) for(const p of e.parts) p.hit=Math.max(0,p.hit-dt);
+  if(e.sweep){ eyesweepTick(e, dt); return; }          // 薙ぎ払いの最中（途中で崩れても止まらない）
   if(e.boss && !e.mirror && duelTick(e, dt)) return;   // 崩れ・吠え・技の後の隙
   if(e.down>0){ e.down-=dt; e.vx=0; e.vy=0; e.cast=null; e.tele=0; e.combo=null; if(e.down<=0) e.moveCd=Math.min(e.moveCd||0, 0.4); return; }   // ダウン明けはすぐ技を溜める   // 部位破壊のダウン：技も移動も止まる
   const slow = hasStatus(e,'chill') ? (1-CHILL_SLOW) : 1;
@@ -14882,12 +15152,12 @@ function enemyUpdate(e,dt){
   const vis = e.intruder || d < a.aggro || (e.boss && W.fl && W.fl.arena);
   e.hit=Math.max(0,e.hit-dt);
   if(e.weakT>0) e.weakT=Math.max(0,e.weakT-dt);
-  if(!vis && e.state==='idle'){ e.cd-=dt*slow; return; }
+  if(!vis && e.state==='idle' && !e.bellRally && !e.hop){ e.cd-=dt*slow; return; }
   if(vis && e.state==='idle' && e.pack){ e.state='chase'; wakePack(e); }   // 群れは一斉に
   if(vis) e.state='chase';
   e.cd-=dt*slow;
 
-  const stone=stoneMoveFor(e);
+  const stone=mobMoveFor(e);
   if(stone){
     if(e.stoneCd>0) e.stoneCd-=dt*slow;
     if(e.stoneRest>0){ e.stoneRest-=dt*slow; return; }
@@ -14899,9 +15169,12 @@ function enemyUpdate(e,dt){
       return;
     }
     if(e.stoneCast) e.stoneCast=null;
-    if(!(e.stoneCd>1e-6) && e.cd<=0 && e.tele<=0 && !e.lunge && !(e.recoil>0) &&
-       d<=stone.reach && losClear(e.x,e.y,tg.x,tg.y) && beginStoneMove(e,stone,tg)) return;
   }
+  if(e.bellRally && e.tele<=0 && !e.lunge && !e.hop){
+    if(tickBellRally(e,dt,slow) || (!vis && e.state==='idle')) return;
+  }
+  if(stone && !(e.stoneCd>1e-6) && e.cd<=0 && e.tele<=0 && !e.lunge && !e.hop && !(e.recoil>0) &&
+     d<=stone.reach && losClear(e.x,e.y,tg.x,tg.y) && beginStoneMove(e,stone,tg)) return;
 
   // ボスの範囲攻撃。溜め中は移動も通常攻撃も止まるので、避ける時間が必ずある。
   if(e.boss){
@@ -14977,6 +15250,13 @@ function enemyUpdate(e,dt){
   else if(e.recoil>0 && a.ms>0){ e.recoil=stone?Math.max(0,e.recoil-dt):e.recoil-dt; mvx=-dx/d; mvy=-dy/d; }
   else if(a.ms>0){
     if(a.keep && d < a.keep-0.8){ mvx=-dx/d; mvy=-dy/d; }
+    else if(e.swarmling && e.pack && d>1.35 && d<4.2 && S.run?.depth<=20){
+      // 群れの中央は空けて左右から回り込み、狭い岸や通路では直進に戻る。
+      if(e.flankSide==null) e.flankSide=W.enemies.indexOf(e)%2 ? -1 : 1;
+      const side=e.flankSide*.5;
+      mvx=(dx*.866-dy*side)/d; mvy=(dy*.866+dx*side)/d;
+      if(!standable(e.x+mvx*.65,e.y+mvy*.65)){ mvx=dx/d; mvy=dy/d; }
+    }
     else if(d > (a.range*0.85)){ mvx=dx/d; mvy=dy/d; }
     else if(stone?.orbit){ const side=e.orbitSide||1; mvx=-dy/d*side; mvy=dx/d*side; }
   }
@@ -15075,6 +15355,7 @@ function tickRisen(dt){
     e.hp=e.maxHp; e.st={}; e.bu={};
     e.state='chase'; e.cd=rf(0.4,1.0); e.tele=0; e.hit=0;
     e.stoneCast=null; e.stoneRun=null; e.stoneRest=0; e.stoneCd=0;
+    e.bellRally=null;
     e.noXp=false; e.noDrop=true; e.pixelBurst=false; // 復活後も経験値のみ1/3
     if(!/^甦/.test(e.name)) e.name='甦った'+e.name;
     if(!W.enemies.includes(e)) W.enemies.push(e);
@@ -15211,6 +15492,7 @@ const DUEL={
   brkIdle:4.0, brkDecay:0.08,            // 4秒入らなければ、毎秒 最大値の8% ずつ抜ける
   brkDown:3.0, brkDownFinal:2.4,         // 崩れている時間（主・門番は短い）
   brkGain:0.7,                          // 全経路の崩し蓄積を30%減
+  veraGain:0.5,                         // 10Fヴェラ（両形態）：満ちてブレイクする頻度を半分に（2026-12-04 ユーザー指定）。脚を壊した分は含めない
   brkDmg:1.5,                            // 崩れている間に受けるダメージ
   pt:{hit:1, crit:0.5, back:1, bluntMul:1.5, art:[5,7,9], ult:12, stagger:3,
       parry:10, interrupt:12, mikiri:8, leg:15, allyMul:0.5},
@@ -15263,11 +15545,11 @@ function duelVuln(e){
   if(e.recover>0) return DUEL.recDmg*sk;
   return sk;
 }
-function addBreak(e, pts){
+function addBreak(e, pts, noScale){
   if(!isDuelBoss(e) || !(pts>0)) return;
   duelInit(e);
   if(e.broken>0) return;                       // 崩れている間は溜めない（起きてから溜め直し）
-  e.brk += pts*DUEL.brkGain; e.brkIdle = 0;
+  e.brk += pts*DUEL.brkGain*((!noScale && e.uniqueBoss===10) ? DUEL.veraGain : 1); e.brkIdle = 0;
   if(e.brk >= e.brkMax){
     if(e.down>0){ e.brk = e.brkMax; return; }  // 脚のダウン中は満タンで待つ。起きた瞬間に崩れる
     bossBreak(e);
@@ -15497,6 +15779,7 @@ function bossBeginCast(e, id, tg, combo){
   if(id==='scuttle') scuttleBeginCast(e, tg);
   if(id==='cage') cageBeginCast(e, tg);
   if(id==='stomp') stompBeginCast(e, tg);
+  if(id==='eyesweep' || id==='eyebolts') e.cast.t=e.cast.max=m.tele;   // 大技の溜めは激昂（teleMul）でも縮めない（画面停止の前に、扇を読む1秒を保証する）
   if(LEECH_MOVES[id]) leechBeginCast(e, id, tg);
   if(MARETH_MOVES[id]) marethBeginCast(e, id, tg);
   e.tele = 0;                        // 通常攻撃の予兆は打ち消す（二重に出さない）
@@ -15514,6 +15797,7 @@ function bossCast(e, dt, slow, tg){
   }
   if(e.roll){ bossRollTick(e, dt*slow); return true; }   // 転がっている間は何もしない
   if(e.scut){ scuttleTick(e, dt*slow); return true; }    // 横走りの間も同じ
+  if(e.bolts){ eyeboltsTick(e, dt*slow); return true; }   // 連射の最中（ヴェラ第二形態）
 
   if(e.cast){
     /* 見切りの記録：体で溜める大技の範囲に主人公が最後にいた時刻（残り秒で持つ） */
@@ -15522,6 +15806,7 @@ function bossCast(e, dt, slow, tg){
     if(e.cast.follow && (e.cast.follow.dead || !e.cast.follow.cast || e.cast.follow.cast.id!==e.cast.id)){ e.cast=null; e.moveCd=Math.max(e.moveCd||0, 1.0); return true; }   // 相方の技が消えた
     if(e.cast.id==='scuttle') scuttleAlign(e, dt*slow);   // 予兆の帯の高さへ横歩きで合わせる
     e.cast.t -= dt*slow;
+    if(e.cast.id==='eyebolts' && e.sweepCd!=null) e.sweepCd-=dt*slow;   // 連射の間も薙ぎ払いの再使用待ちは進む
     if(e.cast.id==='stomp') stompTick(e);
     if(e.cast && e.cast.fly) brechtFlyTick(e.cast);
     if(e.cast.t<=0){
@@ -15552,6 +15837,15 @@ function bossCast(e, dt, slow, tg){
     if(d>=m.min && d<=m.max + e.r){ bossBeginCast(e, id, tg, true); return true; }
   }
 
+  if(eyesweepReady(e)){                              // 全脚破壊で動けない間：薙ぎ払い（少し間を置いて必ず1回、以後は再使用待ち）
+    if(e.sweepCd==null) e.sweepCd=BOSS_MOVES.eyesweep.first;
+    e.sweepCd-=dt*slow;
+    if(e.sweepCd<=0){ e.sweepCd=null; e.boltArm=null; bossBeginCast(e, 'eyesweep', tg, false); return true; }
+    if(e.boltArm!=null){                             // 薙ぎ払いの隙が明けて after 秒後に連射を1回
+      e.boltArm-=dt*slow;
+      if(e.boltArm<=0){ e.boltArm=null; bossBeginCast(e, 'eyebolts', tg, false); return true; }
+    }
+  }else{ e.sweepCd=null; e.boltArm=null; }
   if(e.flyZ) e.flyZ=0;                               // 飛ぶ技が終わった（潰された）あとに浮いたままにしない
   if(e.uniqueBoss===15 && Math.abs(tg.x-e.x)>0.6) e.face = tg.x>e.x ? 1 : -1;   // ヒルは標的の側を向く（溜めの間は変えない）
   e.moveCd -= dt*slow;
@@ -15909,7 +16203,7 @@ function leechResolve(e, m){
       const a2=pick(ARCH), fam2=pick(fams.length?fams:[FAMILY[0]]);
       const k={x:sp.x, y:sp.y, arch:a2, fam:fam2, lv, elite:false, aff:[],
         maxHp:Math.round((26+lv*11)*a2.hp*0.7), atkV:(5+lv*2.6)*a2.atk*0.8, def:lv*1.6,
-        res:fam2.res, dt:fam2.atk, st:{}, bu:{},
+        res:zakoRes(fam2, a2.id), dt:fam2.atk, st:{}, bu:{},
         state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
         ms:a2.ms, teleMul:1, col:fam2.col, name:fam2.nm+'の'+a2.nm, summoned:true};
       k.egg={t:LEECH.eggHatch, max:LEECH.eggHatch, hp0:k.maxHp, name0:k.name, def0:k.def};
@@ -16268,7 +16562,7 @@ function marethSpawnHand(src, x, y){
   const a2=ARCH.find(a=>a.id==='rush')||ARCH[0], fam2=fams.length?fams[0]:FAMILY[0];
   const k={x, y, arch:a2, fam:fam2, lv, elite:false, aff:[],
     maxHp:Math.round((26+lv*11)*0.9), atkV:(5+lv*2.6)*0.8, def:lv*1.6,
-    res:fam2.res, dt:'arcane', st:{}, bu:{},
+    res:zakoRes(fam2, a2.id), dt:'arcane', st:{}, bu:{},
     state:'chase', t:0, cd:9, vx:0, vy:0, hit:0, tele:0, dead:false, r:0.36,
     ms:0, pinned:true, teleMul:1, col:'#c9a98a', name:'差し出す手', summoned:true};
   k.hp=k.maxHp;
@@ -16719,8 +17013,7 @@ function marethHandDraw(e, sx, sy){
   const wind = H.st==='wind' ? 1-H.t/MARETH.handWind : 0;
   if(H.st==='wind'){                                           // 叩く所の予兆（当たる円そのもの）
     const tx=H.tx*TS-(e.x*TS-sx), ty=H.ty*TS-(e.y*TS-sy), rad=MARETH.handR*TS;
-    ctx.fillStyle='rgba(255,90,70,'+(0.10+wind*0.22)+')'; ctx.beginPath(); pxArc(ctx,tx,ty,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba(255,90,70,'+(0.55+wind*0.45)+')'; ctx.lineWidth=2+wind*2; ctx.beginPath(); pxArc(ctx,tx,ty,rad,0,7); ctx.stroke();
+    teleOpen(); teleCircle(tx,ty,rad,teleWo(0.10+wind*0.22,0.55+wind*0.45)); teleFlush();
   }
   marethHandSprite(sx, sy, k, wind, H.hold, e.hit>0, H.lean||0, Math.max(0,(H.slap||0)/0.22), Math.round(H.sx*7+H.sy*3)%9);
   if(e.confT>0){ ctx.fillStyle='#c9a0e8'; ctx.font='bold '+Math.round(TS*0.4)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('?', sx, sy-TS*0.9+Math.sin(nowSec()*8)*2); }
@@ -16761,9 +17054,7 @@ function drawMarethGround(camX, camY){
   for(const f of (W.mlights||[])){
     if(f.done || f.t==null) continue;
     const sx=f.x*TS-camX, sy=f.y*TS-camY, p=1-f.t/MARETH.lightTele, rad=MARETH.lightR*TS;
-    ctx.fillStyle='rgba(255,90,70,'+(0.10+p*0.22)+')'; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba(255,90,70,'+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,sx,sy,rad*p,0,7); ctx.stroke();
+    teleOpen(); teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45)); teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5)); teleFlush();
   }
 }
 /* 上に重ねる物：降る光・輪・服数・混乱・砂時計の数字 */
@@ -16818,27 +17109,28 @@ function drawMarethOver(camX, camY){
 }
 /* マレットの技の予兆（drawBossCast から） */
 function marethDrawCast(e, sx, sy, R, m, p){
-  const c=e.cast, id=c.id, ox=e.x*TS-sx, oy=e.y*TS-sy, warn='255,90,70';
+  const c=e.cast, id=c.id, ox=e.x*TS-sx, oy=e.y*TS-sy;
   if(id==='offer' || id==='hands'){                           // 当たらない：白い破線の小さな輪
-    ctx.setLineDash([4,4]); ctx.strokeStyle='rgba(240,232,210,'+(0.4+p*0.5)+')'; ctx.lineWidth=2;
-    (c.spots||[]).forEach(sp=>{ ctx.beginPath(); pxArc(ctx,sp.x*TS-ox, sp.y*TS-oy, TS*(id==='hands'?0.55:0.4), 0, 7); ctx.stroke(); });
-    ctx.setLineDash([]);
+    teleOpen();
+    (c.spots||[]).forEach(sp=>{ teleCircle(sp.x*TS-ox, sp.y*TS-oy, TS*(id==='hands'?0.55:0.4), {col:{r:240,g:232,b:210},edge:0.4+p*0.5,dash:true}); });
+    teleFlush();
   }else if(id==='reach'){
+    teleOpen();
     (c.spots||[]).forEach(sp=>{
       const x=sp.x*TS-ox, y=sp.y*TS-oy, rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')'; ctx.beginPath(); pxArc(ctx,x,y,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); pxArc(ctx,x,y,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,x,y,rad*p,0,7); ctx.stroke();
-      marethHandSprite(x, y+TS*0.2, p*0.45, 0, null, false, 0, 0, 5);   // 指先が床から覗く
+      teleCircle(x,y,rad,teleWo(0.10+p*0.22,0.55+p*0.45));
+      teleCircle(x,y,rad*p,teleProg(0.25+p*0.5));
     });
+    teleFlush();
+    (c.spots||[]).forEach(sp=>{ marethHandSprite(sp.x*TS-ox, sp.y*TS-oy+TS*0.2, p*0.45, 0, null, false, 0, 0, 5); });   // 指先が床から覗く
   }else if(id==='lightfall'){                                 // 頭上へ光が昇る（落ちる所は1本ずつ別に出る）
     ctx.fillStyle='rgba(255,224,150,'+(0.2+p*0.5)+')'; ctx.fillRect(Math.round(sx-2), 0, 4, Math.round(sy-R));
   }else if(id==='confuse' || id==='giveall'){
-    const col=id==='confuse'?'180,138,224':'232,168,58', rad=(e.r+1.2)*TS;
-    ctx.fillStyle='rgba('+col+','+(0.10+p*0.22)+')'; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.fill();
-    if(id==='confuse') ctx.setLineDash([TS*0.5, TS*0.3]);
-    ctx.strokeStyle='rgba('+col+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3; ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,sx,sy,rad*p,0,7); ctx.stroke();
+    const col=id==='confuse'?{r:180,g:138,b:224}:{r:232,g:168,b:58}, rad=(e.r+1.2)*TS;
+    teleOpen();
+    teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45,{col,dash:id==='confuse'}));
+    teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5));
+    teleFlush();
   }else if(id==='hourglass'){                                 // 頭上の砂時計：上の砂が落ちきったら返る
     const u=Math.max(2, Math.round(TS/8)), x=sx, y=sy-R-TS*0.9;
     ctx.fillStyle='#1a1014'; ctx.fillRect(x-4*u, y-5*u, 8*u, u); ctx.fillRect(x-4*u, y+4*u, 8*u, u);
@@ -16943,7 +17235,7 @@ function spawnFinalMirrors(e, n, ttl){
     if(!standable(pt.x,pt.y)) continue;
     const c={x:pt.x, y:pt.y, arch:e.arch, fam:e.fam, lv:e.lv, elite:false, aff:[],
       maxHp:Math.max(8, Math.round(e.maxHp*0.05)), atkV:e.atkV*0.65, def:Math.round(e.def*0.4),
-      res:e.fam.res, dt:e.dt, st:{}, bu:{}, state:'chase', t:0, cd:rf(0,0.6),
+      res:e.res, dt:e.dt, st:{}, bu:{}, state:'chase', t:0, cd:rf(0,0.6),
       vx:0, vy:0, hit:0, tele:0, dead:false, r:e.r, teleMul:1.15, ms:e.ms,
       /* **名前も見た目も本体と同じにする。**
          「（幻）」と書いてあるうちは、分身は技ではなく的の水増しでしかない。
@@ -16998,6 +17290,157 @@ function finalBossTick(e, dt){
   }
 }
 
+/* ---------- 薙ぎ払い（ヴェラ第二形態・脚を全部壊された間だけ）----------
+   流れ：溜め（cast）→ 撃つ瞬間に画面停止（S.run.sweepFx。update() の頭で盤面を止める）→ 光線が回る（e.sweep）→ 隙。 */
+function eyeOrigin(e){ return {x:e.x, y:e.y+BOSS_MOVES.eyesweep.eyeOy}; }
+function eyesweepReady(e){
+  return !!(e.boss && e.uniqueBoss===10 && !e.dead && e.parts && e.parts.length && e.parts.every(q=>q.broken) && !e.sweep && !e.bolts && !e.cast && !(e.down>0));
+}
+/* 光線が向き a にあるとき、(x,y) 半径 r に当たるか。懐（根元より内側）と柱の陰は当たらない */
+function eyesweepBeamHits(e, a, x, y, r){
+  const m=BOSS_MOVES.eyesweep, o=eyeOrigin(e);
+  /* 懐（体に張り付く）も当たる（2026-12-04 作者指定：張り付き続ければ安全、になりがちだった）。safe=0 で無効 */
+  if(m.safe>0 && Math.hypot(x-o.x, y-o.y) <= m.safe) return false;
+  const L=coverReach(o.x, o.y, a, m.len);
+  return bandHits(o.x, o.y, a, L, m.wide, x, y, r) && !coverBlocks(o.x, o.y, x, y);
+}
+function eyesweepStart(e, m, dir){
+  const span=m.arc*Math.PI/180, a0=dir-span/2;
+  e.sweep={a0, span, t:0, dur:m.dur, legs:m.legs, leg:0, pa:a0, hit:new Set(), kick:0};
+  e.vx=0; e.vy=0;
+  if(S.run) S.run.sweepFx={e, t:0, dur:m.freeze};
+  if(typeof feelKick==='function') feelKick(3.4, 0.3);
+}
+/* 片道（leg）ごとに行って戻る（偶数番目は a0→a0+span、奇数番目は逆）。各片道は ease-in（ph^3）：動き始めはゆっくり、終わりに向けて急加速。折り返しでまたゆっくりから */
+function eyesweepEase(ph){ return ph*ph*ph; }
+function eyesweepLegAngle(sw, leg, ph){ ph=Math.max(0,Math.min(1,ph)); const g=eyesweepEase(ph); return sw.a0 + sw.span*((leg%2===0)?g:1-g); }
+function eyesweepAngle(sw){ return eyesweepLegAngle(sw, sw.leg, (sw.t-sw.leg*sw.dur)/sw.dur); }
+function eyesweepTick(e, dt){
+  const sw=e.sweep, m=BOSS_MOVES.eyesweep; e.vx=0; e.vy=0;
+  const total=sw.dur*sw.legs, tNew=Math.min(total, sw.t+dt);
+  while(sw.t<tNew-1e-9){
+    const legEnd=Math.min(tNew, (sw.leg+1)*sw.dur);
+    sw.t=legEnd;
+    const a=eyesweepLegAngle(sw, sw.leg, (sw.t-sw.leg*sw.dur)/sw.dur), n=Math.max(1, Math.ceil(Math.abs(a-sw.pa)*m.len/0.3));
+    aoeTargets().forEach(t=>{
+      const key=t.ent||'hero'; if(sw.hit.has(key)) return;      // 片道ごとに同じ相手へ1回まで
+      for(let i=1;i<=n;i++){
+        if(eyesweepBeamHits(e, sw.pa+(a-sw.pa)*i/n, t.x, t.y, t.r)){
+          sw.hit.add(key); aoeHit(e, t, m.mult);
+          if(m.push>0) knockBack(t.ent||P, eyeOrigin(e), m.push);   // 目から外へ弾き飛ばす（同日作者指定）
+          break; }
+      }
+    });
+    sw.pa=a;
+    if(sw.t>=(sw.leg+1)*sw.dur-1e-9 && sw.leg<sw.legs-1){ sw.leg++; sw.hit=new Set(); }   // 折り返し：当たりを数え直す（角度は連続）
+  }
+  sw.t=tNew;
+  if((sw.kick-=dt)<=0){ sw.kick=0.25; if(typeof feelKick==='function') feelKick(1.2, 0.12); }
+  if(sw.t>=total-1e-9){ e.sweep=null; e.recover=m.rec; e.moveCd=Math.max(e.moveCd||0, 1.0); e.sweepCd=m.again; e.boltArm=BOSS_MOVES.eyebolts.after; }
+}
+/* ---------- 連射（eyebolts）：目から短い光の棒を連続で撃つ。W.fx の t:'eyebolt' ---------- */
+function eyeboltTarget(e, i, m, o){
+  if(m.allyEvery>0 && (i+1)%m.allyEvery===0){
+    let best=null, bd=m.allyR;
+    for(const a of livingParty()){ const d=Math.hypot(a.x-o.x, a.y-o.y); if(d<bd){ bd=d; best=a; } }
+    if(best) return best;
+  }
+  return P;
+}
+/* 連射1回ぶんの計画。種（seed）だけから決める＝同じ条件なら同じ弾（乱数 rnd/rf は引かない・専用の mulberry32）。
+   間隔は不揃い（ときどき2〜3発の速い塊）で、合計が dur 秒に収まるよう縮尺する。1発ごとに向きのぶれ・弾速・撃つ位置・目の光りを持つ */
+function eyeboltPlan(seed, m){
+  const r=mulberry32(seed), plan=[], groups=[];   // groups＝撃つ時刻の単位。扇の3本は同じ時刻（3発と数える）
+  const d2r=Math.PI/180, spdOf=(lo)=>lo+(m.spdHi-lo)*r();
+  let i=0, gap=0;
+  while(i<m.n){
+    const ally=(i+1)%m.allyEvery===0;       // 仲間枠（3発に1発）は散らす弾にだけ使う
+    if(!ally && i+3<=m.n && r()<m.fanP){    // 扇の3連射：中心は狙い撃ちか先読み
+      const kind=r()<0.5?'snipe':'lead', spd=kind==='snipe'?m.snipeSpd:spdOf(m.snipeSpd-3), ox=(r()-0.5)*0.4, oy=(r()-0.5)*0.4, fl=0.04+0.08*r(), big=1+Math.floor(r()*4), k=0.4+0.6*r();
+      for(let j=0;j<3;j++) plan.push({g:groups.length, kind, fan:true, dev:(j-1)*m.fanDeg*d2r, spd, ox, oy, fl, big, k, wild:false});
+      groups.push(gap); i+=3;
+    }else{
+      const x=r(), kind=ally?'scatter':(x<m.snipeP?'snipe':(x<m.snipeP+m.leadP?'lead':'scatter'));
+      const wild=kind==='scatter' && r()<m.wildP, sgn=r()<0.5?-1:1;
+      const dev = kind==='snipe' ? 0 : kind==='lead' ? ((r()+r()+r()-1.5)/1.5)*m.leadJit*d2r
+        : wild ? sgn*(Math.PI/2+Math.PI/2*r()) : ((r()+r()+r()-1.5)/1.5)*m.jit*d2r;   // 散らす弾は中央寄りの ±jit°、大外れは ±90〜180°
+      const spd = kind==='snipe' ? m.snipeSpd : kind==='lead' ? spdOf(m.snipeSpd-3) : spdOf(m.spdLo);
+      plan.push({g:groups.length, kind, fan:false, dev, spd, ox:(r()-0.5)*0.4, oy:(r()-0.5)*0.4, fl:0.04+0.08*r(), big:1+Math.floor(r()*4), k:0.4+0.6*r(), wild});
+      groups.push(gap); i++;
+    }
+    gap=0.08+0.07*r();
+  }
+  groups[0]=0;
+  const gt=[]; let acc=0; for(const g of groups){ acc+=g; gt.push(acc); }
+  const k=m.dur/gt[gt.length-1];
+  for(const q of plan) q.t=gt[q.g]*k;
+  return plan;
+}
+/* 先読み（偏差射撃）：弾速と距離から着弾までの時間を出し、その間の移動を見込んだ位置へ。1回補正 */
+function eyeboltLead(o, P0, v, spd){
+  let T=Math.hypot(P0.x-o.x, P0.y-o.y)/spd;
+  let px=P0.x+v.x*T, py=P0.y+v.y*T;
+  T=Math.min(1.5, Math.hypot(px-o.x, py-o.y)/spd);
+  return {x:P0.x+v.x*T, y:P0.y+v.y*T};
+}
+function eyeboltsTick(e, dt){
+  const b=e.bolts, m=BOSS_MOVES.eyebolts; e.vx=0; e.vy=0;
+  if(e.sweepCd!=null) e.sweepCd-=dt;
+  if(e.eyeFlash>0) e.eyeFlash-=dt;
+  if(b.end!=null){ b.end-=dt; if(b.end<=0){ e.bolts=null; } return; }
+  b.el+=dt;
+  if(dt>0){   // 主人公の今の速さ（位置の差から測る。少しならして、押し戻しの一瞬に振られない）
+    if(b.pp){ const f=0.5; b.v.x+=((P.x-b.pp.x)/dt-b.v.x)*f; b.v.y+=((P.y-b.pp.y)/dt-b.v.y)*f; }
+    b.pp={x:P.x, y:P.y};
+  }
+  while(b.i<m.n && b.plan[b.i].t<=b.el+1e-9){
+    const q=b.plan[b.i], eo=eyeOrigin(e);
+    let tg;
+    if(q.kind==='snipe') tg=P;
+    else if(q.kind==='lead') tg=eyeboltLead(eo, P, b.v, q.spd);
+    else tg=eyeboltTarget(e, b.i, m, eo);
+    const a=Math.atan2(tg.y-eo.y, tg.x-eo.x)+q.dev;
+    const ox=eo.x+q.ox, oy=eo.y+q.oy;
+    W.fx.push({t:'eyebolt', x:ox, y:oy, a, spd:q.spd, vx:Math.cos(a)*q.spd, vy:Math.sin(a)*q.spd, d:0, life:m.reach/q.spd+0.2, src:e, sn:q.kind==='snipe', kind:q.kind, col:(DTYPE[e.dt]||{}).col||'#ff8a80'});
+    e.eyeFlash=q.fl; e.eyeK=q.k; e.eyeBig=q.big; b.i++;
+    if(typeof feelFoeAttack==='function') feelFoeAttack(e, 'shot');
+    if(typeof feelKick==='function') feelKick(0.5, 0.05);
+  }
+  if(b.i>=m.n) b.end=m.tail;
+}
+/* 弾を1つ進める（false で消える）。刻みを細かく割って、柱・壁・人をすり抜けない */
+const EYESPARKS=[];   // W.fx を filter している最中に足すと消えるので、いったんここへ
+function eyeboltStep(f, dt){
+  const m=BOSS_MOVES.eyebolts, total=(f.spd||14)*dt, n=Math.max(1, Math.ceil(total/0.2)), st=total/n;
+  for(let k=0;k<n;k++){
+    f.x+=Math.cos(f.a)*st; f.y+=Math.sin(f.a)*st; f.d+=st;
+    if(f.d>=m.reach) return false;
+    if(solid(f.x,f.y) || coverAt(Math.floor(f.x), Math.floor(f.y))){ EYESPARKS.push({t:'eyespark', x:f.x-Math.cos(f.a)*0.1, y:f.y-Math.sin(f.a)*0.1, life:0.18, max:0.18, col:f.col}); return false; }
+    if(typeof rubbleAt==='function' && rubbleAt(f.x,f.y,0.05)) return false;
+    const tcx=f.x-Math.cos(f.a)*m.len*0.5, tcy=f.y-Math.sin(f.a)*m.len*0.5;
+    for(const t of aoeTargets()){
+      const rr=m.wide*0.5+t.r;
+      if(Math.hypot(t.x-f.x, t.y-f.y)<rr || Math.hypot(t.x-tcx, t.y-tcy)<rr){
+        aoeHit(f.src, t, m.mult);
+        return false;
+      }
+    }
+    if(!S.hero || !S.run) return false;
+  }
+  return true;
+}
+/* 画面停止。update() の頭から呼ぶ。true を返すあいだ盤面は動かない（入力も止まる）。効果（W.fx）と演出の時間だけ進める */
+function tickSweepFreeze(dt){
+  const f=S.run && S.run.sweepFx;
+  if(!f) return false;
+  if(!f.e || f.e.dead || !W.enemies.includes(f.e)){ S.run.sweepFx=null; return false; }
+  f.t+=dt;
+  W.fx = W.fx.filter(x=>{ x.life-=dt; return x.life>0; });
+  if(typeof updateFeel==='function') updateFeel(dt);
+  if(f.t>=f.dur) S.run.sweepFx=null;
+  return true;
+}
+
 /* ---------- 技の当たる範囲（1ヶ所にまとめてある） ----------
    着弾（resolveBossMove）と見切り（ぎりぎりで抜けたか）が**同じこれ**を見る。
    予兆の絵（drawBossCast）もこの形をそのまま描いている。ここを変えるときは3つ一緒に変わる。
@@ -17025,6 +17468,12 @@ function bossMoveHits(e, cast, x, y, r){
     const cx=Math.cos(dir), cy=Math.sin(dir), dx=x-e.x, dy=y-e.y;
     const along=dx*cx+dy*cy, side=Math.abs(-dx*cy+dy*cx);
     return along>=-0.4 && along<=len && side<=m.wide+r && !(cast.id==='beam' && coverBlocks(e.x,e.y,x,y));
+  }
+  if(cast.id==='eyesweep'){                         // 予兆の扇（撃つ前の見せ方）。当たりは回る光線（eyesweepBeamHits）で、扇の中でも光線が通る所だけ
+    const o=eyeOrigin(e), dx=x-o.x, dy=y-o.y, d=Math.hypot(dx,dy);
+    if(d<=m.safe || d-r>m.len) return false;
+    const a0=dir-m.arc*Math.PI/360, rel=(((Math.atan2(dy,dx)-a0)%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+    return rel<=m.arc*Math.PI/180;
   }
   if(cast.id==='stomp') return stompVisible(e, cast).some(st=>Math.hypot(x-st.x, y-st.y)-r < st.r);
   if(cast.id==='scuttle') return x>=Math.min(cast.x0,cast.x1)-m.hx-r && x<=Math.max(cast.x0,cast.x1)+m.hx+r && Math.abs(y-cast.lane)<=m.wide+r;
@@ -17151,6 +17600,12 @@ function resolveBossMove(e){
       });
     });
 
+  }else if(e.cast.id==='eyesweep'){
+    eyesweepStart(e, m, dir);
+
+  }else if(e.cast.id==='eyebolts'){
+    e.boltVolleys=(e.boltVolleys||0)+1; e.bolts={i:0, t:0, end:null, plan:eyeboltPlan(Math.imul(e.boltVolleys, 0x9E3779B1)^Math.imul((e.uniqueBoss||0)+1, 0x85EBCA6B), BOSS_MOVES.eyebolts), el:0, pp:null, v:{x:0,y:0}}; e.vx=0; e.vy=0;
+
   }else if(e.cast.id==='tentacle'){
     /* 触手。扇に3本の帯が同時に叩く。1人に何本掛かっても1回だけ当たる */
     const col='#c05a8a';
@@ -17248,7 +17703,7 @@ function resolveBossMove(e){
       const a2=pick(ARCH), fam2=pick(fams.length?fams:[FAMILY[0]]);
       const c={x, y, arch:a2, fam:fam2, lv, elite:false, aff:[],
         maxHp:Math.round((26+lv*11)*a2.hp*0.7), atkV:(5+lv*2.6)*a2.atk*0.8, def:lv*1.6,
-        res:fam2.res, dt:fam2.atk, st:{}, bu:{},
+        res:zakoRes(fam2, a2.id), dt:fam2.atk, st:{}, bu:{},
         state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
         ms:a2.ms, teleMul:1, col:fam2.col, name:fam2.nm+'の'+a2.nm, summoned:true};
       c.hp=c.maxHp;
@@ -18507,7 +18962,7 @@ function spawnTrialEnemy(){
     const e={
       x, y, arch:a, fam, lv, elite:rnd()<0.18, aff:[],
       maxHp:Math.round((26+lv*11)*a.hp), atkV:(5+lv*2.6)*a.atk, def:lv*1.6,
-      res:fam.res, dt:fam.atk, st:{}, bu:{},
+      res:zakoRes(fam, a.id), dt:fam.atk, st:{}, bu:{},
       state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
       ms:a.ms, teleMul:1, col:fam.col, reg:regMark(fam,a),
       name:(zakoName(fam.id,a.id)||fam.nm+'の'+a.nm), trial:true};
@@ -18905,10 +19360,12 @@ function update(dt){
   /* 形態変化の見せ場のあいだは、盤面を止めて演出だけ進める。
      （tickBossFormFx の中で W.fx と演出時間だけを送っている） */
   if(tickBossFormFx(dt)) return;
+  if(tickSweepFreeze(dt)) return;     // ヴェラの薙ぎ払いを撃つ瞬間の画面停止
   if(tickDropIn(dt)) return;          // 階に入ったときの落下のあいだは盤面を止める
   tickLinkCombo(dt);                  // 「◯HIT!」は演出が終わったあとも時計を進める
   if(tickLink(dt)) return;            // 一斉攻撃の演出のあいだも盤面を止める（＝全員無敵）
   updateFeel(dt);
+  cheerTick(dt);          // レベルアップの喜び（跳ね）
   tickArtRename(dt);      // 閃きの演出が出切ったら名前の窓を開く
   tickTut(dt);            // 初めての閃き・大技の短い案内
   tickFallWatchdog(dt);
@@ -19091,6 +19548,7 @@ function update(dt){
     f.life-=dt;
     if(f.t==='stoneImpact' && f.move.linger && f.life>0 && S.run)
       stoneAreaHits(f.src,f.move,f,f.hit);
+    if(f.t==='eyebolt'){ if(f.life<=0 || !S.hero || !S.run) return false; return eyeboltStep(f, dt); }
     if(f.t==='bolt'){
       f.x+=f.vx*dt; f.y+=f.vy*dt;
       if(solid(f.x,f.y)) return false;
@@ -19176,6 +19634,7 @@ function update(dt){
     }
     return f.life>0;
   });
+  if(EYESPARKS.length) W.fx.push(...EYESPARKS.splice(0));
   /* delay を持つポップは、その時間だけ出番を待ってから浮き始める。
      経験値と金を1行に詰めると「まとめて1つの数字」に見えて、
      どちらがどれだけ入ったのか読めない。1つずつ、順番に出す。 */
@@ -19699,6 +20158,55 @@ function resize(){
   cv.width=innerWidth*dpr; cv.height=innerHeight*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   TS = clamp(Math.round(Math.min(innerWidth,innerHeight)/13), 28, 60);
+  uiLayerResize();
+}
+/* ---------- 文字の層（2026-12-04） ----------
+   描画解像度は最大2倍で、重い端末ではさらに落とす（PERF の段1・2）。端末の画素（iPhone は3倍）より粗いと、
+   盤面の文字（次の階へ・名前・HP帯・予兆）まで粗い格子に乗って滲んだ（ユーザー指摘）。描画解像度が端末の
+   画素より粗い間は、控えておいた文字（_uiQ）を端末の画素の別のキャンバスに描く。絵はそのまま。
+   控えた描画は主キャンバスの変換（_dpr 倍）で書かれているので、この層の setTransform/getTransform を
+   k=本来の倍率/_dpr で掛け直して、そのまま流す。 */
+const cvui=el('cvui'), uictx=cvui.getContext('2d');
+const UIL={on:false, k:1, dirty:false};
+(()=>{
+  const oSet=uictx.setTransform.bind(uictx), oGet=uictx.getTransform.bind(uictx);
+  uictx.setTransform=function(a,b,c,d,e,f){
+    const k=UIL.k;
+    if(a && typeof a==='object') return oSet(a.a*k,a.b*k,a.c*k,a.d*k,a.e*k,a.f*k);
+    return oSet(a*k,b*k,c*k,d*k,e*k,f*k);
+  };
+  uictx.getTransform=function(){ const m=oGet(), k=UIL.k; return new DOMMatrix([m.a/k,m.b/k,m.c/k,m.d/k,m.e/k,m.f/k]); };
+})();
+function uiLayerResize(){
+  /* 本来の解像度＝端末の画素そのまま（最大3）。絵は2倍までに抑えてあるので、3倍の端末（iPhone）では
+     段0でも絵を1.5倍に引き伸ばしており、文字の縁が不揃いに滲んでいた（同日の再指摘）。文字だけ端末の画素で描く */
+  const full=Math.min(3, devicePixelRatio||1);
+  UIL.on = _dpr < full-1e-6;
+  UIL.k = full/_dpr;
+  if(UIL.on){
+    cvui.width=Math.round(innerWidth*full); cvui.height=Math.round(innerHeight*full);
+    cvui.style.width=innerWidth+'px'; cvui.style.height=innerHeight+'px'; cvui.style.display='block';
+  }else{ cvui.width=cvui.height=1; cvui.style.display='none'; }
+  UIL.dirty=false;
+}
+/* 控えておいた描画を流す。段を落としている間は文字の層へ */
+function flushUiQ(uq){
+  if(UIL.on){
+    uictx.save(); uictx.setTransform(1/UIL.k,0,0,1/UIL.k,0,0); uictx.clearRect(0,0,cvui.width,cvui.height); uictx.restore();
+    UIL.dirty=true;
+    uictx.imageSmoothingEnabled=ctx.imageSmoothingEnabled;
+    const main=ctx; ctx=uictx;
+    try{ for(const f of uq){ ctx.save(); try{ f(); }catch(err){ console.error(err); } ctx.restore(); } }
+    finally{ ctx=main; }
+  }else{
+    for(const f of uq){ ctx.save(); try{ f(); }catch(err){ console.error(err); } ctx.restore(); }
+  }
+}
+/* 文字の層を使わないコマ（街・メニューなど draw() が途中で帰るとき）は、前のコマの文字を残さない */
+function clearUiLayer(){
+  if(!UIL.dirty) return;
+  uictx.save(); uictx.setTransform(1/UIL.k,0,0,1/UIL.k,0,0); uictx.clearRect(0,0,cvui.width,cvui.height); uictx.restore();
+  UIL.dirty=false;
 }
 addEventListener('resize',resize);
 
@@ -19770,7 +20278,10 @@ function draw(){
   _drawStage='画面消し';
   _drawSerial++;
   ctx.fillStyle='#0d0f14'; ctx.fillRect(0,0,innerWidth,innerHeight);
-  if(S.screen!=='game'||!W.fl||!S.hero||!S.run) return;
+  if(S.screen!=='game'||!W.fl||!S.hero||!S.run){ clearUiLayer(); return; }
+  /* 床の上の文字（次の階へ・落とし物の名前など）も控えて最後に描く。ここで控え始めないと、
+     ティルトシフトのぼかしとビネットが掛かって滲む（2026-12-04 ユーザー指摘） */
+  _uiQ = [];
   _drawStage='地形';
   beginFeelWorld();
   const f=W.fl;
@@ -20037,8 +20548,8 @@ function draw(){
   if(typeof drawFeelArtGround==='function') drawFeelArtGround(camX,camY);
   for(const f of W.fx) if(f.t==='ink' && f.life>0) drawInkPool(f, camX, camY);   // ブレヒトの墨溜まり（キャラより下）
   /* ここから主人公までを描くあいだ、名前・HP帯・予兆は控えておき、ビネット（と、ランタンの網の暗がり）の
-     あとに描く。ビネットの下に UI を沈めない（ユーザー指定）。ティルトシフトのぼかしにも掛からない。 */
-  _uiQ = [];
+     あとに描く。ビネットの下に UI を沈めない（ユーザー指定）。ティルトシフトのぼかしにも掛からない。
+     （控え始めは draw() の頭。床の上の文字もそこから控える） */
   // 敵（アーキタイプごとに形を変える。色だけだと種類が判別できない）
   _drawStage='敵';
   /* 立ち物（鍾乳石・柱）の描き戻しは、1人描くたびにその1人のぶんだけ（cave-look.js の occludeOne）。
@@ -20060,8 +20571,8 @@ function draw(){
     const engulfed = !!(_linkNow && _linkNow.t>=LINK.cloudIn[0]+0.08 && _linkNow.t<LINK.burst[1] && _linkNow.tg.includes(e));
     // まだ開いていないタイルの上にいる相手は描かない（床と足並みを揃える）
     if(stoneTell && !engulfed && (tileSeen(e.x,e.y) || tileSeen(stoneTell.x,stoneTell.y))){
-      const m=stoneMoveFor(e);
-      if(m) uiLater(()=>drawFeelStoneMove(m,stoneTell,camX,camY,1-e.tele/m.wind,false));
+      const m=mobMoveFor(e);
+      if(m) uiLater(()=>drawStoneMoveDots(m,stoneTell,camX,camY,1-e.tele/(stoneTell.wind||m.wind),false));
     }
     if(!tileSeen(e.x, e.y)) return;
     /* 暗幕のあいだは、明かりの外にいる相手も見えない。
@@ -20074,8 +20585,7 @@ function draw(){
     if(blinded && !e.boss && !e.dead && Math.hypot(e.x-P.x, e.y-P.y) >= BLIND_DARK){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
-        ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        drawEnemyTeleRing(sx,sy,p,0.05);
       }
       return;
     }
@@ -20087,8 +20597,7 @@ function draw(){
       if(Math.hypot(e.x-P.x, e.y-P.y) > e.lurk){
         if(e.tele>0 && !stoneTell){
           const p=1-e.tele/e.arch.tele;
-          ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-          ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+          drawEnemyTeleRing(sx,sy,p,0.05);
         }
         return;
       }
@@ -20100,8 +20609,7 @@ function draw(){
     if(litSt==='hidden'){
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
-        ctx.strokeStyle='rgba(255,110,80,'+(0.30+p*0.45)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        drawEnemyTeleRing(sx,sy,p,0.05);
       }
       return;
     }
@@ -20124,13 +20632,14 @@ function draw(){
     const disg = finalDisguised(e);   // 幻が出ているあいだ、本体の印を全部伏せる
     // 範囲攻撃の予兆（当たる範囲をそのまま描く）
     if(e.boss && e.cast && !engulfed) uiLater(()=>drawBossCast(e, sx, sy, R));
+    if(e.boss && e.bolts && !engulfed) uiLater(()=>{ const o=eyeOrigin(e); drawEyeGlow(o.x*TS-camX, o.y*TS-camY, e.eyeK||0.6, e.eyeFlash>0, e.eyeFlash>0?(e.eyeBig||2):0); });   // 連射：撃つたびに目が光る
+    if(e.boss && e.sweep && !engulfed) uiLater(()=>drawEyeSweep(e, sx, sy, R));   // ヴェラの薙ぎ払い（画面停止中の溜めと回る光線）
     // 予兆リング（攻撃が来る合図）。ボスは出さない——大きい体の中に小さな赤い輪が出るだけで
     // 読めず、「ボスの周りの円」として邪魔になっていた（報告）。ボスの技は drawBossCast が形で予告する。
     if(e.tele>0 && !e.boss && !engulfed && !stoneTell){
       const p=1-e.tele/e.arch.tele;
       uiLater(()=>{
-        ctx.strokeStyle='rgba(255,110,80,'+(0.4+p*0.55)+')'; ctx.lineWidth=2+p*3;
-        ctx.beginPath(); pxArc(ctx,sx,sy,TS*(0.5+p*0.4),0,7); ctx.stroke();
+        drawEnemyTeleRing(sx,sy,p,0.15);
       });
     }
     /* 絵があるならそちらを出す。**無ければ今までの図形のまま。**
@@ -20264,7 +20773,11 @@ function draw(){
          名前と Lv がどちらも読めない二重の文字列になる。 */
       const nameTag=(y,col,sc)=>{
         label(e.name, sx, y, col, sc);
-        label('Lv.'+e.lv+(e.revenant?'　還り':''), sx, y+Math.max(9,TS*0.36*sc)*1.05, feelEnemyLevelColor(), sc*0.82);
+        // Lv は英数字用のドット字（Silkscreen）で（2026-12-04 ユーザー指定）
+        const ly=y+Math.max(9,TS*0.36)*1.3;                                        // 名前の字を大きくしたので間を広げた
+        if(!e.revenant) label([['LV.'+e.lv,'en']], sx, ly, feelEnemyLevelColor(), sc*0.82);
+        else{ label([['LV.'+e.lv,'en']], sx-TS*0.42, ly, feelEnemyLevelColor(), sc*0.82);   // 「還り」は日本語の字で横に
+              label('還り', sx+TS*0.48, ly, feelEnemyLevelColor(), sc*0.82); }
       };
       if(e.intruder)
         nameTag(sy+visBot+TS*0.42, '#ff6a5a', 1);
@@ -20306,6 +20819,7 @@ function draw(){
   const drawMate=(a, isNpc)=>{ drawMate0(a, isNpc); ctx.globalAlpha=1; occOne(a); };
   const drawMate0=(a, isNpc)=>{
     const motion=finiteXY(feelEntityOffset(a));
+    const aHop=cheerLift(a); motion.y-=aHop;               // 喜びの跳ね（描画だけ）
     const sx=a.x*TS-camX+motion.x, sy=a.y*TS-camY+motion.y;
     if(sx<-60||sy<-60||sx>innerWidth+60||sy>innerHeight+60) return;
     a._drawn=_drawSerial; a._dwx=(sx+camX)/TS; a._dwy=(sy+camY)/TS;   // 振り・当たりの絵はここに付ける
@@ -20322,7 +20836,7 @@ function draw(){
     const mspr = isDurantree(a) ? 'moss-ball' : null;
     const aDrop = isNpc ? null : dropInPose(a);
     if(aDrop && aDrop.hide) return;                 // まだ画面の上（落ちてくる順番待ち）
-    drawFeelGroundShadow(sx,sy,mspr?R*2.6:TS,aScale*(aDrop?aDrop.shadow:1));
+    drawFeelGroundShadow(sx,sy+aHop,mspr?R*2.6:TS,aScale*(aDrop?aDrop.shadow:1));
     ctx.save(); ctx.globalAlpha*=feelBlink(a);
     applyDropPose(aDrop, sx, sy);
     if(mspr && sprite(mspr)){
@@ -20876,7 +21390,7 @@ function draw(){
       ctx.strokeStyle='rgba(127,224,192,'+(1-p)+')'; ctx.lineWidth=3;
       ctx.beginPath(); pxArc(ctx,f.x*TS-camX,f.y*TS-camY,TS*(0.4+p*2.2),0,7); ctx.stroke();
     }
-    if(f.t==='stoneImpact') drawFeelStoneMove(f.move,f,camX,camY,f.life/f.max,true);
+    if(f.t==='stoneImpact') drawStoneMoveDots(f.move,f,camX,camY,f.life/f.max,true);
     if(f.t==='shock'){          // ボスの叩きつけ（着弾）・咆哮・変身・部位破壊の輪
       /* 2026-11-05 ユーザー指定「発生する円形の衝撃波は消えるまでの尺はそのままで拡がりながら消えていくようにして」：
          前は出た瞬間から半径 r いっぱいの円で、その場で薄れて消えていた。
@@ -20930,6 +21444,7 @@ function draw(){
   }
   _drawStage='弾';
   W.fx.forEach(f=>{if(f.t==='ashot'||f.t==='pshot')drawShot(f,camX,camY,f.t==='ashot');});
+  drawEyeBolts(camX, camY);
   _drawStage='敵ドット';
   drawEnemyPixels(camX,camY);
   drawFeelMotes(camX,camY);
@@ -20944,9 +21459,10 @@ function draw(){
      ctx.translate(NaN) は例外を出さずに**そのフレームの絵を捨てる**ので、
      ここで有限に丸めておかないと「主人公だけ消える」が起きる。 */
   const heroBob=finiteXY(feelHeroOffset());
+  const heroHop=cheerLift(P); heroBob.y-=heroHop;           // 喜びの跳ね（描画だけ）
   P._drawn=_drawSerial; P._dwx=(px+heroBob.x+camX)/TS; P._dwy=(py+heroBob.y+camY)/TS;
   const heroDrop = dropInPose(P);
-  if(!heroBlinkOff && !(heroDrop&&heroDrop.hide)) drawFeelGroundShadow(px+heroBob.x,py+heroBob.y,TS,heroScale*(heroDrop?heroDrop.shadow:1));
+  if(!heroBlinkOff && !(heroDrop&&heroDrop.hide)) drawFeelGroundShadow(px+heroBob.x,py+heroBob.y+heroHop,TS,heroScale*(heroDrop?heroDrop.shadow:1));
   // 攻撃範囲リング。自動攻撃なので「どこまで届くか」が見えないと立ち回れない
   const pst=stats(S.hero);
   ctx.strokeStyle = P.target ? 'rgba(127,224,192,.45)' : 'rgba(127,224,192,.16)';
@@ -21081,7 +21597,7 @@ function draw(){
   // 控えておいた名前・HP帯・予兆は、ビネットのあとに描く（描いた時のカメラの揺れ込みの位置で）
   if(_uiQ){
     const uq=_uiQ; _uiQ=null;
-    for(const f of uq){ ctx.save(); try{ f(); }catch(err){ console.error(err); } ctx.restore(); }
+    flushUiQ(uq);
   }
   // 被弾フラッシュ
   const hu=W.fx.find(f=>f.t==='hurt');
@@ -21466,11 +21982,111 @@ function drawOreSteam(camX, camY){
 function label(text,x,y,color,scale){
   if(_uiQ){ const a=ctx.globalAlpha, m=ctx.getTransform(); _uiQ.push(()=>{ ctx.setTransform(m); ctx.globalAlpha=a; label(text,x,y,color,scale); }); return; }
   const s=Math.max(9, TS*0.36*(scale||1));
+  /* 盤面の文字は大きさを1つにそろえる（同日ユーザー指定：0.95倍・0.82倍などが混ざってまばらに見えた）。
+     「!」「◆」のような印（1.1倍より大きい指定）だけは指定どおり */
+  const s1=(scale||1)>1.1 ? s : Math.max(9, TS*0.36);
+  if(pxLabel(text,x,y,color,s1)) return;
+  if(Array.isArray(text)) text=text.map(p=>p[0]).join('');
   ctx.font='bold '+s+'px '+FONT;
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineWidth=3; ctx.strokeStyle='rgba(6,8,12,.9)';
   ctx.strokeText(text,x,y);
   ctx.fillStyle=color; ctx.fillText(text,x,y);
+}
+/* ---------- 盤面の文字をドットのまま描く（2026-12-04 ユーザー指摘「テキストが滲む」） ----------
+   BestTenDOT は 10px 格子のドット字形だが、10.8px のような半端な大きさ・偽の太字・端末画素とずれた位置で
+   fillText すると、ドットの縁が半透明に滲む。そこで文字を一度「1ドット＝1画素」の小さな絵に起こし
+   （50px で描いて 5×5 の升の中心を読む。字形の縁が升の境目にちょうど乗る大きさ）、黒い縁取りも1ドットで足して、
+   端末の画素の整数倍で貼る。1ドットの大きさは今までの文字の大きさ（s/10 CSS px）にいちばん近い整数画素。
+   作った絵は文字と色ごとに取っておく。フォントがまだ読めていない・字形が読めないときは今までの描き方に戻す。 */
+const _pxLabelCache=new Map();
+/* 字形をドットの格子に起こす。dot＝BestTenDOT（10px格子・字形の縁は 基線+1 ≡ 升の境目）、
+   en＝Silkscreen（8px格子・升の境目は基線にそろう。敵の Lv など英数字用：同日ユーザー指定） */
+const PXFONTS={
+  dot:{fam:'BestTenDOT', grid:10, N:5, phase:1},
+  en: {fam:'Silkscreen', grid:8,  N:10, phase:0},
+};
+function pxGlyphGrid(text,kind){
+  const P=PXFONTS[kind]||PXFONTS.dot, N=P.N, F=P.grid*N;
+  if(!(document.fonts && document.fonts.check && document.fonts.check(F+'px '+P.fam))) return null;   // 読めるまで取っておかない
+  const mc=pxGlyphGrid.mc||(pxGlyphGrid.mc=document.createElement('canvas'));
+  const mx=mc.getContext('2d', {willReadFrequently:true});
+  mx.font=F+'px '+P.fam;
+  const cols=Math.ceil(mx.measureText(text).width/N);
+  if(!(cols>0) || cols>200) return null;
+  const rows=P.grid+4, W=cols*N, H=rows*N, baseRow=rows-3, base=baseRow*N-P.phase;   // 基線は下から3升目の境目
+  mc.width=W; mc.height=H;
+  mx.font=F+'px '+P.fam; mx.textBaseline='alphabetic'; mx.textAlign='left'; mx.fillStyle='#fff';
+  mx.fillText(text,0,base);
+  const d=mx.getImageData(0,0,W,H).data, on=new Uint8Array(cols*rows);
+  let top=rows, bot=-1;
+  for(let j=0;j<rows;j++) for(let i=0;i<cols;i++){
+    const px=i*N+(N>>1), py=j*N+(N>>1);
+    if(py<0||py>=H) continue;
+    if(d[(py*W+px)*4+3]>127){ on[j*cols+i]=1; if(j<top) top=j; if(j>bot) bot=j; }
+  }
+  return {on, cols, rows, top, bot, baseRow};
+}
+/* parts：[[文字, 'dot'|'en'], …]。基線をそろえて横に並べ、1ドットの黒い縁取りを付けた絵にする */
+function pxLabelBitmap(parts,color){
+  const key=parts.map(p=>p[1]+':'+p[0]).join('\u0002')+'\u0001'+color;
+  let bm=_pxLabelCache.get(key);
+  if(bm!==undefined) return bm;
+  try{
+    const gs=[]; for(const [t,k] of parts){ const g=pxGlyphGrid(t,k); if(!g) return null; gs.push(g); }
+    let up=0, down=-1, cw=0;                       // 基線からの上・下の升数
+    for(const g of gs){ if(g.bot>=0){ up=Math.max(up,g.baseRow-g.top); down=Math.max(down,g.bot-g.baseRow); } cw+=g.cols; }
+    if(down<0 && up===0) { _pxLabelCache.set(key,null); return null; }
+    const h=up+down+1, bw=cw+2, bh=h+2, ink=new Uint8Array(cw*h);
+    let ox=0;
+    for(const g of gs){
+      for(let j=0;j<g.rows;j++){ const y=j-g.baseRow+up; if(y<0||y>=h) continue;
+        for(let i=0;i<g.cols;i++) if(g.on[j*g.cols+i]) ink[y*cw+ox+i]=1; }
+      ox+=g.cols;
+    }
+    const at=(i,j)=> i>=0&&j>=0&&i<cw&&j<h && ink[j*cw+i];
+    const c=document.createElement('canvas'); c.width=bw; c.height=bh; const cx=c.getContext('2d');
+    cx.fillStyle='rgba(6,8,12,.9)';
+    for(let j=-1;j<=h;j++) for(let i=-1;i<=cw;i++){
+      if(at(i,j)) continue;
+      let n=false; for(let v=-1;v<=1&&!n;v++) for(let u=-1;u<=1;u++) if(at(i+u,j+v)){ n=true; break; }
+      if(n) cx.fillRect(i+1,j+1,1,1);
+    }
+    const f=document.createElement('canvas'); f.width=bw; f.height=bh; const fx=f.getContext('2d');   // 字だけ（縁取りなし）
+    cx.fillStyle=fx.fillStyle=color;
+    for(let j=0;j<h;j++) for(let i=0;i<cw;i++) if(at(i,j)){ cx.fillRect(i+1,j+1,1,1); fx.fillRect(i+1,j+1,1,1); }
+    c._fg=f; bm=c;
+  }catch(e){ bm=null; }
+  if(_pxLabelCache.size>400) _pxLabelCache.clear();
+  _pxLabelCache.set(key,bm);
+  return bm;
+}
+function pxLabel(text,x,y,color,s){
+  if(window.PXLABEL_OFF) return false;
+  const bm=pxLabelBitmap(Array.isArray(text)?text:[[String(text),'dot']],color); if(!bm) return false;
+  const m=ctx.getTransform();
+  const real=(ctx===uictx)?UIL.k:1;                  // 文字の層では、見かけの変換に k を掛けたものが本当の画素
+  const sc=Math.hypot(m.a,m.b)*real;
+  /* 細くて読みにくかった（同日ユーザー指摘）：1ドットを今までの文字の 1.25倍の大きさに、さらに右へ1画素重ねて太らせる。
+     ドット単位で太らせると画数の多い字（封鎖）が潰れるので、太らせるのは端末の1画素だけ。
+     見比べ用：PXLABEL_MUL / PXLABEL_BOLD を window に置くと上書きできる。 */
+  /* → 日本語の字は大きすぎた（同日「Lv以外を一段下げて」）ので 1.0倍。英数字だけの文字（敵の Lv）は 1.25倍のまま */
+  const enOnly=Array.isArray(text) && text.every(p=>p[1]==='en');
+  const MUL=window.PXLABEL_MUL ?? (enOnly ? 1.25 : 1.0), BOLD=window.PXLABEL_BOLD ?? 1;
+  const q=Math.max(1, Math.round(s/10*sc*MUL));     // 1ドットの画素数
+  /* 英数字だけの文字（敵の Lv）を2px上げた回があったが、「やはりもう1pt下げて」→ 整数画素の中間は滲むので、
+     作者の選択で元の大きさに戻した（ドットの大きさは日本語の字と同じ） */
+  const dx=Math.round((m.a*x+m.c*y+m.e)*real - bm.width*q/2);
+  const dy=Math.round((m.b*x+m.d*y+m.f)*real - bm.height*q/2);
+  ctx.save();
+  ctx.setTransform(1/real,0,0,1/real,0,0);
+  ctx.imageSmoothingEnabled=false;
+  const bo=BOLD;
+  if(bo) ctx.drawImage(bm, dx+bo, dy, bm.width*q, bm.height*q);
+  ctx.drawImage(bm, dx, dy, bm.width*q, bm.height*q);
+  if(bo) ctx.drawImage(bm._fg, dx+bo, dy, bm.width*q, bm.height*q);
+  ctx.restore();
+  return true;
 }
 /* 盤面に置くドット絵の印。label() と同じで、**ビネットのあとに**描く
    ——先に描くと暗幕の下に沈んで、頭上の印が読めなくなる。 */
@@ -22443,9 +23059,33 @@ function updateHpGhost(curPct){
   return _hpGhostPct;
 }
 
+/* 「ここでステータスを開くと…」の吹き出し（2026-12-04 ユーザー指摘で2点直した）
+   - 出てから TUT_DISMISS_MS（10秒）で消して、二度と出さない（開かれるまで出しっぱなしだった）。
+   - 位置を端末の画素に揃える。translateY(-50%) と行の高さ 19.2px で半画素ずれた所に置かれ、
+     枠の内側に細い線が入り、四隅の段のドットが欠けて見えた。 */
+let _artGuideAt=0;
+function artGuideTick(want){
+  const b=el('statbtn'), on=b.classList.contains('art-guide');
+  if(want && !on){ _artGuideAt=performance.now(); b.classList.add('art-guide'); artGuideSnap(); }
+  else if(!want && on){ b.classList.remove('art-guide'); }
+  if(want && performance.now()-_artGuideAt>TUT_DISMISS_MS){
+    S.tutArtEquipSeen=true; S.tutArtEquipPending=false; b.classList.remove('art-guide'); window.ABYSS_SAVE?.request();
+  }
+}
+function artGuideSnap(){
+  const b=el('statbtn'), n=b.querySelector('.art-guide-note'); if(!n) return;
+  n.style.left=n.style.top=''; n.style.right=''; n.style.transform='none';
+  const d=window.devicePixelRatio||1, br=b.getBoundingClientRect(), nr=n.getBoundingClientRect();
+  const snap=v=>Math.round(v*d)/d;
+  const absTop=snap(br.top+(br.height-nr.height)/2), absLeft=snap(br.left-10-nr.width);
+  n.style.right='auto';
+  n.style.top=(absTop-br.top)+'px'; n.style.left=(absLeft-br.left)+'px';
+}
 /* ---------- HUD ---------- */
 function updateHUD(){
-  el('statbtn').classList.toggle('art-guide',!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on'));
+  /* 「技を閃いた」の吹き出しが出ている／出る前は出さない。順番に出す（2026-12-02 作者指定） */
+  artGuideTick(!!S.tutArtEquipPending && !S.tutArtEquipSeen && S.screen==='game' && !_artNamePend && !document.querySelector('.modal.on')
+    && _tutOpen!=='art' && _tutPend!=='art' && !_tutQueue.includes('art'));
   const st=stats(S.hero);
 
   // 主人公の状態異常
@@ -22875,7 +23515,7 @@ function syncAdBar(){
 }
 function setScreen(s){
   if(_adSession) closeAd(false);
-  if(_tutOpen) closeTut(false);
+  if(_tutOpen) closeTut();
   if(typeof syncDebugBtn==='function') syncDebugBtn();   // 全消去のあと 🐞 を畳む
   if(isMenu(S.screen) && S.screen!==s) S.prevScreen=S.screen;
   S.screen=s;
@@ -22918,7 +23558,7 @@ function mossRow(){
 /* 熟練の1行。今の武器のぶんだけ出す（全部並べると表になってしまう）。 */
 function masteryRow(){
   const w=S.hero && S.hero.equip.weapon;
-  if(!w) return '<div class="row"><span class="k">武器熟練</span>'
+  if(!w) return '<div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器熟練:</span>'
     +'<span style="color:var(--dim)">素手には熟練が付かない</span></div>';
   const b=baseOf(w), lv=masteryOf(w.base), mm=masteryMul(w.base);
   const need=lv>=MASTERY_MAX ? 0 : masteryNeed(lv+1);
@@ -22928,11 +23568,13 @@ function masteryRow(){
          margin-left:8px;vertical-align:middle;overflow:hidden">
          <i style="display:block;height:100%;width:${Math.round(xp/need*100)}%;background:#d6b34a"></i></span>`
     : '';
-  return '<div class="row"><span class="k">武器熟練</span><span>'
+  return '<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">武器熟練:</span><span style="line-height:1.6">'
     + `<b style="color:#d6b34a">${BASE_IC[w.base]||''} ${b.nm} ${lv}</b> / ${MASTERY_MAX}${bar}`
+    /* 「次まで」はゲージの右（2026-12-04 作者指定） */
+    + (need?`<span style="color:var(--dim);font-size:12px;margin-left:6px">次まで ${Math.max(0,need-xp)}</span>`
+           :'<span style="color:#d6b34a;font-size:12px;margin-left:6px">極み</span>')
     + `<br><span style="color:var(--dim);font-size:12px">攻撃 +${((mm.atk-1)*100).toFixed(1)}%　`
     + `攻速 +${((mm.aspd-1)*100).toFixed(1)}%　射程 +${((mm.range-1)*100).toFixed(1)}%`
-    + (need?`　（次まで ${Math.max(0,need-xp)}）`:'　極み')
     + '</span></span></div>';
 }
 
@@ -22941,7 +23583,7 @@ function masteryRow(){
 function relicRow(){
   if(!(S.relics||[]).length) return '';
   const on=relicsOn();
-  return '<div class="row"><span class="k">遺物</span><span>'
+  return '<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">遺物:</span><span style="line-height:1.6">'
     + (on.length
         ? on.map(r=>`<span style="color:${r.col}">${r.icon} ${r.nm}</span>`).join('　')
         : '<span style="color:var(--dim)">装備していない</span>')
@@ -24358,7 +25000,7 @@ function renderAllyEquip(){
     `<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('HP',st.maxHp)}${kv('攻撃',Math.round(st.atk))}${kv('防御',Math.round(st.def))}</div>`
    +`<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">${kv('攻速',st.aspd.toFixed(2))}${kv('範囲',st.range.toFixed(2))}${kv('会心',Math.round(st.crit)+'%')}</div>`
    +(st.allyDR?`<div class="row" style="justify-content:flex-start">${kv('被ダメージ軽減','<span style="color:#7fe0c0">-'+st.allyDR+'%</span>')}</div>`:'')
-   +`<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex-shrink:0">固有スキル:</span><span style="line-height:1.6"><b style="color:${SKILL_NAME_COL}">${j.sk.nm}</b><br>
+   +`<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">固有スキル:</span><span style="line-height:1.6"><b style="color:${SKILL_NAME_COL}">${j.sk.nm}</b><br>
        <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>`
    +`<div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
        <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
@@ -25055,7 +25697,7 @@ function renderUlts(){
   el('ults').hidden = !list.length;
   el('ults').innerHTML = list.length
     ? list.map(ultHTML).join('')
-    : '<div class="empty">まだ1つも無い。第10階層の大ボスを倒すと最初の大技を覚える</div>';
+    : '<div class="empty">まだ1つも無い。</div>';
   const left = ULTS.length - list.length;
   el('ult-hint').innerHTML = list.length
     ? `倒した大ボス <b>${greatKills()}</b> 体`
@@ -25095,49 +25737,37 @@ function artSlotsHTML(){
 
   // ---- 枠1: 大技 ----
   const ul=unlockedUlts();
-  rows.push('<div class="gridhead">枠1　大技</div>');
-  if(!ul.length){
-    rows.push('<div class="empty">まだ1つも無い。第10階層の大ボスを倒すと最初の大技を覚える</div>');
-  }else ul.forEach(u=>rows.push(artSlotHTML({
+  /* 解放されていない枠は見出しごと出さない。枠ごとの説明文も出さない（2026-12-03 作者指定） */
+  if(ul.length) rows.push('<div class="gridhead">大技</div>');
+  ul.forEach(u=>rows.push(artSlotHTML({
     slot:'ult', id:u.id, nm:u.nm, icon:u.icon, col:u.col, set:S.ult===u.id,
     desc:u.desc(ultLv(u.id)),
     sub:'Lv.'+ultLv(u.id)+'　リキャスト '+ultCooldown(u).toFixed(0)+'秒'})));
 
   // ---- 枠2: スキル技 ----
-  rows.push('<div class="gridhead">枠2　スキル技</div>');
   const learnedSk=skillsLearned(), curSk=skillEquipped();
   if(learnedSk.length){
+    rows.push('<div class="gridhead">スキル技</div>');
     learnedSk.forEach(t=>{
       const lv=skillLv(t.id);
       rows.push(artSlotHTML({slot:'wave', id:t.id, nm:t.nm, iconUrl:skillIconTint(t.id, t.col), col:t.col, set:!!curSk && curSk.id===t.id,
         desc:t.desc,
         sub:'Lv.'+lv+'　'+t.txt(t.v(lv))+'　リキャスト '+skillCooldown(t, lv).toFixed(1)+'秒'}));
     });
-  }else{
-    rows.push('<div class="empty">スキルで技（ショックなど）を覚えると、この枠に入る</div>');
   }
 
   // ---- 枠3: 武器技 ----
   const wb=heroWeaponBase();
   const wbn=wb ? (BASES.find(b=>b.id===wb)||{}).nm : null;
-  rows.push('<div class="gridhead">枠3　武器技'
-    +(wbn?`<span style="color:var(--dim);font-weight:400">　${wbn}</span>`:'')+'</div>');
-  if(!wb){
-    rows.push('<div class="empty">素手には武器技が無い。武器を装備すると、その種の技がここに出る</div>');
-  }else{
-    const learned=learnedArts(wb), all=artsOf(wb), cur=playerArt();
-    if(!learned.length){
-      rows.push('<div class="empty">'+wbn+'の技はまだ閃いていない。'
-        +wbn+'で戦い続けると、ふいに閃く</div>');
-    }else learned.forEach((d,i)=>rows.push(artSlotHTML({
+  if(wb){
+    const learned=learnedArts(wb), cur=playerArt();
+    if(learned.length) rows.push('<div class="gridhead">武器技'
+      +`<span style="color:var(--dim);font-weight:400">　${wbn}</span>`+'</div>');
+    learned.forEach((d,i)=>rows.push(artSlotHTML({
       slot:'art', id:d.id, nm:artName(d), icon:d.icon, col:d.col, set:!!cur && cur.id===d.id,
       desc:d.desc, rename:d.id,
-      sub:'第'+(i+1)+'技　'+(artGrowthOpen()?artGrowthText(d)+'<br>'+artGrowthBonusText(d)+'<br>':'')
+      sub:(artGrowthOpen()?artGrowthText(d)+'<br>'+artGrowthBonusText(d)+'<br>':'')
         +'リキャスト '+artCooldown(d,false).toFixed(1)+'秒'})));
-    // まだ閃いていないぶんは「あと何段あるか」だけ見せる（中身は伏せる）
-    const left=all.length-learned.length;
-    if(left>0) rows.push('<div class="empty">'+wbn+'の技はあと'+left+'つ。'
-      +'第'+(learned.length+1)+'技を閃くまで、'+wbn+'を振り続けること</div>');
   }
   const hint =
     '<b>いつでも入れ替えられる</b>（街でも探索中でも）。'
@@ -25160,7 +25790,10 @@ function renderArtSlots(){
   for(const [listId, hintId] of [['bag-arts','bag-art-hint'], ['char-arts','char-art-hint']]){
     const list=el(listId); if(!list) continue;
     list.innerHTML=r.html;
-    const h=el(hintId); if(h) h.innerHTML=r.hint;
+    // 1つも解放されていなければ「技」の見出しごと畳む
+    list.hidden=!r.html;
+    for(let n=list.previousElementSibling; n; n=n.previousElementSibling){ if(n.tagName==='H2'){ n.hidden=!r.html; break; } }
+    const h=el(hintId); if(h){ h.innerHTML=r.hint; h.hidden=!r.html; }   // 探索中の #m-stat には説明文を出さない（要素ごと無い。2026-12-03 作者指定）
   }
 }
 /* ---------- 閃いた技の名前 ----------
@@ -25321,9 +25954,6 @@ function tickArtRename(dt){
   _artNamePend.t -= dt;
   if(_artNamePend.t > 0) return;
   if(document.querySelector('.modal.on')) return;
-  if(!S.tutArt){
-    openTut('art'); return;
-  }
   const id=_artNamePend.id; _artNamePend=null;
   if(_artFlashLog){ log(_artFlashLog); _artFlashLog=null; }
   openArtRename(id, true);
@@ -25361,6 +25991,7 @@ function closeArtRename(){
   /* 閃いて開いた窓は、閉じたらそのまま戦いへ戻す。
      戦っている最中に画面を1枚挟むと、窓を閉じたのに手が戻らない。 */
   if(back==='game' && S.screen!=='game') setScreen('game');
+  if(back==='game') queueTut('art');       // 閃き→名前の窓→（閉じたら）吹き出し。済みなら queueTut が何もしない
 }
 function commitArtRename(reset){
   const id=_renamingArt; if(!id) return closeArtRename();
@@ -25384,7 +26015,7 @@ function commitArtRename(reset){
    大技なら習得の帯のあと。出したらすぐ S の旗を立てる（セーブに残る＝二度目は出ない）。 */
 const TUTS={
   dash:{flag:'tutDash', title:'瞬歩を覚えた', text:'画面をタップして瞬歩（PC：Xキー）。'},
-  art:{flag:'tutArt', title:'技を閃いた', text:'このボタンで武器技を使う。', target:'artbtn'},
+  art:{flag:'tutArt', title:'技を閃いた', text:'このボタンで武器技を使う。', target:'artbtn', live:true},
   ult:{flag:'tutUlt', title:'大技を覚えた', text:'このボタンで大技を使う。', target:'ultbtn'},
 };
 function tutorialButton(id){
@@ -25410,7 +26041,7 @@ addEventListener('resize',()=>{
   if(rect) positionTut(rect);
 });
 let _tutPend=null, _tutWait=0, _tutOpen=null;
-const TUT_DISMISS_MS=4000;
+const TUT_DISMISS_MS=10000;
 let _tutDismissTimer=null;
 const _tutQueue=[];
 function queueTut(id){
@@ -25421,10 +26052,10 @@ function queueTut(id){
 }
 function tickTut(dt){
   if(!_tutPend && _tutQueue.length){ _tutPend=_tutQueue.shift(); _tutWait=0.6; }
-  if(!_tutPend) return;
+  if(!_tutPend || _tutOpen) return;
   if(!S.run || !S.hero){ _tutPend=null; _tutQueue.length=0; return; }
   /* 他の窓・演出・帯が出ているあいだは待つ（重ねて出さない） */
-  if((_artNamePend && tutorialButton('art')) || _feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
+  if(_feelHold || _banner || _notifQ.length || _notifT>0 || document.querySelector('.modal.on')) { _tutWait=0.6; return; }
   _tutWait-=dt;
   if(_tutWait>0) return;
   if(openTut(_tutPend)) _tutPend=null;
@@ -25441,27 +26072,27 @@ function openTut(id){
   el('tut-body').textContent=t.text;
   const modal=el('m-tut');
   modal.toggleAttribute('data-target',!!rect);
+  /* live（閃き）は盤面を止めない。.modal を外すので、他の処理が見る「窓が開いている」にも数えない。 */
+  modal.classList.toggle('modal',!t.live);
+  modal.classList.toggle('live',!!t.live);
   modal.classList.add('on');
   if(rect) positionTut(rect);
-  releaseHeld();
-  pauseGame(true);
+  if(!t.live){ releaseHeld(); pauseGame(true); }
   // 一時停止中も実時間で案内を閉じる。
   _tutDismissTimer=setTimeout(closeTut,TUT_DISMISS_MS);
   return true;
 }
-function closeTut(continueToName=true){
+function closeTut(){
   if(!_tutOpen) return;
   clearTimeout(_tutDismissTimer);
   _tutDismissTimer=null;
   const was=_tutOpen; _tutOpen=null;
   el('m-tut').classList.remove('on');
-  pauseGame(false);
-  last=performance.now();
-  if(was==='art' && continueToName) tickArtRename(0);
+  if(!TUTS[was].live){ pauseGame(false); last=performance.now(); }
 }
 bindTap(el('m-tut'), ()=>closeTut());
 addEventListener('keydown',e=>{
-  if(!_tutOpen || !el('m-tut').classList.contains('on')) return;
+  if(!_tutOpen || !el('m-tut').classList.contains('on') || TUTS[_tutOpen].live) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if(!e.repeat && ['Escape','Enter',' '].includes(e.key)) closeTut();
@@ -25893,6 +26524,155 @@ bindRowTap(el('m-wear'), '[data-wear]', n=>{
 bindTap(el('wear-cancel'), closeWearPick);
 
 /* ---------- 操作説明 / 凡例 ---------- */
+/* ---------- 予兆をドットで描く ----------
+   予兆の図形（当たり判定と同じ形）を、ゲームの絵と同じ1ドット（TS/16）の粒で描く。
+   形の判定は画面座標の式をそのまま使い、ドットのマス目（世界に固定。画面が動いても粒は動かない）の
+   中心がその図形の中にあるかで塗る。縁は「図形の中で、隣のマスが外にある粒」＝縁取りは1ドット。
+   塗りは4x4のBayer網掛け、満ちていく進みは白い網掛け／白い縁。
+   粒は小さな四角として1回の fill にまとめて描く（裏画用紙へ書いて拡大する方式は、
+   putImageData＋drawImage の往復が1図形ごとに掛かって旧canvas版の3〜5倍遅かったので採らなかった）。
+   作業用の配列は使い回しで、毎フレームの確保は無い。 */
+const TELE_BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const TELE_WARN={r:255,g:90,b:70}, TELE_WHITE={r:255,g:255,b:255};
+const TELE={w:0,h:0,mask:null,cov:null,D:1,i0:0,j0:0,ox:0,oy:0,open:false,rE:[],rF:[],
+  lx0:1e9,ly0:1e9,lx1:-1,ly1:-1};
+function teleOpen(){
+  const T=TELE;
+  const D=TS/16, w=Math.ceil(innerWidth/D)+3, h=Math.ceil(innerHeight/D)+3;
+  if(T.w!==w || T.h!==h){ T.mask=new Uint8Array(w*h); T.cov=new Uint8Array(w*h); T.w=w; T.h=h; T.lx1=-1; }
+  for(let j=T.ly0;j<=T.ly1;j++) T.cov.fill(0, j*w+T.lx0, j*w+T.lx1+1);   // 前回の検証用の記録を消す
+  T.lx0=1e9; T.ly0=1e9; T.lx1=-1; T.ly1=-1;
+  const camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2;
+  T.D=D; T.i0=Math.floor(camX/D); T.j0=Math.floor(camY/D); T.ox=T.i0*D-camX; T.oy=T.j0*D-camY;
+  T.open=true;
+}
+function teleFlush(){ TELE.open=false; }
+/* 溜めた粒（x,y,w,h の並び）を色と濃さを決めて1回で塗る。位置は端末の1画素に丸める */
+function telePaint(list,col,a){
+  if(!list.length || !(a>0)) return;
+  const k=_dpr||1;
+  ctx.fillStyle='rgba('+col.r+','+col.g+','+col.b+','+Math.min(1,a).toFixed(3)+')';
+  ctx.beginPath();
+  for(let n=0;n<list.length;n+=4){
+    const x0=Math.round(list[n]*k)/k, y0=Math.round(list[n+1]*k)/k, x1=Math.round((list[n]+list[n+2])*k)/k, y1=Math.round((list[n+1]+list[n+3])*k)/k;
+    ctx.rect(x0,y0,x1-x0,y1-y0);
+  }
+  ctx.fill(); list.length=0;
+}
+/* 1ドットの線（放射状の線など）。dash＝2粒ごとに抜く */
+function teleLine(x1,y1,x2,y2,col,a,dash){
+  const T=TELE, D=T.D, L=Math.hypot(x2-x1,y2-y1), n=Math.max(1,Math.ceil(L/(D*0.5))), seen=new Set(), r=T.rE;
+  for(let s=0;s<=n;s++){
+    const x=x1+(x2-x1)*s/n, y=y1+(y2-y1)*s/n, i=Math.floor((x-T.ox)/D), j=Math.floor((y-T.oy)/D), key=i*65536+j;
+    if(seen.has(key)) continue; seen.add(key);
+    if(dash && ((seen.size-1)&3)>=2) continue;          // 線に沿って2粒描いて2粒空ける
+    r.push(i*D+T.ox, j*D+T.oy, D, D);
+  }
+  telePaint(r,col,a);
+}
+/* 図形1つ。test(x,y)＝画面座標の点が図形の中か。bb＝画面座標の外接の四角。
+   o: col(色)・fill(網掛けの濃さ 0..1)・edge(縁の濃さ 0..1)・dash・ph(破線の位相)・hit(当たりの記録に残す) */
+function teleArea(bx0,by0,bx1,by1,test,o){
+  const T=TELE, D=T.D, W=T.w, H=T.h;
+  let ci0=Math.floor((bx0-T.ox)/D)-1, ci1=Math.ceil((bx1-T.ox)/D)+1, cj0=Math.floor((by0-T.oy)/D)-1, cj1=Math.ceil((by1-T.oy)/D)+1;
+  if(ci1<0||cj1<0||ci0>=W||cj0>=H) return;
+  ci0=Math.max(0,ci0); cj0=Math.max(0,cj0); ci1=Math.min(W-1,ci1); cj1=Math.min(H-1,cj1);
+  const M=T.mask;
+  for(let j=cj0;j<=cj1;j++){ const y=(j+0.5)*D+T.oy, row=j*W;
+    for(let i=ci0;i<=ci1;i++) M[row+i]=test((i+0.5)*D+T.ox, y)?1:0; }
+  const col=o.col||TELE_WARN, fa=o.fa==null?0.62:o.fa, thr=(o.fill||0)*16, ea=o.edge||0, dash=!!o.dash, ph=o.ph|0, hit=!!o.hit;
+  const rE=T.rE, rF=T.rF;
+  for(let j=cj0;j<=cj1;j++){ const row=j*W, gj=T.j0+j, yy=j*D+T.oy;
+    let run=-1;                                       // 縁の連なりは横にまとめて1つの四角にする
+    for(let i=ci0;i<=ci1+1;i++){
+      let isEdge=false;
+      if(i<=ci1 && M[row+i]){
+        if(hit) T.cov[row+i]=1;
+        const gi=T.i0+i;
+        const edge = i===ci0||i===ci1||j===cj0||j===cj1 || !M[row+i-1] || !M[row+i+1] || !M[row+i-W] || !M[row+i+W];
+        if(edge){ isEdge = ea>0 && !(dash && (((gi+gj+ph)&3)>=2)); }
+        else if(thr>0 && TELE_BAYER[(gi&3)|((gj&3)<<2)]<thr) rF.push(i*D+T.ox, yy, D, D);
+      }
+      if(isEdge){ if(run<0) run=i; }
+      else if(run>=0){ rE.push(run*D+T.ox, yy, (i-run)*D, D); run=-1; }
+    }
+  }
+  if(hit){ if(ci0<T.lx0)T.lx0=ci0; if(cj0<T.ly0)T.ly0=cj0; if(ci1>T.lx1)T.lx1=ci1; if(cj1>T.ly1)T.ly1=cj1; }
+  telePaint(rF,col,fa); telePaint(rE,col,ea);
+}
+function teleCircle(cx,cy,r,o){
+  if(!(r>0)) return; const r2=r*r;
+  teleArea(cx-r,cy-r,cx+r,cy+r,(x,y)=>{ const dx=x-cx, dy=y-cy; return dx*dx+dy*dy<=r2; },o);
+}
+function teleRing(cx,cy,r0,r1,o){          // 内側 r0・外側 r1 の輪（内側が穴）
+  const a=r0*r0, b=r1*r1;
+  teleArea(cx-r1,cy-r1,cx+r1,cy+r1,(x,y)=>{ const dx=x-cx, dy=y-cy, d=dx*dx+dy*dy; return d<=b && d>=a; },o);
+}
+function teleSector(cx,cy,r,a,half,o,core){      // 扇（中心から半径 r・向き a±half）。core＝向きによらず当たる中心の円の半径
+  if(!(r>0)) return; const r2=r*r, c2=(core||0)*(core||0), ca=Math.cos(a), sa=Math.sin(a), ch=Math.cos(Math.min(Math.PI,half));
+  teleArea(cx-r,cy-r,cx+r,cy+r,(x,y)=>{ const dx=x-cx, dy=y-cy, d2=dx*dx+dy*dy; if(d2>r2) return false;
+    return half>=Math.PI || d2<=c2 || d2===0 || (dx*ca+dy*sa)>=Math.sqrt(d2)*ch; },o);
+}
+function teleBand(ox,oy,a,x0,x1,w,o){        // 向き a の帯。始点 (ox,oy)・長さ方向 x0..x1・半幅 w（中心線から両側）
+  const ca=Math.cos(a), sa=Math.sin(a), xs=[], ys=[];
+  [[x0,-w],[x0,w],[x1,-w],[x1,w]].forEach(q=>{ xs.push(ox+q[0]*ca-q[1]*sa); ys.push(oy+q[0]*sa+q[1]*ca); });
+  teleArea(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),(x,y)=>{
+    const dx=x-ox, dy=y-oy, u=dx*ca+dy*sa, v=-dx*sa+dy*ca; return u>=x0 && u<=x1 && v>=-w && v<=w; },o);
+}
+function teleCapsule(ox,oy,a,len,w,o){      // 両端が丸い帯（始点から len まで、半径 w）
+  const ca=Math.cos(a), sa=Math.sin(a), ex=ox+ca*len, ey=oy+sa*len, w2=w*w;
+  teleArea(Math.min(ox,ex)-w,Math.min(oy,ey)-w,Math.max(ox,ex)+w,Math.max(oy,ey)+w,(x,y)=>{
+    const dx=x-ox, dy=y-oy, u=Math.max(0,Math.min(len,dx*ca+dy*sa)), v=-dx*sa+dy*ca, du=dx*ca+dy*sa-u; return du*du+v*v<=w2; },o);
+}
+/* 検証用：直前に描いた図形（hit:true のもの）が、画面の点 (x,y) のマスを塗っているか */
+function teleCovAt(x,y){
+  const T=TELE; if(!T.cov) return false;
+  const i=Math.floor((x-T.ox)/T.D), j=Math.floor((y-T.oy)/T.D);
+  return i>=0&&j>=0&&i<T.w&&j<T.h && T.cov[j*T.w+i]===1;
+}
+/* 警告の赤。fa/ea＝旧canvas版の塗り・縁の不透明度（そのまま渡せる）。塗りは網掛けの濃さに直す */
+function teleWo(fa,ea,x){ return Object.assign({col:TELE_WARN,fill:Math.min(1,fa*1.4),fa:0.5,edge:Math.min(1,ea),hit:true},x||null); }
+function teleProg(ea,x){ return Object.assign({col:TELE_WHITE,fill:0,edge:Math.min(1,ea)},x||null); }
+/* 雑魚の予兆リング（攻撃が来る合図。広がる輪）。a0＝始めの濃さ */
+function drawEnemyTeleRing(sx,sy,p,a0){
+  teleOpen();
+  teleCircle(sx,sy,TS*(0.5+p*0.4),{col:{r:255,g:110,b:80},edge:Math.min(1,a0+p*0.45+0.25)});
+  teleFlush();
+}
+/* 石・水の層の雑魚の固有技の予告と着弾をドットで描く。 */
+function drawStoneMoveDots(m,c,camX,camY,progress,impact){
+  const p=Math.max(0,Math.min(1,progress));
+  const impactColor = c.src?.dt==='fire' ? {r:255,g:171,b:96}
+    : c.src?.dt==='frost' ? {r:163,g:232,b:243}
+    : m.linger ? {r:166,g:201,b:117} : {r:255,g:206,b:145};
+  const col = impact ? impactColor : {r:255,g:152,b:110};
+  const ea = impact ? .36+.55*p : .55+.40*p, fa = impact ? .12+.22*p : .065+.10*p;
+  const ox=c.x*TS-camX, oy=c.y*TS-camY, a=c.angle, ca=Math.cos(a), sa=Math.sin(a);
+  const o={col,fill:Math.min(1,fa*1.4),fa:0.5,edge:Math.min(1,ea),hit:true};
+  teleOpen();
+  if(m.kind==='shots'){
+    for(const off of m.angles){
+      const b=a+off*(c.mirror||1), cb=Math.cos(b), sb=Math.sin(b);
+      teleLine(ox+cb*.38*TS, oy+sb*.38*TS, ox+cb*m.reach*TS, oy+sb*m.reach*TS, col, Math.min(1,ea), true);
+    }
+  }else if(m.kind==='lanes'){
+    for(const lane of c.lanes){
+      teleBand(lane.x*TS-camX,lane.y*TS-camY,lane.angle,0,lane.length*TS,m.half*TS,o);
+    }
+  }else if(m.kind==='charge'){
+    teleCapsule(ox,oy,a,c.length*TS,m.width*TS,o);
+    const tip=Math.max(.28,c.length-.15), q=(u,v)=>[ox+(u*ca-v*sa)*TS, oy+(u*sa+v*ca)*TS];
+    const A=q(tip-.26,-.18), B=q(tip,0), C=q(tip-.26,.18);
+    teleLine(A[0],A[1],B[0],B[1],col,Math.min(1,ea)); teleLine(B[0],B[1],C[0],C[1],col,Math.min(1,ea));
+  }else if(m.kind==='sweep'){
+    teleSector(ox,oy,m.radius*TS,a,m.arc,o);
+  }else{
+    if(m.inner) teleRing(ox,oy,m.inner*TS,m.radius*TS,o); else teleCircle(ox,oy,m.radius*TS,o);
+    if(m.kind==='mark' && !m.inner && !impact) teleCircle(ox,oy,(.10+.42*(1-p))*TS,{col,edge:Math.min(1,ea)});
+  }
+  teleFlush();
+}
+
 /* ---------- ボスの範囲攻撃の予兆 ----------
    予兆で描く図形＝実際に当たる範囲、を厳守する。
    ここがズレた瞬間に「避けたのに当たった」が生まれ、
@@ -25902,43 +26682,117 @@ bindTap(el('wear-cancel'), closeWearPick);
 function bossCasting(){
   return !!(W.enemies||[]).some(e=>e.boss && !e.dead && e.cast);
 }
+/* ---------- 薙ぎ払いの絵（すべてドット。1ドット＝TS/16）---------- */
+function hexRgb(h){ const n=parseInt(String(h||'#ff8a80').replace('#',''),16); return {r:(n>>16)&255, g:(n>>8)&255, b:n&255}; }
+/* 予兆の扇。a0＝薙ぎ始めの向き・span＝回る角（時計回り）。(ox,oy)＝目の画面座標。teleOpen の中で呼ぶ */
+/* 目の光。ヴェラ第二形態の目は1つ（絵の中央・eyeOrigin の位置）。明滅するドットの塊 */
+function drawEyeGlow(ox, oy, k, on, big){
+  const D=TS/16, kk=_dpr||1, sz=D*Math.max(2, Math.round(2+k*3+(big||0)));
+  ctx.save();
+  {
+    const cx=ox, cy=oy;
+    ctx.fillStyle=on?'rgba(255,255,255,0.95)':'rgba(255,120,90,0.85)';
+    const x0=Math.round((cx-sz/2)*kk)/kk, y0=Math.round((cy-sz/2)*kk)/kk, w=Math.round(sz*kk)/kk;
+    ctx.fillRect(x0,y0,w,w);
+    ctx.fillStyle='rgba(255,200,170,0.55)';
+    const q=D*2;
+    ctx.fillRect(Math.round((cx-q/2)*kk)/kk, Math.round((y0-q)*kk)/kk, q, q);
+    ctx.fillRect(Math.round((cx-q/2)*kk)/kk, Math.round((y0+w)*kk)/kk, q, q);
+    ctx.fillRect(Math.round((x0-q)*kk)/kk, Math.round((cy-q/2)*kk)/kk, q, q);
+    ctx.fillRect(Math.round((x0+w)*kk)/kk, Math.round((cy-q/2)*kk)/kk, q, q);
+  }
+  ctx.restore();
+}
+/* 薙ぎ払いの最中（停止中の溜めと、回る光線）。e.sweep が立っているあいだ */
+function drawEyeSweep(e, sx, sy, R){
+  const sw=e.sweep, m=BOSS_MOVES.eyesweep; if(!sw) return;
+  const o=eyeOrigin(e), camX=P.x*TS-innerWidth/2, camY=P.y*TS-innerHeight/2;
+  const ox=o.x*TS-camX, oy=o.y*TS-camY, sf=m.safe*TS, D=TS/16;
+  const fz=S.run && S.run.sweepFx && S.run.sweepFx.e===e ? S.run.sweepFx : null;
+  teleOpen();
+  if(fz){                                   // 画面停止中：扇は残したまま、目に光が集まる
+    const q=Math.min(1, fz.t/fz.dur);
+    teleFlush();
+    // 目に光が集まる（粒が外から目へ縮む）
+    const kk=_dpr||1, n=24;
+    ctx.save(); ctx.fillStyle='rgba(255,248,235,0.95)';
+    for(let i=0;i<n;i++){
+      const a=i/n*Math.PI*2+q*1.4, rr=(1-q)*TS*(2.8+(i%3)*0.6)+TS*0.25, sz=D*(i%4===0?3:2);
+      ctx.fillRect(Math.round((ox+Math.cos(a)*rr*0.9-sz/2)*kk)/kk, Math.round((oy+Math.sin(a)*rr*0.7-sz/2)*kk)/kk, sz, sz);
+    }
+    ctx.restore();
+    drawEyeGlow(ox, oy, 1, true, 2+q*6);
+    // 撃つ瞬間の画面全体の白（最初の2コマは真っ白、すぐ薄れる）
+    const fa = fz.t<0.07 ? 0.95 : Math.max(0, 0.8*(1-(fz.t-0.07)/0.2));
+    if(fa>0){ ctx.save(); ctx.globalAlpha=fa; ctx.fillStyle='#fff'; ctx.fillRect(-innerWidth,-innerHeight,innerWidth*3,innerHeight*3); ctx.restore(); }
+    return;
+  }
+  const a=eyesweepAngle(sw), base=hexRgb((DTYPE[e.dt]||{}).col), white={r:255,g:255,b:255};
+  const Lf=a2=>coverReach(o.x,o.y,a2,m.len)*TS;
+  const sg=(sw.leg%2===0)?1:-1;
+  for(let k=3;k>=1;k--){                    // 通った跡（ドットを間引いて薄く残る）。速いので間隔を広めに
+    const ak=a-sg*k*0.16; if(ak<sw.a0-1e-6 || ak>sw.a0+sw.span+1e-6) continue;
+    teleBand(ox,oy,ak,sf,Lf(ak),m.wide*TS*(1-k*0.12),{col:base,fill:[0,0.5,0.3,0.15][k],edge:0});
+  }
+  teleBand(ox,oy,a,sf,Lf(a),m.wide*TS,{col:base,fill:1,edge:1});
+  teleBand(ox,oy,a,TS*0.3,Lf(a),m.wide*TS*0.45,{col:white,fill:1,edge:1});    // 芯は目から。懐の内側は芯だけ（細い＝当たらない）
+  teleFlush();
+  drawEyeGlow(ox, oy, 1, true, 3);
+}
+/* 連射の弾（長さ len マス・幅 wide マスの光の棒）。ドット（1ドット＝TS/16）。縁はヴェラの光線の色、芯は白 */
+function drawEyeBolts(camX, camY){
+  const m=BOSS_MOVES.eyebolts, D=TS/16, kk=_dpr||1, nD=Math.round(m.len*16);
+  const sn=v=>Math.round(v*kk)/kk;
+  ctx.save();
+  for(const f of W.fx){
+    if(f.t==='eyebolt'){
+      const cx=Math.cos(f.a), cy=Math.sin(f.a), base=hexRgb(f.col);
+      for(let pass=0;pass<2;pass++){
+        ctx.fillStyle = pass===0 ? 'rgba('+base.r+','+base.g+','+base.b+',0.95)' : 'rgba(255,255,255,1)';
+        const sz = pass===0 ? (f.sn?D*3:D*2) : (f.sn?D*2:D*1);
+        for(let k=0;k<nD;k++){
+          if(pass===1 && k%1) continue;
+          const px=f.x*TS-camX-cx*k*D, py=f.y*TS-camY-cy*k*D;
+          ctx.fillRect(sn(px-sz/2), sn(py-sz/2), sz, sz);
+        }
+      }
+    }else if(f.t==='eyespark'){
+      const q=1-f.life/f.max, base=hexRgb(f.col), px=f.x*TS-camX, py=f.y*TS-camY;
+      ctx.fillStyle='rgba(255,255,255,'+(1-q)+')';
+      for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1],[0,-2],[0,2]]) ctx.fillRect(sn(px+dx*D*(1+q*2.5)-D/2), sn(py+dy*D*(1+q*2.5)-D/2), D, D);
+      ctx.fillStyle='rgba('+base.r+','+base.g+','+base.b+','+(1-q)+')'; ctx.fillRect(sn(px-D), sn(py-D), D*2, D*2);
+    }
+  }
+  ctx.restore();
+}
 function drawBossCast(e, sx, sy, R){
   if(e.cast.follow) return;                          // 相方の技の構え：図形は相方の側が描く
   const m = e.cast.m || BOSS_MOVES[e.cast.id];
   const p = 1 - e.cast.t/e.cast.max;          // 0 → 1 で着弾
-  const warn = '255,90,70';
   ctx.save();
   if(MARETH_MOVES[e.cast.id]){ marethDrawCast(e, sx, sy, R, m, p); ctx.restore(); return; }
+  /* 図形はすべてドット（teleArea など）。形は当たり判定と同じ式のまま、描き方だけ粒にしてある。
+     fa／ea の数字は旧版の塗り・縁の不透明度で、意味（近づくほど濃く）はそのまま。 */
+  teleOpen();
+  const cam0x=P.x*TS-innerWidth/2, cam0y=P.y*TS-innerHeight/2;
+  const wx=x=>x*TS-cam0x, wy=y=>y*TS-cam0y;
 
   if(e.cast.id==='slam' || e.cast.id==='wave'){
     const rad = (e.cast.id==='slam' ? m.rad + e.r : m.rad*0.45) * TS;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.22)+')';
-    ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*3;
-    ctx.beginPath(); pxArc(ctx,sx,sy,rad,0,7); ctx.stroke();
-    // 内側から満ちる輪で「あと何秒か」を出す
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); pxArc(ctx,sx,sy,rad*p,0,7); ctx.stroke();
+    teleCircle(sx,sy,rad,teleWo(0.10+p*0.22,0.55+p*0.45));
+    teleCircle(sx,sy,rad*p,teleProg(0.25+p*0.5));            // 内側から満ちる輪で「あと何秒か」を出す
 
   }else if(e.cast.id==='cleave'){
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    teleSector(sx,sy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4));
+    teleSector(sx,sy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='burst'){
     // 放射状の線が伸びて「全方位に来る」を予告する
     const n=8;
-    ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2;
     for(let i=0;i<n;i++){
-      const ang=i/n*Math.PI*2;
-      ctx.beginPath();
-      ctx.moveTo(sx+Math.cos(ang)*R, sy+Math.sin(ang)*R);
-      ctx.lineTo(sx+Math.cos(ang)*(R+TS*2.2*p), sy+Math.sin(ang)*(R+TS*2.2*p));
-      ctx.stroke();
+      const ang=i/n*Math.PI*2, c=Math.cos(ang), s=Math.sin(ang);
+      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.2*p), sy+s*(R+TS*2.2*p), TELE_WARN, 0.45+p*0.45);
     }
 
   }else if(e.cast.id==='charge' || e.cast.id==='beam'){
@@ -25946,188 +26800,120 @@ function drawBossCast(e, sx, sy, R){
        ここが実際の判定とずれた瞬間に「避けたのに当たった」が生まれ、
        回避ボタンの無いこのゲームでは即座に理不尽になる。 */
     const a=e.cast.dir, L=(e.cast.id==='beam'?coverReach(e.x,e.y,a,m.len):m.len)*TS, Wd=m.wide*TS;   // 貫きの予兆も柱で止まる（判定と同じ）
-    ctx.save();
-    ctx.translate(sx,sy); ctx.rotate(a);
-    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')';
-    ctx.fillRect(0, -Wd, L, Wd*2);
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.strokeRect(0, -Wd, L, Wd*2);
-    // 内側から満ちる帯で「あと何秒か」を出す（円の予兆と同じ読み方にそろえる）
-    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';
-    ctx.fillRect(0, -Wd, L*p, Wd*2);
-    ctx.restore();
+    teleBand(sx,sy,a,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));   // 判定は始点の0.4マス後ろから（bandHits と同じ）
+    teleBand(sx,sy,a,-0.4*TS,-0.4*TS+(L+0.4*TS)*p,Wd,teleProg(0,{fill:(0.14+p*0.22)*1.4}));   // 内側から満ちる帯
 
   }else if(e.cast.id==='venom' || e.cast.id==='boulder'){
     /* ヒルの帯。口（cast.ox,oy）から。毒吐きは瓦礫で止まる長さ（判定と同じ leechBandLen） */
-    const c=e.cast, ox=c.ox*TS-(P.x*TS-innerWidth/2), oy=c.oy*TS-(P.y*TS-innerHeight/2), Wd=m.wide*TS;
+    const c=e.cast, ox=wx(c.ox), oy=wy(c.oy), Wd=m.wide*TS;
     (c.id==='venom' ? leechVenomDirs(c, m) : [c.dir]).forEach(a=>{
       const L=(c.id==='venom' ? leechBandLen(c.ox, c.oy, a, m.len, m.wide) : m.len)*TS;
-      ctx.save(); ctx.translate(ox,oy); ctx.rotate(a);
-      ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, (L+0.4*TS)*p, Wd*2);
-      ctx.restore();
+      teleBand(ox,oy,a,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+      teleBand(ox,oy,a,-0.4*TS,-0.4*TS+(L+0.4*TS)*p,Wd,teleProg(0,{fill:(0.14+p*0.22)*1.4}));
     });
 
   }else if(e.cast.id==='gulp'){
     /* 吸い込み。広い扇は「引かれる範囲」（当たらない）＝白い破線。当たるのは口元の赤い扇だけ */
-    const c=e.cast, ox=c.ox*TS-(P.x*TS-innerWidth/2), oy=c.oy*TS-(P.y*TS-innerHeight/2), half=m.arc*Math.PI/180, a=c.dir;
+    const c=e.cast, ox=wx(c.ox), oy=wy(c.oy), half=m.arc*Math.PI/180, a=c.dir;
     const big=m.len*TS, rad=m.rad*TS;
-    ctx.fillStyle='rgba(200,230,225,0.06)';
-    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,big,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.setLineDash([8,8]); ctx.lineDashOffset=nowSec()*40;
-    ctx.strokeStyle='rgba(215,235,230,0.55)'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,big,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(ox,oy); pxArc(ctx,ox,oy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    teleSector(ox,oy,big,a,half,{col:{r:215,g:235,b:230},fill:0.05,fa:0.35,edge:0.55,dash:true,ph:(nowSec()*8)|0});
+    teleSector(ox,oy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4),0.5*TS);   // 口のごく近く（0.5マス）は向きによらず当たる
+    teleSector(ox,oy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='spawn'){
     // 卵の落ちる所。当たらないので赤くしない（白い破線の小さな輪）
     (e.cast.spots||[]).forEach(sp=>{
-      const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
-      ctx.setLineDash([5,5]); ctx.strokeStyle='rgba(230,235,220,'+(0.4+p*0.4)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); pxArc(ctx,px2,py2,m.rad*TS,0,7); ctx.stroke(); ctx.setLineDash([]);
+      teleCircle(wx(sp.x),wy(sp.y),m.rad*TS,{col:{r:230,g:235,b:220},edge:0.4+p*0.4,dash:true});
     });
+
+  }else if(e.cast.id==='eyesweep'){
+    /* 薙ぎ払い。範囲は出さない（作者指定）。目だけが溜めの進みに合わせて強く明滅する */
+    const o=eyeOrigin(e);
+    drawEyeGlow(wx(o.x), wy(o.y), p, Math.floor(p*12)%2===0);
 
   }else if(e.cast.id==='stomp'){
     /* 地団駄。予兆が出ている回の円（当たり＝stompVisible と同じ）。着地へ向けて内側から満ちる */
-    const c=e.cast, el=c.max-c.t, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    const c=e.cast, el=c.max-c.t;
     stompVisible(e, c).forEach(st=>{
-      const q=Math.max(0, Math.min(1, (el-(st.T-st.lead))/st.lead)), px2=st.x*TS-ox0, py2=st.y*TS-oy0, rad=st.r*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+q*0.24)+')'; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+q*0.45)+')'; ctx.lineWidth=2+q*2.5; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+q*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*q),0,7); ctx.stroke();
+      const q=Math.max(0, Math.min(1, (el-(st.T-st.lead))/st.lead)), px2=wx(st.x), py2=wy(st.y), rad=st.r*TS;
+      teleCircle(px2,py2,rad,teleWo(0.10+q*0.24,0.55+q*0.45));
+      teleCircle(px2,py2,Math.max(0,rad*q),teleProg(0.25+q*0.5));
     });
 
   }else if(e.cast.id==='scuttle'){
     /* 横走り。走る帯そのもの（柱で止まる所まで＋体の半分）。走る向きの側から白が満ちる */
-    const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
+    const c=e.cast;
     const lo=Math.min(c.x0,c.x1)-m.hx, hi=Math.max(c.x0,c.x1)+m.hx, Wd=m.wide*TS;
-    const bx=lo*TS-ox0, L=(hi-lo)*TS, by=c.lane*TS-oy0-Wd;
-    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(bx, by, L, Wd*2);
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(bx, by, L, Wd*2);
-    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';
-    if(c.sx>0) ctx.fillRect(bx, by, L*p, Wd*2); else ctx.fillRect(bx+L-L*p, by, L*p, Wd*2);
+    const bx=wx(lo), L=(hi-lo)*TS, cy=wy(c.lane);
+    teleBand(bx,cy,0,0,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+    const fo=teleProg(0,{fill:(0.14+p*0.22)*1.4});
+    if(c.sx>0) teleBand(bx,cy,0,0,L*p,Wd,fo); else teleBand(bx,cy,0,L-L*p,L,Wd,fo);
 
   }else if(e.cast.id==='cage'){
     /* 礫の檻。落ちる岩8つ（当たる）と、中心の棘の円。輪の切れ目＝空き */
-    const c=e.cast, ox0=P.x*TS-innerWidth/2, oy0=P.y*TS-innerHeight/2;
-    c.spots.forEach(sp=>{
-      const px2=sp.x*TS-ox0, py2=sp.y*TS-oy0, rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')'; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
-    });
-    const cx2=c.cx*TS-ox0, cy2=c.cy*TS-oy0, rs=m.spike*TS;
-    ctx.fillStyle='rgba('+warn+','+(0.06+p*0.14)+')'; ctx.beginPath(); pxArc(ctx,cx2,cy2,rs,0,7); ctx.fill();
-    ctx.setLineDash([5,5]); ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,cx2,cy2,rs,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2; ctx.beginPath(); pxArc(ctx,cx2,cy2,Math.max(0,rs*p),0,7); ctx.stroke();
+    const c=e.cast;
+    c.spots.forEach(sp=>{ teleCircle(wx(sp.x),wy(sp.y),m.rad*TS,teleWo(0.10+p*0.24,0.55+p*0.45)); });
+    const cx2=wx(c.cx), cy2=wy(c.cy), rs=m.spike*TS;
+    teleCircle(cx2,cy2,rs,teleWo(0.06+p*0.14,0.45+p*0.45,{dash:true}));
+    teleCircle(cx2,cy2,Math.max(0,rs*p),teleProg(0.25+p*0.5));
 
-  }else if(e.cast.id==='pillars' || e.cast.id==='gravel' ){
-    // 落ちる場所を全部見せる。逃げ先を選ばせるのがこの技の本体なので。
+  }else if(e.cast.id==='pillars' || e.cast.id==='gravel' || e.cast.id==='ink'){
+    // 落ちる場所を全部見せる。逃げ先を選ばせるのがこの技の本体なので。（墨も落石と同じ読み方）
     (e.cast.spots||[]).forEach(sp=>{
-      const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2);
-      const rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+      const px2=wx(sp.x), py2=wy(sp.y), rad=m.rad*TS;
+      teleCircle(px2,py2,rad,teleWo(0.10+p*0.24,0.55+p*0.45));
+      teleCircle(px2,py2,Math.max(0,rad*p),teleProg(0.25+p*0.5));
     });
 
   }else if(e.cast.id==='anvil'){
     /* 打ち合わせ。2体を結ぶ帯（bossMoveHits と同じ） */
-    const c=e.cast, ox=c.x1*TS-(P.x*TS-innerWidth/2), oy=c.y1*TS-(P.y*TS-innerHeight/2);
+    const c=e.cast, ox=wx(c.x1), oy=wy(c.y1);
     const a=Math.atan2(c.y2-c.y1, c.x2-c.x1), L=Math.hypot(c.x2-c.x1, c.y2-c.y1)*TS, Wd=m.wide*TS;
-    ctx.save(); ctx.translate(ox,oy); ctx.rotate(a);
-    ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(0, -Wd, L, Wd*2);
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(0, -Wd, L, Wd*2);
-    ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')';                 // 両端から真ん中へ満ちる
-    ctx.fillRect(0, -Wd, L*p/2, Wd*2); ctx.fillRect(L-L*p/2, -Wd, L*p/2, Wd*2);
-    ctx.restore();
+    teleBand(ox,oy,a,0,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+    const fo=teleProg(0,{fill:(0.14+p*0.22)*1.4});                       // 両端から真ん中へ満ちる
+    teleBand(ox,oy,a,0,L*p/2,Wd,fo); teleBand(ox,oy,a,L-L*p/2,L,Wd,fo);
 
   }else if(e.cast.id==='throw' || e.cast.id==='splitslam'){
-    const sp=e.cast.spot, px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2), rad=m.rad*TS;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
+    const sp=e.cast.spot, px2=wx(sp.x), py2=wy(sp.y), rad=m.rad*TS;
+    teleCircle(px2,py2,rad,teleWo(0.10+p*0.24,0.55+p*0.45));
+    teleCircle(px2,py2,Math.max(0,rad*p),teleProg(0.25+p*0.5));
 
   }else if(e.cast.id==='inout'){
     /* 内と外。鋏の扇（近く）と触手の帯3本（遠く）を同時に見せる */
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir, L=m.len*TS, Wd=m.wide*TS;
-    tentacleDirs(a, m).forEach(b2=>{
-      ctx.save(); ctx.translate(sx,sy); ctx.rotate(b2);
-      ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.restore();
-    });
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
+    tentacleDirs(a, m).forEach(b2=>{ teleBand(sx,sy,b2,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45)); });
+    teleSector(sx,sy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4));
+    teleSector(sx,sy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='tentacle' || e.cast.id==='grab' || e.cast.id==='roll' || e.cast.id==='spinroll'){
     /* 帯（触手は扇に3本）。当たる範囲そのもの（bossMoveHits の bandHits と同じ形） */
     const dirs = e.cast.id==='tentacle' ? tentacleDirs(e.cast.dir, m) : [e.cast.dir];
     const L=m.len*TS, Wd=m.wide*TS;
     dirs.forEach(a=>{
-      ctx.save(); ctx.translate(sx,sy); ctx.rotate(a);
-      ctx.fillStyle='rgba('+warn+','+(0.09+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5; ctx.strokeRect(-0.4*TS, -Wd, L+0.4*TS, Wd*2);
-      ctx.fillStyle='rgba(255,255,255,'+(0.14+p*0.22)+')'; ctx.fillRect(-0.4*TS, -Wd, (L+0.4*TS)*p, Wd*2);
-      ctx.restore();
+      teleBand(sx,sy,a,-0.4*TS,L,Wd,teleWo(0.09+p*0.22,0.55+p*0.45));
+      teleBand(sx,sy,a,-0.4*TS,-0.4*TS+(L+0.4*TS)*p,Wd,teleProg(0,{fill:(0.14+p*0.22)*1.4}));
     });
 
   }else if(e.cast.id==='pinch'){
     /* 鋏。扇を真ん中の線で左右に分けて見せる（左→右の順に挟む） */
     const rad=(m.rad+e.r)*TS, half=m.arc*Math.PI/180, a=e.cast.dir;
-    ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba('+warn+','+(0.6+p*0.4)+')'; ctx.lineWidth=2+p*2.5;
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad,a-half,a+half); ctx.closePath(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx+Math.cos(a)*rad, sy+Math.sin(a)*rad); ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,'+(0.3+p*0.5)+')'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(sx,sy); pxArc(ctx,sx,sy,rad*p,a-half,a+half); ctx.closePath(); ctx.stroke();
-
-  }else if(e.cast.id==='ink'){
-    // 墨の落ちる場所を全部見せる（落石と同じ読み方）
-    (e.cast.spots||[]).forEach(sp=>{
-      const px2=sp.x*TS-(P.x*TS-innerWidth/2), py2=sp.y*TS-(P.y*TS-innerHeight/2), rad=m.rad*TS;
-      ctx.fillStyle='rgba('+warn+','+(0.10+p*0.24)+')';
-      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.fill();
-      ctx.strokeStyle='rgba('+warn+','+(0.55+p*0.45)+')'; ctx.lineWidth=2+p*2.5;
-      ctx.beginPath(); pxArc(ctx,px2,py2,rad,0,7); ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,'+(0.25+p*0.5)+')'; ctx.lineWidth=2;
-      ctx.beginPath(); pxArc(ctx,px2,py2,Math.max(0,rad*p),0,7); ctx.stroke();
-    });
+    teleSector(sx,sy,rad,a,half,teleWo(0.10+p*0.24,0.6+p*0.4));
+    teleLine(sx,sy,sx+Math.cos(a)*rad,sy+Math.sin(a)*rad,TELE_WARN,0.6+p*0.4);
+    teleSector(sx,sy,rad*p,a,half,teleProg(0.3+p*0.5));
 
   }else if(e.cast.id==='bubble' || e.cast.id==='inkbubble'){
     // 泡。狙った向きの扇に短い線を伸ばして「こちらへ来る」を予告する
     const f=m.fan*Math.PI/180, n=5;
-    ctx.strokeStyle='rgba('+warn+','+(0.45+p*0.45)+')'; ctx.lineWidth=2;
     for(let i=0;i<n;i++){
-      const ang=e.cast.dir-f/2+f*i/(n-1);
-      ctx.beginPath();
-      ctx.moveTo(sx+Math.cos(ang)*R, sy+Math.sin(ang)*R);
-      ctx.lineTo(sx+Math.cos(ang)*(R+TS*2.0*p), sy+Math.sin(ang)*(R+TS*2.0*p));
-      ctx.stroke();
+      const ang=e.cast.dir-f/2+f*i/(n-1), c=Math.cos(ang), s=Math.sin(ang);
+      teleLine(sx+c*R, sy+s*R, sx+c*(R+TS*2.0*p), sy+s*(R+TS*2.0*p), TELE_WARN, 0.45+p*0.45);
     }
 
   }else if(e.cast.id==='summon'){
     // 呼び出しは当たり判定が無い。だから輪だけを出して「何か来る」と伝える。
-    ctx.strokeStyle='rgba(200,138,223,'+(0.35+p*0.5)+')'; ctx.lineWidth=2+p*2;
-    ctx.beginPath(); pxArc(ctx,sx,sy,R+TS*(0.6+p*1.6),0,7); ctx.stroke();
+    teleCircle(sx,sy,R+TS*(0.6+p*1.6),{col:{r:200,g:138,b:223},edge:0.35+p*0.5});
   }
+  teleFlush();
   /* 技名は頭上に出さない（2026-12-01 作者判断：ボス戦では技名など説明の文字を出さない。全ボス）。
      何が来るかは予兆の形と構えで読ませる。 */
   /* 潰せる溜めか。金の「!」＝武器技・大技を当てれば潰せる、灰の「◆」＝潰せない。
@@ -26246,14 +27032,21 @@ function buildLegend(){
 
   // 敵の系統と弱点
   el('famlist').innerHTML = FAMILY.map(f=>{
-    const rl=resLine(f.res);
+    const lineOf=res=>{
+      const rl=resLine(res);
+      return (rl.weak.length?`<span style="color:#7fe0c0">弱点 ${rl.weak.join('・')}</span>　`:'')
+        + (rl.strong.length?`<span style="color:#8b93a7">耐性 ${rl.strong.join('・')}</span>`:'')
+        + (!rl.weak.length&&!rl.strong.length?'<span style="color:var(--dim)">耐性なし</span>':'');
+    };
+    const rows=ARCH.map(a=>{
+      const nm=zakoName(f.id, a.id); if(!nm) return '';
+      const bk=zakoBodyOf(f.id, a.id);
+      return `<div style="padding-left:10px">${nm}<span style="color:var(--dim)">（${BODY_NM[bk]||''}）</span>　${lineOf(zakoRes(f.id, a.id))}</div>`;
+    }).join('');
     return `<div style="padding:3px 0;border-bottom:1px solid #1e232e">
       <b style="color:${f.col}">■ ${f.nm}</b>
-      <span style="color:var(--dim)">（第${f.minDepth}階層〜／攻撃 ${DTYPE[f.atk].nm}）</span><br>`
-      + (rl.weak.length?`<span style="color:#7fe0c0">弱点 ${rl.weak.join('・')}</span>　`:'')
-      + (rl.strong.length?`<span style="color:#8b93a7">耐性 ${rl.strong.join('・')}</span>`:'')
-      + (!rl.weak.length&&!rl.strong.length?'<span style="color:var(--dim)">耐性なし</span>':'')
-      + `</div>`;
+      <span style="color:var(--dim)">（第${f.minDepth}階層〜／攻撃 ${DTYPE[f.atk].nm}）</span>`
+      + rows + `</div>`;
   }).join('');
 
   /* ジョブ一覧。**定義から組み立てる**のが肝で、ここを手で書くと
@@ -26340,31 +27133,29 @@ let bagNewItems=new Set();
 function renderBag(){
   if(!S.run || !S.hero) return;
   const st=stats(S.hero);
+  /* 仲間の装備画面（renderAllyEquip）と同じ頭：名前20px・絵48px・下の行14px。値は「項目: 値」を続けて書く */
+  const heroIm=CharacterArt.image(CharacterArt.heroKey(S.hero));
+  el('stat-name').textContent=S.hero.name;
+  el('stat-name').style.color='#e8c95a';
+  el('stat-art').innerHTML = heroIm
+    ? `<div class="ally-art" style="margin:4px 0 2px;text-align:center"><img src="${heroIm.src}" alt="" style="width:48px;height:48px;image-rendering:pixelated;display:inline-block"></div>`
+    : '';
+  el('stat-sub').innerHTML='Lv.'+S.hero.lv+'　第'+S.run.depth+'階層';
+  const dtp=(DTYPE[st.dmgType]||DTYPE.blunt);
+  const elems=['fire','shock','frost'].filter(t=>st.elem[t]>0);
+  const ress=['fire','shock','frost'].filter(t=>st.res[t]>0);
   el('bag-stats').innerHTML =
-    '<div class="row"><span>'+S.hero.name+'</span><span>Lv.'+S.hero.lv+'　第'+S.run.depth+'階層</span></div>'+
-    '<div class="row"><span class="k">HP</span><span>'+Math.max(0,Math.ceil(S.hero.hpNow))+' / '+st.maxHp+'</span></div>'+
-    '<div class="row"><span class="k">攻撃力 / 防御力</span><span>'+Math.round(st.atk)+' / '+Math.round(st.def)+'</span></div>'+
-    '<div class="row"><span class="k">攻撃属性</span><span style="color:'+(DTYPE[st.dmgType]||DTYPE.blunt).col+'">'
-      +(DTYPE[st.dmgType]||DTYPE.blunt).nm
-      +(['fire','shock','frost'].filter(t=>st.elem[t]>0).length
-        ? ' + '+['fire','shock','frost'].filter(t=>st.elem[t]>0)
-            .map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}${st.elem[t]}</span>`).join(' ')
-        : '')+'</span></div>'+
-    (['fire','shock','frost'].some(t=>st.res[t]>0)
-      ? '<div class="row"><span class="k">属性耐性</span><span>'
-        +['fire','shock','frost'].filter(t=>st.res[t]>0)
-          .map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}+${st.res[t]}%</span>`).join('　')
-        +'</span></div>' : '')+
-    '<div class="row"><span class="k">攻撃速度 / 射程</span><span>'+st.aspd.toFixed(2)+' / '+st.range.toFixed(2)+
-      '<span style="color:var(--dim)">（'+(st.hands===2?'両手':'片手')+(st.proj?'・飛び道具':'')+'）</span></span></div>'+
-    '<div class="row"><span class="k">移動速度 / クリ率</span><span>'+st.ms.toFixed(2)+' / '+Math.round(st.crit)+'%</span></div>'+
+    '<div class="row kvrow">'+kvSpan('HP',Math.max(0,Math.ceil(S.hero.hpNow))+' / '+st.maxHp)+kvSpan('攻撃',Math.round(st.atk))+kvSpan('防御',Math.round(st.def))+'</div>'+
+    '<div class="row kvrow">'+kvSpan('攻速',st.aspd.toFixed(2))+kvSpan('範囲',st.range.toFixed(2))+kvSpan('会心',Math.round(st.crit)+'%')+'</div>'+
+    '<div class="row kvrow">'+kvSpan('移動速度',st.ms.toFixed(2))+kvSpan('発見力',st.mf)+kvSpan('次のLvまで',Math.max(0,Math.ceil(xpNeed(S.hero.lv)-S.hero.xp)))+'</div>'+
+    '<div class="row kvrow">'+kvSpan('属性','<span style="color:'+dtp.col+'">'+dtp.nm+'</span>'
+      +elems.map(t=>` + <span style="color:${DTYPE[t].col}">${DTYPE[t].nm}${st.elem[t]}</span>`).join(''))+'</div>'+
+    (ress.length
+      ? '<div class="row kvrow">'+kvSpan('属性耐性',ress.map(t=>`<span style="color:${DTYPE[t].col}">${DTYPE[t].nm}+${st.res[t]}%</span>`).join('　'))+'</div>' : '')+
     (st.hasShield
-      ? '<div class="row"><span class="k">ガード軽減 / パリイ受付</span><span style="color:#8fc7ff">'
-        +st.block+'% / '+st.parryWin.toFixed(2)+'秒</span></div>'
-      : '<div class="row"><span class="k">盾</span><span style="color:var(--dim)">なし</span></div>')+
-    masteryRow()+ relicRow()+
-    '<div class="row"><span class="k">発見力 / 次のLvまで</span><span>'+st.mf+' / '+Math.max(0,xpNeed(S.hero.lv)-S.hero.xp)+'</span></div>'+
-    '<div class="row"><span class="k">この探索の稼ぎ</span><span>撃破 '+S.run.kills+' / '+S.run.gold+' G</span></div>';
+      ? '<div class="row kvrow">'+kvSpan('ガード軽減','<span style="color:#8fc7ff">'+st.block+'%</span>')+kvSpan('パリイ受付','<span style="color:#8fc7ff">'+st.parryWin.toFixed(2)+'秒</span>')+'</div>'
+      : '')+   // 片手・飛び道具／盾なしは装備で分かるので出さない（2026-12-04 作者指定）
+    masteryRow()+ relicRow();   // 「この探索の稼ぎ」は出さない（2026-12-04 作者指定）
 
   renderArtSlots();
   el('bag-boons').innerHTML = boonListHTML(S.hero);
@@ -26421,6 +27212,7 @@ function openBag(){
   bagNewItems.forEach(it=>{ delete it.newToBag; });
   if(bagNewItems.size) window.ABYSS_SAVE?.request();
   S.screen='bag';
+  if(_tutOpen) closeTut();      // 止めない吹き出しは、窓を開いたら畳む
   el('hud').classList.remove('on');
   renderBag();
   el('m-bag').classList.add('on');
@@ -26437,6 +27229,7 @@ function openStat(){
   if(S.tutArtEquipPending){ S.tutArtEquipSeen=true; S.tutArtEquipPending=false; window.ABYSS_SAVE?.request(); }
   el('statbtn').classList.remove('art-guide');
   S.screen='stat';
+  if(_tutOpen) closeTut();      // 止めない吹き出しは、窓を開いたら畳む
   el('hud').classList.remove('on');
   renderBag();                       // 中身の組み立ては持ち物と共通
   el('m-stat').classList.add('on');
@@ -26768,7 +27561,7 @@ function openAllyInspect(){
         : '');
   /* 仲間の画面と同じ並べ方（2026-12-02 作者指定）：固有スキルは見出しと技名の高さを揃え、武器種は左詰め */
   el('ally-skill').innerHTML =
-    `<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex-shrink:0">固有スキル:</span><span style="line-height:1.6"><b style="color:${SKILL_NAME_COL}">${j.sk.nm}</b><br>
+    `<div class="row" style="align-items:flex-start;justify-content:flex-start;gap:6px"><span class="k" style="line-height:1.6;white-space:nowrap;flex:none">固有スキル:</span><span style="line-height:1.6"><b style="color:${SKILL_NAME_COL}">${j.sk.nm}</b><br>
       <span style="color:var(--dim);font-size:12px">${j.sk.desc}</span></span></div>
      <div class="row" style="justify-content:flex-start;gap:6px"><span class="k">武器種:</span><span>${(BASES.find(b=>b.id===j.weapon)||{}).nm}
       <span style="color:var(--dim);font-size:12px">（変更不可）</span></span></div>`;
@@ -26906,7 +27699,7 @@ function resolveEvent(){
         x:ev.x+Math.cos(ang)*2.2, y:ev.y+Math.sin(ang)*2.2,
         arch:a, fam, lv, elite:false, aff:[],
         maxHp:Math.round((26+lv*11)*a.hp), atkV:(5+lv*2.6)*a.atk, def:lv*1.6,
-        res:fam.res, dt:fam.atk, st:{}, bu:{},
+        res:zakoRes(fam, a.id), dt:fam.atk, st:{}, bu:{},
         state:'chase', t:0, cd:rf(0,0.6), vx:0, vy:0, hit:0, tele:0, dead:false, r:0.34,
         ms:a.ms, teleMul:1, col:fam.col, reg:regMark(fam,a),
         name:(zakoName(fam.id,a.id)||fam.nm+'の'+a.nm)};
@@ -27580,7 +28373,7 @@ bindTap(el('dbg-blade'), ()=>{
 bindTap(el('dbg-link'), ()=>{
   if(!S.hero){ log('冒険者がいない'); return; }
   S.hero.link=LINK.max;
-  log('<i class="pi pi-bug"></i> 総攻撃ゲージを満タンにした');
+  log('<i class="pi pi-bug"></i> 総攻撃ゲージを満タンにした'+(linkHasAlly()?'':'（仲間がいないので撃てない）'));
   updateHUD();
   el('m-debug').classList.remove('on'); last=performance.now();
 });
@@ -27761,7 +28554,7 @@ if(typeof beginFeelWorld === 'function'){
 </script>
 <script src="pixel-round.js?v=20261004a"></script>
 <script src="save-load.js?v=20261122-stash1"></script>
-<script src="audio.js?v=20261125-bgm"></script>
-<script src="audio-game.js?v=20261126-brecht"></script>
+<script src="audio.js?v=20261203-rally-bell"></script>
+<script src="audio-game.js?v=20261203-rally-bell"></script>
 </body>
 </html>

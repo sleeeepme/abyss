@@ -19,13 +19,13 @@
   wrap('feelPerfect',()=>emit('parry'));
   /* 敵の攻撃（2026-10-29 ユーザー指定「敵の攻撃時にもSEを作ってほしい」）。出た瞬間に鳴らす（当たったかどうかは被弾の音が受け持つ）。
      遠い敵ほど小さく（where の距離）。たくさんの敵が同時に振っても、音ごとの間隔（cooldown）で間引かれる。 */
-  const FOE={swing:'foeSwing',shot:'foeShot',bow:'foeBow',lunge:'foeLunge'};
+  const FOE={swing:'foeSwing',shot:'foeShot',bow:'foeBow',lunge:'foeLunge',bell:'foeBell'};
   wrap('feelFoeAttack',([e,kind])=>{const id=FOE[kind];if(id)emit(id,where(e));});
   const BOSS_SFX={slam:'foeHeavy',burst:'foeHeavy',wave:'foeHeavy',pillars:'foeHeavy',cleave:'foeCleave',charge:'foeLunge',beam:'foeBeam',tentacle:'foeCleave',grab:'foeLunge',ink:'foeShot',pinch:'foeSwing',bubble:'foeShot',roll:'foeLunge',
     /* 遺構のヒル（2026-11-16） */ gravel:'foeThud',venom:'foeSpray',gulp:'foeBite',spawn:'foeSpit',boulder:'foeRumble',
     /* ブレヒトの掛け合いと合体 */ anvil:'foeClang',throw:'foeHeavy',splitslam:'foeHeavy',inout:'foeCleave',inkbubble:'foeShot',spinroll:'foeLunge',
     /* 施しのマレット（2026-11-16。音は今ある物の流用） */ offer:'foeSpit',hands:'foeRumble',reach:'foeThud',lightfall:'foeBeam',confuse:'foeHeavy',giveall:'foeHeavy',hourglass:'foeClang',
-    /* 礫の狩人（ヴェラ第二形態・2026-11-30。音は今ある物の流用） */ scuttle:'foeLunge',cage:'foeHeavy',stomp:'foeHeavy'};
+    /* 礫の狩人（ヴェラ第二形態・2026-11-30。音は今ある物の流用） */ scuttle:'foeLunge',cage:'foeHeavy',stomp:'foeHeavy',eyesweep:'foeBeam'};
   wrap('resolveBossMove',([e],r,o)=>{const s=o&&!o.follow&&BOSS_SFX[o.id];if(s)emit(s,where(e));},e=>e&&e.cast&&{id:e.cast.id,follow:!!e.cast.follow});   // 相方の構え（follow）は鳴らさない
   /* 溜め始め：ヒルは喉が鳴る（吸い込みは吸う音が溜めの間ずっと続く） */
   const CAST_SFX={gravel:'foeGurgle',venom:'foeGurgle',spawn:'foeGurgle',boulder:'foeGurgle',gulp:'foeInhale'};
@@ -117,7 +117,9 @@
     const id=FORM2_BGM[b.uniqueBoss];
     if(b.parts&&!b.form2)return id;
     try{A.musicPrefetch&&A.musicPrefetch(id);}catch{}
-    return null;
+    /* 第一形態の間は中ボス戦の曲（2026-12-03 ユーザー指定：ヴェラの第一形態に曲が無かった）。始め方は中ボスと同じ */
+    if(!fought.has(b)&&(b.revealed||Math.hypot(b.x-P.x,b.y-P.y)<=BOSS_NEAR))fought.add(b);
+    return fought.has(b)?'midboss':null;
   };
   const bgmWant=()=>{try{
     if(typeof _adSession!=='undefined'&&_adSession)return null;

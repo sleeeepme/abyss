@@ -49,7 +49,7 @@ const setup = `
   var give=(slot,id,v,extra)=>{ const it=S.hero.equip[slot]; it.aff=it.aff.filter(a=>a.t!=='tr');
     if(id) it.aff.push(Object.assign({t:'tr',id,nm:traitDef(id).nm,v,q:1},extra||{})); };
   var foe=W.enemies.find(e=>!e.boss && !e.dead);
-  foe.def=0; foe.st={};
+  foe.def=0; foe.st={}; foe.res={};   // 体質の耐性（2026-12-03）で整数の丸めが比を揺らさないよう、素の的にする
   P.x=foe.x+foe.r+0.8; P.y=foe.y;
   var hit=(hpFrac)=>{ foe.maxHp=1e6; foe.hp=1e6*hpFrac; foe.dead=false; foe.st={};
     const st=Object.assign({}, stats(S.hero), {crit:0});

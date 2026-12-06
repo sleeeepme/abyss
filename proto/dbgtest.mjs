@@ -279,7 +279,9 @@ R.dbgKinWeaponCap = await pg.evaluate(()=>{
 });
 
 R.dbgLinkFills = await pg.evaluate(()=>{
-  TH.run(3,{seed:5}); S.hero.link=0; updateHUD();
+  TH.run(3,{seed:5}); S.hero.link=0;
+  { const a=TH.ally(3,'knight',5); uniqueAllyName(a,party()); S.hero.party.push(a); }   // 総攻撃は仲間がいるときだけ撃てる
+  updateHUD();
   const hiddenBefore=!el('linkbtn').classList.contains('on');
   openDebug();
   const tap=()=>el('dbg-link').dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -291,7 +293,11 @@ R.dbgLinkFills = await pg.evaluate(()=>{
   const capped=S.hero.link===LINK.max;
   const hero=S.hero;
   try{ S.hero=null; tap(); }finally{ S.hero=hero; }
-  return {hiddenBefore,full,shown,closed,capped,ok:hiddenBefore && full && shown && closed && capped};
+  // 仲間がいなければ満タンにはなるが撃てず、ボタンも出ない
+  S.hero.party.length=0; S.hero.link=0; updateHUD(); openDebug(); tap();
+  const soloFills=S.hero.link===LINK.max, soloNotReady=linkReady()===false, soloHidden=!el('linkbtn').classList.contains('on');
+  return {hiddenBefore,full,shown,closed,capped,soloFills,soloNotReady,soloHidden,
+          ok:hiddenBefore && full && shown && closed && capped && soloFills && soloNotReady && soloHidden};
 });
 
 await done(b, errs, R);
