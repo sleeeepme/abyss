@@ -39,6 +39,19 @@ for(let i=0;i<N;i++){
   await pg.screenshot({path:`${dir}/f${String(i).padStart(3,'0')}.png`, clip});
   if(i===4) fs.copyFileSync(`${dir}/f004.png`,'output/dmg-still.png');
 }
+// 会心のバウンスを 1/3 速で（1/60 秒ごとに撮り、20fps で再生）
+const dir2='/tmp/dmgf2'; fs.rmSync(dir2,{recursive:true,force:true}); fs.mkdirSync(dir2,{recursive:true});
+for(let i=0;i<40;i++){
+  const c=await pg.evaluate((i)=>{
+    const f=window._foe; if(f){ f.x=P.x+1.6; f.y=P.y; f.hp=f.maxHp||9999; f.cd=9; f.vx=f.vy=0; } const ex=P.x+1.6, ey=P.y;
+    if(i===0){ W.pops=[]; pop(ex,ey-0.3,34,'#ffd06a','',true); }
+    if(i>0) TH.step(1/60);
+    P.vx=P.vy=0; draw();
+    return {x:Math.round(innerWidth/2+0.8*TS), y:Math.round(innerHeight/2-0.3*TS)};
+  }, i);
+  await pg.screenshot({path:`${dir2}/f${String(i).padStart(3,'0')}.png`, clip:{x:Math.max(0,c.x-90),y:Math.max(0,c.y-100),width:180,height:140}});
+}
 await b.close();
+execSync(`ffmpeg -y -loglevel error -framerate 20 -i ${dir2}/f%03d.png -vf "scale=720:-1:flags=neighbor,split[a][b];[a]palettegen[p];[b][p]paletteuse" output/dmg-crit-slow.gif`);
 execSync(`ffmpeg -y -loglevel error -framerate 20 -i ${dir}/f%03d.png -vf "scale=720:-1:flags=neighbor,split[a][b];[a]palettegen[p];[b][p]paletteuse" output/dmg-compare.gif`);
 console.log('ok');

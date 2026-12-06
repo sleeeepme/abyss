@@ -71,4 +71,58 @@ R.fallback = await pg.evaluate(()=>{
   W.pops=[]; pop(P.x,P.y,0,'#8fc7ff','⟡'); let n=0; const orig=window.dmgFontDraw; window.dmgFontDraw=function(t,x,y,c){ n++; return orig(t,x,y,c); };
   draw(); window.dmgFontDraw=orig; return {oldPathForUnknownMarks: n===0};
 });
+
+R.sizeSteps = await pg.evaluate(()=>{
+  const sc=Math.hypot(ctx.getTransform().a,ctx.getTransform().b)*((ctx===uictx)?UIL.k:1);
+  const base=dmgDotPx(sc);
+  const orig=CanvasRenderingContext2D.prototype.drawImage; let last=null;
+  CanvasRenderingContext2D.prototype.drawImage=function(img,x,y,w,h){ if(img&&img.width&&w) last=w/img.width; return orig.apply(this,arguments); };
+  const q=(crit,age)=>{ last=null; dmgFontDraw('10',100,100,'#fff',crit,age); return last; };
+  const out={base, normal:q(false,1), crit:q(true,1), normalEarly:q(false,0.01), critShrunk:q(true,0.01), critBig:q(true,0.07), critSettled:q(true,0.2)};
+  CanvasRenderingContext2D.prototype.drawImage=orig;
+  return {normalIsOneStepUp: out.normal===out.base+1, critIsOneStepAboveNormal: out.crit===out.normal+1,
+    normalNeverBounces: out.normalEarly===out.normal,
+    critBouncesThenReturns: out.critShrunk<out.crit && out.critBig>out.crit && out.critSettled===out.crit,
+    stepsAreIntegers: Object.values(out).every(Number.isInteger),
+    styleFlagsCrit: dmgPopStyle({v:9,c:'#ffd06a',mark:'',bold:true}).crit===true && dmgPopStyle({v:9,c:'#fff',mark:''}).crit===false};
+});
+R.critBounceInGame = await pg.evaluate(()=>{
+  TH.run(3,{seed:21}); setScreen('game'); TH.immortal(); TH.clearEnemies(); W.fx=[]; W.pops=[];
+  const seen=[]; const orig=window.dmgFontDraw;
+  window.dmgFontDraw=function(t,x,y,c,crit,age){ if(!_uiQ) seen.push({t,crit,age}); return orig.apply(this,arguments); };
+  pop(P.x+2,P.y,34,'#ffd06a','',true); pop(P.x+2,P.y,10,'#fff');
+  draw(); TH.step(0.07); draw(); window.dmgFontDraw=orig;
+  const c=seen.filter(k=>k.t==='34'), n=seen.filter(k=>k.t==='10');
+  return {critFlagPassed: c.length===2 && c.every(k=>k.crit===true), normalNotCrit: n.every(k=>k.crit===false),
+    ageAdvances: c.length===2 && c[0].age<0.02 && c[1].age>0.05 && c[1].age<0.1};
+});
+R.abyssDot = await pg.evaluate(async()=>{
+  await document.fonts.load('20px AbyssDot'); await document.fonts.load('20px BestTenDOT');
+  const faces=[...document.fonts].map(f=>f.family.replace(/['"]/g,''));
+  const css=[...document.styleSheets].flatMap(s=>{ try{ return [...s.cssRules].map(r=>r.cssText.slice(0,400)); }catch(e){ return []; } }).join('\n');
+  const w=(font,t)=>{ const x=document.createElement('canvas').getContext('2d'); x.font=font; return x.measureText(t).width; };
+  const fx=getComputedStyle(document.documentElement).getPropertyValue('--font-fx'), fn=getComputedStyle(document.documentElement).getPropertyValue('--font');
+  return {faceLoaded: faces.includes('AbyssDot') && document.fonts.check('20px AbyssDot'),
+    noSilkscreen: !faces.includes('Silkscreen') && !/Silkscreen/.test(css) && !/Silkscreen/.test(fx+fn),
+    fxStackStartsAbyssDot: /^"?AbyssDot"?/.test(fx.trim()) && /"BestTenDOT"/.test(fx),
+    advanceIsGlyphPlusOneDot: Math.abs(w('20px AbyssDot','0')-20*(5+1)*0.125)<0.01,
+    lowercaseIsUppercaseGlyph: w('20px AbyssDot','a')===w('20px AbyssDot','A') && w('20px AbyssDot','i')===w('20px AbyssDot','I'),
+    appliesToDigits: w('20px AbyssDot,serif','8')!==w('20px serif','8'),
+    kanaFallsToBestTen: w('20px "AbyssDot","BestTenDOT"','あ')===w('20px "BestTenDOT"','あ') && w('20px "AbyssDot","BestTenDOT"','あ')>0,
+    statUsesIt: /AbyssDot/.test(getComputedStyle(document.getElementById('stat')||document.body).fontFamily)};
+});
+R.canvasText = await pg.evaluate(async()=>{
+  await document.fonts.load('50px BestTenDOT');
+  const en=pxGlyphGrid('LV.12','en'), lower=pxGlyphGrid('lv.12','en'), kana=pxGlyphGrid('攻撃','dot');
+  const mix=fxParts('+5 攻撃'), mixBm=fxBitmap('+5 攻撃','#fff');
+  const calls=[]; const orig=window.fxTextDraw; window.fxTextDraw=function(t){ const r=orig.apply(this,arguments); calls.push([t,r]); return r; };
+  TH.run(3,{seed:21}); setScreen('game'); TH.immortal(); W.fx=[]; W.pops=[]; lvTextFx(); lvGainFx(S.hero,Object.assign({},stats(S.hero),{atk:0,maxHp:0,def:0}));
+  W.pops.push({x:P.x,y:P.y-1,txt:'+5 EXP',c:'#e5d18c',life:1.1,max:1.1,reward:true});
+  for(let i=0;i<8;i++){ TH.step(0.1); draw(); }
+  window.fxTextDraw=orig;
+  return {enGrid: !!en && en.bot-en.top===6 && en.bot===kana.bot, lowerSame: !!lower && lower.cols===en.cols,
+    mixedRuns: mix.length===3 && mix[0][1]==='en' && mix[1][1]==='dot' || (mix.length===2 && mix[0][1]==='en' && mix[1][1]==='dot'), mixedBitmap: !!mixBm,
+    levelUpUsesDotFont: calls.some(([t,r])=>t==='L'&&r), gainRowsUseIt: calls.some(([t,r])=>/攻撃|HP/.test(t)&&r), expUsesIt: calls.some(([t,r])=>t==='+5 EXP'&&r),
+    noSilkscreenInCanvas: !/Silkscreen/.test(FX_FONT) && PXFONTS.en.fam==='AbyssDot'};
+});
 await done(b, errs, R);
