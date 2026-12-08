@@ -1,0 +1,25 @@
+/* HPの白い減少分・回復と経験値の伸び＋発光をコマ撮りする（_giflunge.mjs と同じ作り）。出力先は引数 */
+import { chromium } from 'playwright'; import {install} from './_h.mjs';
+const b=await chromium.launch({args:['--allow-file-access-from-files']});
+const ctx=await b.newContext({viewport:{width:390,height:500}, deviceScaleFactor:2, hasTouch:true, isMobile:true});
+const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
+await pg.clock.install();
+await pg.goto('file://'+process.cwd()+'/proto/index.html'); await pg.clock.runFor(500);
+await pg.clock.pauseAt(new Date(Date.now()+2000));
+await install(pg);
+await pg.evaluate(()=>{ S.debug={on:true,god:false}; TH.run(3,{seed:4}); setScreen('game');
+  const a=TH.ally(3,'warrior',5); S.hero.party=[a]; a.x=P.x-1.3; a.y=P.y; a.iframe=0;
+  const e=W.enemies.find(x=>!x.boss); W.enemies=[e]; e.x=P.x+1.6; e.y=P.y; e.ms=0; e.atk=0; e.revealed=true;
+  P.atkCd=99; P.invuln=1e9; window._q={a,e}; });
+const out=process.argv[2]; let f=0;
+const shot=async n=>{ for(let i=0;i<n;i++){ await pg.clock.runFor(33);
+  await pg.evaluate(()=>{ P.atkCd=99; W.pops.length=0; for(const x of S.hero.party) x.atkCd=99; _q.e.atkCd=99; });
+  await pg.screenshot({path:`${out}/f${String(f++).padStart(3,'0')}.png`}); } };
+await shot(8);
+await pg.evaluate(()=>{ const st=stats(S.hero); S.hero.hpNow=Math.round(st.maxHp*.55);
+  _q.a.hpNow=Math.round(allyStats(_q.a).maxHp*.5); _q.e.hp=Math.round(_q.e.maxHp*.45); });
+await shot(36);
+await pg.evaluate(()=>{ const st=stats(S.hero); S.hero.hpNow=st.maxHp; _q.a.hpNow=allyStats(_q.a).maxHp;
+  S.hero.xp=Math.floor(xpNeed(S.hero.lv)*.7); });
+await shot(36);
+console.log('frames',f,errs.slice(0,3)); await b.close();

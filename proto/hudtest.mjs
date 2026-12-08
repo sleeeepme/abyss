@@ -864,6 +864,41 @@ R.artRenameIgnoresGameShortcuts = await pg.evaluate(()=>{
      ・放っておけば赤に追い付く（白が残りっぱなしだと、次の被弾が読めない）
      ・回復したら即座に畳む（白が「満タンとの差」になると被弾の重さが読めない）
    時間は _drawDt を直に入れて送る——実時間で待つとテストが不安定になる。 */
+/* 2026-12-08 ユーザー指定：敵味方のHPも減った分を白で残し、HP・経験値は増えたら伸びて光る（barFx）。 */
+R.barFx = await pg.evaluate(()=>{
+  TH.run(1,{seed:31}); TH.floor(3);
+  const w = id => parseFloat(document.getElementById(id).style.width);
+  const st=stats(S.hero);
+  S.hero.hpNow=st.maxHp*0.4; for(let i=0;i<60;i++){ _drawDt=0.1; updateHUD(); }
+  // 回復：一瞬では満ちず、伸びている間は光る
+  S.hero.hpNow=st.maxHp; _drawDt=0.016; updateHUD();
+  const riseFill=w('hpfill'), riseGlow=document.getElementById('hpfill').style.boxShadow;
+  for(let i=0;i<20;i++){ _drawDt=0.05; updateHUD(); }
+  const riseDone=w('hpfill');
+  for(let i=0;i<20;i++){ _drawDt=0.05; updateHUD(); }
+  const glowGone=document.getElementById('hpfill').style.boxShadow;
+  // 経験値：増えたら伸びて光る。レベルが上がったら端まで伸びて折り返す
+  S.hero.xp=0; for(let i=0;i<5;i++){ _drawDt=0.1; updateHUD(); }
+  S.hero.xp=Math.floor(xpNeed(S.hero.lv)*0.5); _drawDt=0.016; updateHUD();
+  const xpRise=w('xpfill'), xpGlow=document.getElementById('xpfill').style.boxShadow;
+  for(let i=0;i<30;i++){ _drawDt=0.05; updateHUD(); }
+  const xpDone=w('xpfill');
+  // 敵：初回の被弾から白が出て、しばらくして詰まる
+  const e={hp:100,maxHp:100};
+  barFx(e,'hp',1,{init:1}); _drawDt=0.016;
+  const b1=barFx(e,'hp',0.6,{init:1});
+  const g1=b1.ghost, s1=b1.shown;
+  for(let i=0;i<40;i++){ _drawDt=0.1; barFx(e,'hp',0.6); }
+  const g2=barFx(e,'hp',0.6).ghost;
+  const r={riseFill, riseGlow, riseDone, glowGone, xpRise, xpGlow, xpDone, g1, s1, g2,
+    healAnimates: riseFill<95 && !!riseGlow && riseDone>99.5,
+    glowFades: !glowGone,
+    xpAnimates: xpRise<45 && !!xpGlow && Math.abs(xpDone-50)<3,
+    enemyGhost: g1>0.99 && Math.abs(s1-0.6)<1e-6 && Math.abs(g2-0.6)<0.01};
+  r.ok=r.healAnimates && r.glowFades && r.xpAnimates && r.enemyGhost;
+  return r;
+});
+
 R.hpGhost = await pg.evaluate(()=>{
   TH.run(1,{seed:31}); TH.floor(3);
   const w = id => parseFloat(document.getElementById(id).style.width);
@@ -892,7 +927,7 @@ R.hpGhost = await pg.evaluate(()=>{
   const whiteShowsLoss = hitGhost > hitFill+5;
   const holdsAMoment   = Math.abs(holdGhost-hitGhost)<0.5;
   const catchesUp      = Math.abs(settled-hitFill)<1;
-  const healSnaps      = Math.abs(healedGhost-healedFill)<0.5;
+  const healSnaps      = Math.abs(healedGhost-healedFill)<0.5;   // 回復は帯が伸びる（barFx）が、白は残らない
   return {fullGhost, hitFill, hitGhost, holdGhost, settled, healedGhost, healedFill,
           startsFull, whiteShowsLoss, holdsAMoment, catchesUp, healSnaps,
           ok: startsFull && whiteShowsLoss && holdsAMoment && catchesUp && healSnaps};

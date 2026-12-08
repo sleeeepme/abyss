@@ -461,7 +461,7 @@
   #bars{flex:1;max-width:230px}
   /* ドットの画面なので、ゲージの角は丸めない（丸めるとそこだけ解像度が違って見える） */
   .bar{height:8px;background:#1b2029;border:1px solid var(--line);overflow:hidden;margin-bottom:4px;position:relative}
-  .bar>i{display:block;height:100%;transition:width .12s linear}
+  .bar>i{display:block;height:100%}   /* 伸び縮みは barFx が毎フレーム描く（CSS遷移は掛けない） */
   #hpfill{background:var(--hp);position:relative}
   /* 受けたダメージを白で残す帯。HPバーの**裏**に敷いて、減った直後だけ
      赤より右に食み出して見える（＝食み出している白が、今さっき失った分）。
@@ -487,9 +487,10 @@
   #dsub{font-size:14px}   /* SP / G の行 12→14（2026-11-25 ユーザー指定 +2）。層の名前（.zn）は12のまま */
   #bossbar{position:absolute;left:50%;transform:translateX(-50%);
     top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:66%;display:none;text-align:center}
-  #bossbar .bl{height:9px;background:#1b2029;border:1px solid #4a2523;overflow:hidden}
+  #bossbar .bl{height:9px;background:#1b2029;border:1px solid #4a2523;overflow:hidden;position:relative}
   #bossbar .bl>i{display:block;height:100%;background:linear-gradient(90deg,#c4433f,#e0803f);
-    width:100%;transition:width .12s linear}
+    width:100%;position:relative}
+  #bossbar .bl>#bossghost{position:absolute;left:0;top:0;background:#fff}   /* 失った分の白（barFx） */
   #bossbar span{font-size:12px;font-weight:700;color:#e0a090;letter-spacing:.06em}
   #bossbar #bossparts{margin-left:8px;color:#c8bca4;letter-spacing:.12em}
   /* 崩しゲージ。HPの下の細い1本。8割で点滅、崩れている間は残り時間の帯に変わる */
@@ -1237,7 +1238,7 @@
     </div>
     <div id="depth"><b id="dnum">1F</b><span id="dsub"></span></div>
   </div>
-  <div id="bossbar"><div class="bl"><i id="bossfill"></i></div><div class="bk" id="bossbk"><i id="bossbrk"></i></div><span id="bossname"></span><span id="bossparts"></span></div>
+  <div id="bossbar"><div class="bl"><i id="bossghost"></i><i id="bossfill"></i></div><div class="bk" id="bossbk"><i id="bossbrk"></i></div><span id="bossname"></span><span id="bossparts"></span></div>
   <div id="trialbar"><div class="bl"><i id="trialfill"></i></div><span id="trialname"></span></div>
   <div id="partybar"></div>
   <div id="gravehint"></div>
@@ -20757,12 +20758,9 @@ function draw(){
       /* 頭上のHP帯も伏せる。幻は湧いた直後が満タンなので、
          既に削れている本体だけが帯を出していると、殴る前に本体が割れる。
          本体のHPは上の #bossbar に出ているので、情報としては失われない。 */
-      if(e.hp<e.maxHp && !disg){
-        const hpf=e.hp/e.maxHp;
-        uiLater(()=>{
-          ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(sx-R,sy+visTop-9,R*2,3.5);
-          ctx.fillStyle='#e05a52'; ctx.fillRect(sx-R,sy+visTop-9,R*2*hpf,3.5);
-        });
+      const eB = disg ? null : barFx(e, 'hp', clamp(e.hp/e.maxHp,0,1), {init:1});   // 初回は満タンから減ったことにする
+      if(eB && (e.hp<e.maxHp || eB.glow>0.01)){
+        uiLater(()=>drawFxBar(sx-R, sy+visTop-9, R*2, 3.5, '#e05a52', eB));
       }
       /* 崩れ（BREAK!）・ダウン中の印：頭の上を星が3つ回る（2026-11-30 ユーザー指定「ブレイク・ダウンしている敵が分かるように」）。
          2体いるブレヒトでも、どちらが崩れているかが絵の上で分かる。HP帯の上に出す */
@@ -20898,8 +20896,7 @@ function draw(){
          「急げ」という状況そのものが伝わらない（気づかないうちに消えて終わる）。 */
       if(a.awake){
         const mx=allyStats(a).maxHp;
-        ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(sx-R,sy-R-9,R*2,3.5);
-        ctx.fillStyle=j.col; ctx.fillRect(sx-R,sy-R-9,R*2*clamp(a.hpNow/mx,0,1),3.5);
+        drawFxBar(sx-R, sy-R-9, R*2, 3.5, j.col, barFx(a, 'hp', clamp(a.hpNow/mx,0,1)));
         if(a.tgt){
           ctx.globalAlpha=0.55+0.35*Math.sin(performance.now()/180);
           iconMark('swords', sx, sy-R-TS*0.46, TS*0.52);
@@ -20916,7 +20913,7 @@ function draw(){
     }else{
       const mx=allyStats(a).maxHp;
       // 描くのは後回し（誰のキャラ絵にも踏まれない位置＝全員描き終えたあと）
-      if(!(aDrop && aDrop.k!=null)) allyBars.push({sx, sy, R, col:j.col, pct:clamp(a.hpNow/mx,0,1)});   // 落ちている間は帯を出さない
+      if(!(aDrop && aDrop.k!=null)) allyBars.push({sx, sy, R, col:j.col, b:barFx(a, 'hp', clamp(a.hpNow/mx,0,1))});   // 落ちている間は帯を出さない
       /* **加入済みの名前は出さない。**
          上のパーティ帯とステータス画面に同じ物が出ているので、
          足元の文字は情報を増やさずに盤面だけを埋めていた。
@@ -21574,8 +21571,7 @@ function draw(){
   allyBars.forEach(bar=>{
     const x=Math.round(bar.sx-bar.R), y=Math.round(bar.sy-bar.R-9);
     const w=Math.round(bar.R*2), h=4;
-    ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(x,y,w,h);
-    ctx.fillStyle=bar.col; ctx.fillRect(x,y,Math.round(w*bar.pct),h);
+    drawFxBar(x,y,w,h,bar.col,bar.b);
     ctx.strokeStyle='#000'; ctx.lineWidth=1;
     ctx.strokeRect(x-.5,y-.5,w+1,h+1);
   });
@@ -23062,24 +23058,62 @@ function drawMinimap(){
    回復ぶんまで白く残すと、白が「減った量」ではなく「満タンとの差」になり、
    一番知りたい被弾の重さが読めなくなる。
    連続で殴られている間は止め直すので、白はそのぶん伸びて溜まっていく。 */
-const HP_GHOST_HOLD = 0.35;   // 減った直後、白いまま止めておく秒数
-const HP_GHOST_RATE = 22;     // そのあと詰める速さ（%/秒の下限。差が大きいほど速くなる）
-let _hpGhostPct = 100;        // 白い帯の今の幅（%）
-let _hpGhostHold = 0;         // 止めておく残り秒数
-let _hpLastPct  = 100;        // 前フレームのHP（%）。減った瞬間の検出だけに使う
-function updateHpGhost(curPct){
-  // 減った瞬間（このフレームで下がった）なら、止める時間を取り直す
-  if(curPct < _hpLastPct - 0.01) _hpGhostHold = HP_GHOST_HOLD;
-  _hpLastPct = curPct;
-  if(curPct >= _hpGhostPct - 0.01){
-    _hpGhostPct = curPct; _hpGhostHold = 0;      // 回復・全快・代替わり：白は残さない
-  }else if(_hpGhostHold > 0){
-    _hpGhostHold -= _drawDt;                     // まだ見せている最中
-  }else{
-    const gap=_hpGhostPct-curPct;
-    _hpGhostPct = Math.max(curPct, _hpGhostPct - (HP_GHOST_RATE + gap*3)*_drawDt);
+/* 2026-12-08 ユーザー指定「敵味方ダメージ時にどれくらい食らったか分かるように、減少分は一度白くして、
+   少し経ったら白い部分が現在値まで減る。HP・経験値は増えたらアニメで増やして少し発光」。
+   主人公だけだった白い帯を、仲間・敵・ボスのHPバーにも同じ仕組みで出す（barFx）。
+   ・減った：赤（色の帯）は即座に現在値へ。白は BAR_GHOST_HOLD 秒止まってから詰める。
+   ・増えた：帯は BAR_RISE_K の速さで滑らかに伸び、伸びている間と伸び切ってから BAR_GLOW_SEC 秒光る。
+   値は 0〜1 の割合。経験値だけは「Lv＋割合」を渡すので、レベルが上がると端まで伸びて折り返す。 */
+const BAR_GHOST_HOLD = 0.45;  // 減った直後、白いまま止めておく秒数
+const BAR_GHOST_RATE = 0.22;  // そのあと詰める速さ（割合/秒の下限。差が大きいほど速くなる）
+const BAR_RISE_K     = 7;     // 増えるときに追いつく速さ（指数。7で約0.4秒）
+const BAR_RISE_MIN   = 0.35;  // 増える速さの下限（割合/秒）。残りがわずかでも止まって見えない
+const BAR_GLOW_SEC   = 0.55;  // 伸び切ってから光が消えるまでの秒数
+const _barFx = new WeakMap();
+function barFx(obj, ch, cur, o={}){
+  let m=_barFx.get(obj); if(!m){ m={}; _barFx.set(obj,m); }
+  let b=m[ch];
+  if(!b){ const v0 = o.init ?? cur; b=m[ch]={shown:v0, ghost:v0, last:v0, hold:0, glow:0}; }
+  const dt=Math.min(0.25, _drawDt||0);          // 1本につき1フレーム1回呼ぶ
+  if(cur < b.last-1e-5){                       // 減った瞬間：白をそこに残して、止める時間を取り直す
+    if(!o.noGhost) b.ghost=Math.max(b.ghost, b.shown, b.last);
+    b.shown=Math.min(b.shown,cur); b.hold=BAR_GHOST_HOLD;
   }
-  return _hpGhostPct;
+  b.last=cur;
+  if(b.shown < cur){                           // 増えている：滑らかに伸ばして光らせる
+    b.shown=Math.min(cur, b.shown + Math.max(BAR_RISE_MIN, (cur-b.shown)*BAR_RISE_K)*dt);
+    b.glow=1;
+  }else{
+    b.shown=cur;
+    b.glow=Math.max(0, b.glow-dt/BAR_GLOW_SEC);
+  }
+  if(o.noGhost || b.ghost<=b.shown){ b.ghost=b.shown; b.hold=0; }
+  else if(b.hold>0) b.hold-=dt;
+  else{ const gap=b.ghost-b.shown; b.ghost=Math.max(b.shown, b.ghost-(BAR_GHOST_RATE+gap*3)*dt); }
+  return b;
+}
+/* キャンバスに描くHP帯（仲間・敵）。下地→白（失った分）→色（今の値）→発光の順。 */
+function drawFxBar(x,y,w,h,col,b){
+  ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(x,y,w,h);
+  const gw=Math.round(w*clamp(b.ghost,0,1)), sw=Math.round(w*clamp(b.shown,0,1));
+  if(gw>sw){ ctx.fillStyle='#fff'; ctx.fillRect(x+sw,y,gw-sw,h); }
+  if(b.glow>0.01){
+    ctx.save(); ctx.globalAlpha=0.40*b.glow; ctx.fillStyle=col;
+    ctx.fillRect(x-2,y-2,sw+4,h+4);              // 2px外へ滲ませる（仲間の帯は黒枠が1px乗るので2px）
+    ctx.restore();
+  }
+  ctx.fillStyle=col; ctx.fillRect(x,y,sw,h);
+  if(b.glow>0.01){
+    ctx.save(); ctx.globalAlpha=0.55*b.glow; ctx.fillStyle='#fff'; ctx.fillRect(x,y,sw,h); ctx.restore();
+  }
+}
+/* DOMのゲージ（主人公のHP・経験値・ボス）の発光 */
+function barGlowCss(e, b, rgb){
+  const k=b.glow;
+  const v = k>0.01 ? '0 0 '+(3+8*k).toFixed(1)+'px rgba('+rgb+','+(0.85*k).toFixed(2)+')' : '';
+  if(e.style.boxShadow!==v) e.style.boxShadow=v;
+  const f = k>0.01 ? 'brightness('+(1+0.6*k).toFixed(2)+')' : '';
+  if(e.style.filter!==f) e.style.filter=f;
 }
 
 /* 「ここでステータスを開くと…」の吹き出し（2026-12-04 ユーザー指摘で2点直した）
@@ -23135,9 +23169,10 @@ function updateHUD(){
      弱点・耐性は一旦しまう。属性の見せ方は図鑑で引ける形が残っている。
      常に非表示で固定なので、初期化時に一度だけ消せば足りる（initHudOnce 参照）。 */
   const hpPct = clamp(S.hero.hpNow/st.maxHp*100,0,100);
-  hset('hpfill.w', hpPct+'%', v=>el('hpfill').style.width=v);
+  const hpB = barFx(S.hero, 'hp', hpPct/100);
+  hset('hpfill.w', (hpB.shown*100).toFixed(2)+'%', v=>el('hpfill').style.width=v);
   // 赤の裏に敷いた白。食み出している分が「今さっき失った量」になる
-  hset('hpghost.w', updateHpGhost(hpPct).toFixed(1)+'%', v=>el('hpghost').style.width=v);
+  hset('hpghost.w', (hpB.ghost*100).toFixed(2)+'%', v=>el('hpghost').style.width=v);
   /* レベルアップ直後だけHPバーが光る。バーが一気に満ちる瞬間と重ねることで、
      「上がった」と「全快した」を1つの出来事として見せる。 */
   if(_lvFlash>0){
@@ -23145,10 +23180,15 @@ function updateHUD(){
     const k=_lvFlash;
     el('hpfill').style.boxShadow='0 0 '+(4+14*k).toFixed(1)+'px rgba(255,208,106,'+(0.9*k).toFixed(2)+')';
     el('hpfill').style.background = k>0.02 ? '#ffd06a' : '';
-  }else if(el('hpfill').style.boxShadow){
-    el('hpfill').style.boxShadow=''; el('hpfill').style.background='';
+  }else{
+    if(el('hpfill').style.background) el('hpfill').style.background='';
+    barGlowCss(el('hpfill'), hpB, '255,120,110');      // 回復で伸びるあいだ光る
   }
-  hset('xpfill.w', clamp(S.hero.xp/xpNeed(S.hero.lv)*100,0,100)+'%', v=>el('xpfill').style.width=v);
+  // 経験値は Lv＋割合を渡す。上がったときは端まで伸びてから折り返す
+  const xpB = barFx(S.hero, 'xp', S.hero.lv + clamp(S.hero.xp/xpNeed(S.hero.lv),0,1), {noGhost:true});
+  const xpShown = xpB.shown - Math.floor(xpB.shown + 1e-6);
+  hset('xpfill.w', (clamp(xpShown,0,1)*100).toFixed(2)+'%', v=>el('xpfill').style.width=v);
+  barGlowCss(el('xpfill'), xpB, '150,200,255');
   /* 潜っている最中に読むのは「あと何発耐えられるか」だけ。
      ATK / DEF / MF は戦闘中に見て動きが変わる数字ではなく、
      ステータス画面で腰を据えて見るもの。ここから外して1行に収めた。 */
@@ -23244,7 +23284,10 @@ function updateHUD(){
   const bb=el('bossbar');
   hset('bossbar.disp', boss?'block':'none', v=>bb.style.display=v);
   if(boss){
-    hset('bossfill.w', clamp(boss.hp/boss.maxHp*100,0,100)+'%', v=>el('bossfill').style.width=v);
+    const bB = barFx(boss, 'hp', clamp(boss.hp/boss.maxHp,0,1));
+    hset('bossfill.w', (bB.shown*100).toFixed(2)+'%', v=>el('bossfill').style.width=v);
+    hset('bossghost.w', (bB.ghost*100).toFixed(2)+'%', v=>el('bossghost').style.width=v);
+    barGlowCss(el('bossfill'), bB, '255,150,90');
     hset('bossname.t', boss.name, v=>el('bossname').textContent=v);
     /* 崩し。崩れている間は「残り時間」が減っていく帯（ゲージは起きてから溜め直し） */
     const bdn = boss.broken>0, bmx = boss.brkMax||1;
