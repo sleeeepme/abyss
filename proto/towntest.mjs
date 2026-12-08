@@ -248,10 +248,10 @@ R.forgeCloseReachable = await pg.evaluate(()=>{
   const hits = !!(top && btn.contains(top));
   // 値は畳む**前**に読む（畳んだあとは display:none で全部 0 になる）
   const contentH=box.scrollHeight, boxH=box.clientHeight;
-  const scrollable = contentH > boxH+1;
+  // 「閉じる」は下に固定になった（2026-12-04）ので、中身が画面に収まってもはみ出しても押せることだけを見る
   el('m-forge').classList.remove('on');
-  return {contentH, boxH, scrollable, onScreen, hits,
-          ok: onScreen && hits && scrollable};
+  return {contentH, boxH, overflowPx: contentH-boxH, onScreen, hits,
+          ok: onScreen && hits};
 });
 
 /* ================= 5. 広場の演出 =================

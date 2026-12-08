@@ -11,6 +11,7 @@ import path from 'path';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 const DEPTHS = arg('depths', '1,2,3,4,5,10,15,20,25,30,35,40,45,49').split(',').map(Number);
 const SEEDS = +arg('seeds', 12);
+const LVADD = +arg('lvadd', 0);   // 想定Lvに足す（10Fのヴェラを倒した直後は 階+2 程度）
 /* SP の想定は階に対して折れ線（段差にすると、段が変わる階で「急に強くなって雑魚が柔らかく見える」だけの谷ができる）。
    4F まで 0／5F 130／10F 300／20F 450／30F 以降 1500（_balance.mjs の最上段）。間は直線。 */
 const spAt = d => { const k = [[4, 0], [5, 130], [10, 300], [20, 450], [30, 1500]];
@@ -27,7 +28,7 @@ const out = [];
 const mulNow = {}; for (const d of DEPTHS) mulNow[d] = await pg.evaluate(d => mobHpMulAt(d), d);
 const mobHpMulNow = d => mulNow[d];
 for (const d of DEPTHS) {
-  const sp = spAt(d), lv = Math.max(1, d <= 5 ? d : Math.round(d * 1.0));
+  const sp = spAt(d), lv = Math.max(1, (d <= 5 ? d : Math.round(d * 1.0)) + (d >= 6 ? LVADD : 0));
   const rows = [];
   for (let s = 0; s < SEEDS; s++) {
     const r = await pg.evaluate(({ seed, d, sp, lv }) => {
