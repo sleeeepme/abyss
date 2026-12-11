@@ -417,10 +417,13 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
      ・iOS は要素ごとに操作での再生開始が要るので、解錠と同じ指の操作の中で play() を呼ぶ（musicKick）
      ・file:// で開いたときは Web Audio に繋がない（別オリジン扱いで無音になる）。要素の音量で代わりにする（buf の曲も el で鳴らす） */
   const TRACKS={
-    hub:  {src:'assets/bgm/hub_beyond_the_stone_gate.mp3', gain:1},     // 拠点「Beyond the Stone Gate」
-    stone:{src:'assets/bgm/stone_the_forgotten_archway.mp3', gain:1},   // 石の層「The Forgotten Archway」
-    sump: {src:'assets/bgm/sump_tides_of_the_sunken_hall.mp3', gain:1},   // 水の層「Tides of the Sunken Hall」（2026-11-25）
-    root: {src:'assets/bgm/root_roots_beneath_the_stone.mp3', gain:1},    // 根の層「Roots Beneath the Stone」（2026-11-25。頭の無音 0.33秒は詰めてある）
+    hub:         {src:'assets/bgm/hub_beyond_the_stone_gate.mp3', gain:1},     // 拠点「Beyond the Stone Gate」
+    stone:       {src:'assets/bgm/stone_the_forgotten_archway.mp3', gain:1, syncGroup:'stone', syncFade:.95},   // 石の層「The Forgotten Archway」
+    stone_battle:{src:'assets/bgm/stone_the_forgotten_archway_battle.mp3', gain:1, syncGroup:'stone', syncFade:.45}, // 石の層・戦闘版（探索版とタイミング同期）
+    sump:        {src:'assets/bgm/sump_tides_of_the_sunken_hall.mp3', gain:1, syncGroup:'sump', syncFade:.95},   // 水の層「Tides of the Sunken Hall」（2026-11-25）
+    sump_battle: {src:'assets/bgm/sump_tides_of_the_sunken_hall_battle.mp3', gain:1, syncGroup:'sump', syncFade:.45}, // 水の層・戦闘版（探索版とタイミング同期）
+    root:        {src:'assets/bgm/root_roots_beneath_the_stone.mp3', gain:1, syncGroup:'root', syncFade:.95},    // 根の層「Roots Beneath the Stone」（2026-11-25。頭の無音 0.33秒は詰めてある）
+    root_battle: {src:'assets/bgm/root_roots_beneath_the_stone_battle.mp3', gain:1, syncGroup:'root', syncFade:.45}, // 根の層・戦闘版（探索版とタイミング同期）
     mallet:{src:'assets/bgm/boss30_sanctum_of_iron_and_stone.mp3', gain:1, restart:true},   // 施しのマレット戦（30F）「Sanctum of Iron and Stone」（2026-11-25。戦いのたびに頭から）
     midboss:{src:'assets/bgm/midboss_the_weight_of_stone.mp3', gain:1, restart:true}, // 5階ごとの中ボス戦「The Weight of Stone」（頭の無音は詰めてある。戦いのたびに頭から）
     /* ヴェラ第二形態「Strike of the Stone Giant」。元の曲は 160BPM で、53.75秒〜119.75秒（176拍＝44小節）が
@@ -428,20 +431,38 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
        曲の終わり（119.75秒より後の変奏と締め）は使わない。 */
     vera2:{src:'assets/bgm/vera2_strike_of_the_stone_giant.mp3', gain:1, restart:true, fadeIn:.35, loop:[53.751, 119.751]},
   };
-  const FADE_IN=1.2,FADE_OUT=.8,RESTART_AFTER=30;
+  const FADE_IN=1.2,FADE_OUT=.8,RESTART_AFTER=30,SYNC_DRIFT_MAX=.04;
   let mWant=null,mFault='';const players={};
   function musicLevel(id){return settings.enabled&&!externalMutes.size?settings.music*(TRACKS[id]?.gain??1):0;}
   function musicCanPlay(){return !!mWant&&settings.enabled&&!externalMutes.size&&!document.hidden&&settings.music>0&&!!ctx&&ctx.state==='running';}
   const useEl=t=>!t.loop||location.protocol==='file:'||!ctx||typeof fetch!=='function';
+  const syncSiblings=id=>{const g=TRACKS[id]?.syncGroup;return g?Object.keys(TRACKS).filter(k=>k!==id&&TRACKS[k].syncGroup===g):[];};
+  function syncAlign(target,leader,force=false){
+    if(!target||!leader||target.kind!=='el'||leader.kind!=='el'||!target.el||!leader.el)return;
+    const lt=leader.el.currentTime;if(!Number.isFinite(lt))return;
+    const dur=target.el.duration, pos=Number.isFinite(dur)&&dur>0?(lt%dur):lt;
+    if(target.el.readyState>=1&&(force||Math.abs((target.el.currentTime||0)-pos)>SYNC_DRIFT_MAX)){
+      try{target.el.currentTime=pos;}catch{}
+    }
+  }
   function player(id){
     if(players[id])return players[id];
     const t=TRACKS[id];if(!t)return null;
     const p={id,kind:useEl(t)?'el':'buf',el:null,node:null,gain:null,pauseT:0,stoppedAt:0,suspended:false,
-             buf:null,loading:null,src:null,t0:0,offset:0,playing:false};
+             buf:null,loading:null,src:null,t0:0,offset:0,playing:false,targetVol:0};
     if(ctx&&location.protocol!=='file:'){p.gain=ctx.createGain();p.gain.gain.value=0;p.gain.connect(master);}
     if(p.kind==='el'){
       const el=p.el=new Audio();el.loop=true;el.preload='auto';el.src=t.src;el.setAttribute('playsinline','');
       el.addEventListener('error',()=>{mFault='BGMを読み込めません：'+id;});
+      if(t.syncGroup){
+        const alignSilent=()=>{
+          const leader=mWant&&mWant!==id&&TRACKS[mWant]?.syncGroup===t.syncGroup?players[mWant]:null;
+          const vol=p.gain?p.gain.gain.value:(p.el?p.el.volume:0);
+          if(leader&&isPlaying(leader)&&(p.targetVol||0)<.005&&vol<.005)syncAlign(p,leader,false);
+        };
+        el.addEventListener('loadedmetadata',alignSilent);
+        el.addEventListener('playing',alignSilent);
+      }
       if(p.gain){try{p.node=ctx.createMediaElementSource(el);p.node.connect(p.gain);}catch{p.node=null;p.gain.disconnect();p.gain=null;}}
       if(!p.gain)el.volume=0;
     }
@@ -461,8 +482,12 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
     let x=ctx.currentTime-p.t0;if(x>=le)x=ls+(x-ls)%(le-ls);return x;
   }
   const isPlaying=p=>p.kind==='el'?!p.el.paused:p.playing;
-  function startP(p,fromHead){
-    if(p.kind==='el'){if(fromHead)try{p.el.currentTime=0;}catch{}const r=p.el.play();if(r&&r.catch)r.catch(()=>{});return;}
+  function startP(p,fromHead,syncLeader=null){
+    if(p.kind==='el'){
+      if(syncLeader)syncAlign(p,syncLeader,true);
+      else if(fromHead)try{p.el.currentTime=0;}catch{}
+      const r=p.el.play();if(r&&r.catch)r.catch(()=>{});return;
+    }
     if(!p.buf){bufLoad(p);return;}                           // 解き終わったら musicSync がもう一度呼ばれる
     const t=TRACKS[p.id],off=fromHead?0:p.offset,s=ctx.createBufferSource();
     s.buffer=p.buf;s.loop=true;s.loopStart=t.loop[0];s.loopEnd=Math.min(t.loop[1],p.buf.duration);s.connect(p.gain);
@@ -473,37 +498,94 @@ foeFoam:{p:[[[0,.06,392,8,1,.5,0,{to:784}],[.14,.05,523,7,1,.5,0,{to:988}],[.27,
     if(p.src){p.offset=bufPos(p);try{p.src.stop();}catch{}try{p.src.disconnect();}catch{}p.src=null;}p.playing=false;
   }
   function musicRamp(p,to,sec){
+    p.targetVol=to;
     if(p.gain){const now=ctx.currentTime;p.gain.gain.cancelScheduledValues(now);p.gain.gain.setValueAtTime(p.gain.gain.value,now);p.gain.gain.linearRampToValueAtTime(to,now+sec);}
     else if(p.el)p.el.volume=Math.max(0,Math.min(1,to*settings.master));
   }
   function musicHalt(p,hard){
     clearTimeout(p.pauseT);p.pauseT=0;if(!isPlaying(p))return;
-    const end=()=>{p.pauseT=0;if(musicCanPlay()&&mWant===p.id)return;stopP(p);
+    const end=()=>{p.pauseT=0;const g=mWant?TRACKS[mWant]?.syncGroup:null;
+      if(musicCanPlay()&&(mWant===p.id||(g&&TRACKS[p.id]?.syncGroup===g)))return;
+      stopP(p);
       p.suspended=hard;if(!hard){p.stoppedAt=performance.now();if(p.kind==='buf')p.buf=null;}   // 解いた音は重いので、ほんとうに止めたら手放す
-      if(p.gain&&ctx)p.gain.gain.setValueAtTime(0,ctx.currentTime);};
+      p.targetVol=0;if(p.gain&&ctx)p.gain.gain.setValueAtTime(0,ctx.currentTime);};
     if(hard){end();return;}
     musicRamp(p,0,FADE_OUT);p.pauseT=setTimeout(end,FADE_OUT*1000+50);
   }
   function musicSync(){
     const can=musicCanPlay(),hard=document.hidden||!ctx||ctx.state!=='running';
-    for(const id in players)if(!(can&&id===mWant))musicHalt(players[id],hard);
+    const wantGroup=can&&mWant?TRACKS[mWant]?.syncGroup:null;
+    const syncFade=wantGroup?(TRACKS[mWant]?.syncFade||.55):null;
+    let activeSib=null;
+    for(const id in players){
+      if(can&&id===mWant)continue;
+      if(wantGroup&&TRACKS[id]?.syncGroup===wantGroup){
+        const sib=players[id];
+        clearTimeout(sib.pauseT);sib.pauseT=0;
+        if(isPlaying(sib)){
+          if(!activeSib||(sib.targetVol||0)>(activeSib.targetVol||0))activeSib=sib;
+          musicRamp(sib,0,syncFade);
+        }
+        continue;
+      }
+      musicHalt(players[id],hard);
+    }
     if(!can)return;
     const p=player(mWant);if(!p)return;
     clearTimeout(p.pauseT);p.pauseT=0;
     const t=TRACKS[p.id];
+    const wasSilent=(p.targetVol||0)<.005;
     if(!isPlaying(p)){
-      const head=!p.suspended&&!!p.stoppedAt&&(t.restart||performance.now()-p.stoppedAt>RESTART_AFTER*1000);
-      startP(p,head);if(!isPlaying(p))return;                 // buf の曲がまだ解けていない
+      const fromSib=!!(activeSib&&isPlaying(activeSib));
+      const head=!fromSib&&!p.suspended&&!!p.stoppedAt&&(t.restart||performance.now()-p.stoppedAt>RESTART_AFTER*1000);
+      startP(p,head,fromSib?activeSib:null);if(!isPlaying(p))return;   // buf の曲がまだ解けていない
       p.suspended=false;if(head)p.stoppedAt=0;
+    }else if(activeSib&&wasSilent){
+      syncAlign(p,activeSib,false);
     }
-    musicRamp(p,musicLevel(mWant),t.fadeIn||FADE_IN);
+    const fadeSec=(activeSib&&syncFade)?syncFade:(t.fadeIn||FADE_IN);
+    musicRamp(p,musicLevel(mWant),fadeSec);
+    /* 同一 syncGroup の相方（通常版⇔バトル版）も音量0で並行再生し、いつでもズレなく切り替える */
+    if(wantGroup){
+      for(const sid of syncSiblings(mWant)){
+        const sib=player(sid);if(!sib)continue;
+        clearTimeout(sib.pauseT);sib.pauseT=0;
+        if(!isPlaying(sib)){
+          if(sib.gain&&ctx)sib.gain.gain.setValueAtTime(0,ctx.currentTime);
+          else if(sib.el)sib.el.volume=0;
+          sib.targetVol=0;
+          startP(sib,false,p);
+        }else if((sib.targetVol||0)<.005&&(sib.gain?sib.gain.gain.value:sib.el?.volume||0)<.005){
+          syncAlign(sib,p,false);
+        }
+      }
+    }
   }
-  function music(id){const want=id&&TRACKS[id]?id:null;if(want===mWant)return;mWant=want;musicSync();}
+  function syncKeep(){
+    if(!musicCanPlay()||!mWant)return;
+    const p=players[mWant];if(!p||!isPlaying(p)||!TRACKS[mWant]?.syncGroup)return;
+    for(const sid of syncSiblings(mWant)){
+      const sib=players[sid];if(!sib||!isPlaying(sib))continue;
+      const vol=sib.gain?sib.gain.gain.value:(sib.el?sib.el.volume:0);
+      if((sib.targetVol||0)<.005&&vol<.005)syncAlign(sib,p,false);
+    }
+  }
+  function music(id){const want=id&&TRACKS[id]?id:null;if(want===mWant){syncKeep();return;}mWant=want;musicSync();}
   /* 先に取ってきて解いておく（ヴェラの階に入った時点で。第二形態に変わった瞬間に鳴らしたい） */
   function musicPrefetch(id){const t=TRACKS[id];if(!t||!ctx||ctx.state!=='running')return;const p=player(id);if(p&&p.kind==='buf')bufLoad(p);}
-  function musicKick(){if(musicCanPlay()&&(!players[mWant]||!isPlaying(players[mWant])))musicSync();}
-  function inspect(){prune();return {state:ctx?.state||'locked',space:!!reverb,music:(()=>{const p=players[mWant];return {want:mWant,id:p?p.id:null,kind:p?p.kind:null,playing:!!p&&isPlaying(p),volume:p?(p.gain?p.gain.gain.value:p.el?p.el.volume:0):0,routed:!!(p&&p.gain),time:p?(p.kind==='el'?p.el.currentTime:bufPos(p)):0,loaded:!!(p&&(p.kind==='el'||p.buf)),others:Object.values(players).filter(q=>q!==p&&isPlaying(q)).map(q=>q.id),fault:mFault};})(),externallyMuted:externalMutes.size>0,active:active.map(a=>({id:a.id,pulse:a.pulse,noise:a.noise})),queued:queue.length,counters:{...counters},history:history.slice(),fault};}
-  window.ABYSS_AUDIO={defs:Object.freeze(defs),defaults:()=>copy(defaults),settings:()=>copy(settings),configure,unlock,emit,stop,inspect,setExternalMute,music,musicPrefetch,tracks:Object.freeze(Object.keys(TRACKS)),
+  function musicKick(){
+    if(!musicCanPlay())return;
+    const p=players[mWant];
+    const needSib=TRACKS[mWant]?.syncGroup&&syncSiblings(mWant).some(sid=>!players[sid]||!isPlaying(players[sid]));
+    if(!p||!isPlaying(p)||needSib)musicSync();
+  }
+  function inspect(){prune();return {state:ctx?.state||'locked',space:!!reverb,music:(()=>{const p=players[mWant],g=mWant?TRACKS[mWant]?.syncGroup||null:null;
+    const sibId=g?syncSiblings(mWant)[0]||null:null,sib=sibId?players[sibId]:null;
+    const curT=p?(p.kind==='el'?p.el.currentTime:bufPos(p)):0;
+    const sibT=sib&&sib.kind==='el'?sib.el.currentTime:null;
+    const drift=(p&&sib&&isPlaying(p)&&isPlaying(sib)&&Number.isFinite(curT)&&Number.isFinite(sibT))?Math.abs(curT-sibT):null;
+    return {want:mWant,id:p?p.id:null,kind:p?p.kind:null,playing:!!p&&isPlaying(p),volume:p?(p.gain?p.gain.gain.value:p.el?p.el.volume:0):0,routed:!!(p&&p.gain),time:curT,loaded:!!(p&&(p.kind==='el'||p.buf)),syncGroup:g,syncPartner:sib&&isPlaying(sib)?sib.id:null,syncDrift:drift,others:Object.values(players).filter(q=>q!==p&&isPlaying(q)&&!(g&&TRACKS[q.id]?.syncGroup===g)).map(q=>q.id),fault:mFault};})(),externallyMuted:externalMutes.size>0,active:active.map(a=>({id:a.id,pulse:a.pulse,noise:a.noise})),queued:queue.length,counters:{...counters},history:history.slice(),fault};}
+  window.ABYSS_AUDIO={defs:Object.freeze(defs),defaults:()=>copy(defaults),settings:()=>copy(settings),configure,unlock,emit,stop,inspect,setExternalMute,music,musicPrefetch,musicSync,tracks:Object.freeze(Object.keys(TRACKS)),
     subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);},resetStats(){counters={requested:0,played:0,dropped:0,stolen:0,peakEvents:0,peakPulse:0,peakNoise:0};history=[];},
     async audition(id){if(await unlock()){stop();return emit(id);}return false;}};
   addEventListener('storage',e=>{if(e.key===KEY)try{configure(JSON.parse(e.newValue||'{}'),false);}catch{}});

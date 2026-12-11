@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ABYSS · 層BGM 探索⇔バトル 聴き比べ</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0c1218;
+  --panel: #15212a;
+  --panel-2: #101a22;
+  --line: #2a3d47;
+  --text: #e3eeed;
+  --soft: #9bb1b6;
+  --green: #abe4c2;
+  --battle: #f08a5d;
+  --battle-deep: #5a2618;
+  --gold: #e5c98c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 14px/1.65 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: .2em;
+  color: var(--green);
+  text-transform: uppercase;
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.3;
+  margin: 10px 0 8px;
+}
+h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+p { margin: 6px 0; color: var(--soft); }
+.top-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+button, a.btn {
+  padding: 10px 15px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #1f303a;
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter .12s, border-color .15s, background .15s, transform .08s;
+}
+button:hover, a.btn:hover { filter: brightness(1.14); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+button:focus-visible, a.btn:focus-visible, input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  margin: 16px 0;
+}
+.zones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.zone-btn {
+  text-align: left;
+  padding: 14px 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.zone-btn .z-floor {
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: var(--soft);
+}
+.zone-btn .z-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+.zone-btn .z-sub {
+  font-size: 12px;
+  color: var(--soft);
+}
+.zone-btn .z-meta {
+  font-size: 11px;
+  color: var(--gold);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.zone-btn.active {
+  border-color: var(--green);
+  background: #172a31;
+  box-shadow: 0 0 0 1px rgba(171, 228, 194, .25);
+}
+.zone-btn.active.in-battle {
+  border-color: var(--battle);
+  background: #2b1d1d;
+  box-shadow: 0 0 0 1px rgba(240, 138, 93, .3);
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0;
+}
+.mode-btn {
+  padding: 16px 14px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel-2);
+}
+.mode-btn small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.mode-btn.explore.active {
+  background: var(--green);
+  color: #10241b;
+  border-color: var(--green);
+}
+.mode-btn.explore.active small { color: #1f4233; }
+.mode-btn.battle.active {
+  background: var(--battle);
+  color: #240f08;
+  border-color: var(--battle);
+}
+.mode-btn.battle.active small { color: #471d10; }
+
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0;
+}
+.transport .primary {
+  background: var(--green);
+  color: #10241b;
+  border: 0;
+  font-weight: 700;
+  min-width: 120px;
+}
+.transport .auto-on {
+  background: var(--gold);
+  color: #251d0b;
+  border-color: var(--gold);
+  font-weight: 700;
+}
+
+.timeline {
+  margin: 14px 0 8px;
+}
+.timeline-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 6px;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.in-battle input[type="range"] {
+  accent-color: var(--battle);
+}
+
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.jumps button {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+.viz-wrap {
+  background: #0a1016;
+  border: 1px solid #20313b;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 14px 0;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 92px;
+}
+.mix-meters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 10px;
+}
+.m-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.m-bar {
+  height: 7px;
+  border-radius: 4px;
+  background: #17232c;
+  overflow: hidden;
+}
+.m-bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  transition: width .08s linear;
+}
+.m-bar.exp span { background: var(--green); }
+.m-bar.bat span { background: var(--battle); }
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.field label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--soft);
+  margin-bottom: 4px;
+}
+.field output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--green);
+  padding-top: 10px;
+  border-top: 1px solid #22333d;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.kbd-hints {
+  font-size: 12px;
+  color: var(--soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #0d161d;
+  color: var(--text);
+  font: 11px ui-monospace, monospace;
+}
+@media (max-width: 680px) {
+  .zones, .controls-grid, .mix-meters { grid-template-columns: 1fr; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="eyebrow">ABYSS / BGM A/B COMPARE / SYNCED</div>
+    <h1>層BGM 探索 ⇔ バトル 聴き比べ</h1>
+    <p>各層の通常版とバトル版を<strong>同じ再生位置のままリアルタイムにクロスフェード</strong>して聴き比べできます。<br>ゲーム本編（<code>proto/audio.js</code>）と同じタイミング同期設計です。</p>
+    <div class="top-nav">
+      <a class="btn" href="index.html">ゲーム本編へ →</a>
+      <a class="btn" href="sound-admin.html">効果音管理へ →</a>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>1. 層を選ぶ</h2>
+    <div class="zones" id="zone-list"></div>
+  </section>
+
+  <section class="card" id="player-card">
+    <h2>
+      <span id="now-title">石の層 · The Forgotten Archway</span>
+      <span id="sync-badge" style="font-size:12px;font-weight:500;color:var(--green)">待機中</span>
+    </h2>
+
+    <div class="mode-switch">
+      <button id="btn-explore" class="mode-btn explore active" type="button">
+        <span>探索 BGM（通常版）</span>
+        <small>静かな探索・元の層の曲</small>
+      </button>
+      <button id="btn-battle" class="mode-btn battle" type="button">
+        <span>戦闘 BGM（ロック調バトル版）</span>
+        <small>原曲主旋律のロック音色化＋自然な生ロックドラム＆歪みバッキングギター</small>
+      </button>
+    </div>
+
+    <div class="transport">
+      <button id="btn-play" class="primary" type="button">▶ 再生</button>
+      <button id="btn-toggle" type="button">⇄ 探索 / 戦闘 を切替</button>
+      <button id="btn-auto" type="button">自動切替デモ（6秒毎）：OFF</button>
+      <button id="btn-reset" type="button">⏮ 頭に戻す</button>
+    </div>
+
+    <div class="timeline">
+      <div class="timeline-row">
+        <span id="cur-time">0:00.0</span>
+        <span id="cur-mode-label">探索モード</span>
+        <span id="dur-time">0:00.0</span>
+      </div>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="再生位置">
+      <div class="jumps" id="jump-btns"></div>
+    </div>
+
+    <div class="viz-wrap">
+      <canvas id="viz" width="880" height="92"></canvas>
+      <div class="mix-meters">
+        <div>
+          <div class="m-row"><span>探索トラック音量</span><span id="pct-exp">100%</span></div>
+          <div class="m-bar exp"><span id="bar-exp" style="width:100%"></span></div>
+        </div>
+        <div>
+          <div class="m-row"><span>バトル版トラック音量</span><span id="pct-bat">0%</span></div>
+          <div class="m-bar bat"><span id="bar-bat" style="width:0%"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-grid">
+      <div class="field">
+        <label for="fade-in">戦闘突入フェード <output id="out-fade-in">0.45 秒</output></label>
+        <input id="fade-in" type="range" min="0.05" max="1.5" step="0.05" value="0.45">
+      </div>
+      <div class="field">
+        <label for="fade-out">探索復帰フェード <output id="out-fade-out">0.95 秒</output></label>
+        <input id="fade-out" type="range" min="0.1" max="2.0" step="0.05" value="0.95">
+      </div>
+      <div class="field">
+        <label for="vol">再生音量 <output id="out-vol">75%</output></label>
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="0.75">
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="status">「▶ 再生」を押すと、探索版とバトル版を同時に読み込んで同期再生します。</span>
+      <span id="engine-info">Engine: Web Audio Sample-Locked</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="kbd-hints">
+      <span><kbd>Space</kbd> 再生 / 一時停止</span>
+      <span><kbd>B</kbd> 探索 ⇔ 戦闘 切替</span>
+      <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 層を切替</span>
+      <span><kbd>←</kbd> <kbd>→</kbd> 10秒シーク</span>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const ZONES = [
+    {
+      id: 'stone',
+      floor: '1F–10F',
+      name: '石の層',
+      title: 'The Forgotten Archway',
+      bpm: '103.4 BPM · 309拍追従',
+      explore: 'assets/bgm/stone_the_forgotten_archway.mp3',
+      battle: 'assets/bgm/stone_the_forgotten_archway_battle.mp3',
+      jumps: [
+        { label: '0:00 頭から', sec: 0 },
+        { label: '0:45 前半展開', sec: 45 },
+        { label: '1:30 中盤', sec: 90 },
+        { label: '2:25 盛り上がり', sec: 145 },
+      ],
+    },
+    {
+      id: 'sump',
+      floor: '11F–20F',
+      name: '水の層',
+      title: 'Tides of the Sunken Hall',
+      bpm: '120.2 BPM · 331拍追従',
+      explore: 'assets/bgm/sump_tides_of_the_sunken_hall.mp3',
+      battle: 'assets/bgm/sump_tides_of_the_sunken_hall_battle.mp3',
+      jumps: [
+        { label: '0:00 頭から', sec: 0 },
+        { label: '0:55 盛り上がり', sec: 55 },
+        { label: '1:40 中盤', sec: 100 },
+        { label: '2:15 終盤', sec: 135 },
+      ],
+    },
+    {
+      id: 'root',
+      floor: '21F–30F',
+      name: '根の層',
+      title: 'Roots Beneath the Stone',
+      bpm: '79.5 BPM (倍速打撃) · 233拍追従',
+      explore: 'assets/bgm/root_roots_beneath_the_stone.mp3',
+      battle: 'assets/bgm/root_roots_beneath_the_stone_battle.mp3',
+      jumps: [
+        { label: '0:00 頭から', sec: 0 },
+        { label: '0:45 前半展開', sec: 45 },
+        { label: '1:30 中盤', sec: 90 },
+        { label: '2:10 盛り上がり', sec: 130 },
+      ],
+    },
+  ];
+
+  const $ = id => document.getElementById(id);
+  const useWebAudio = location.protocol !== 'file:' && typeof fetch === 'function' && (window.AudioContext || window.webkitAudioContext);
+  $('engine-info').textContent = useWebAudio ? 'Engine: Web Audio (0ms サンプル同期)' : 'Engine: HTMLAudio 同期モード (file://)';
+
+  let ctx = null, masterGain = null, analyser = null;
+  let zone = ZONES[0];
+  let mode = 'explore'; // 'explore' | 'battle'
+  let playing = false;
+  let offset = 0;
+  let startCtxTime = 0;
+  let duration = 0;
+  let loadingToken = 0;
+  let autoTimer = 0;
+
+  // Web Audio pair state
+  const bufferCache = new Map();
+  let expSrc = null, batSrc = null, expGain = null, batGain = null;
+
+  // file:// fallback state
+  let expEl = null, batEl = null;
+
+  const fmtTime = s => {
+    if (!Number.isFinite(s) || s < 0) s = 0;
+    const m = Math.floor(s / 60);
+    const sec = (s % 60).toFixed(1).padStart(4, '0');
+    return `${m}:${sec}`;
+  };
+
+  function setStatus(msg, isWarn = false) {
+    $('status').textContent = msg;
+    $('status').style.color = isWarn ? 'var(--battle)' : 'var(--green)';
+  }
+
+  function ensureCtx() {
+    if (!useWebAudio) return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = Number($('vol').value);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      masterGain.connect(analyser);
+      analyser.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  async function loadPairBuffers(z) {
+    if (bufferCache.has(z.id)) return bufferCache.get(z.id);
+    setStatus(`${z.name}の探索版・バトル版を読み込み中...`);
+    $('sync-badge').textContent = '読込中...';
+    const c = ensureCtx();
+    const [abE, abB] = await Promise.all([
+      fetch(z.explore).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }),
+      fetch(z.battle).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }),
+    ]);
+    const [bufE, bufB] = await Promise.all([
+      c.decodeAudioData(abE),
+      c.decodeAudioData(abB),
+    ]);
+    const pair = { exp: bufE, bat: bufB, duration: Math.min(bufE.duration, bufB.duration) };
+    bufferCache.set(z.id, pair);
+    return pair;
+  }
+
+  function stopSources(keepOffset = true) {
+    if (useWebAudio) {
+      if (playing && ctx && duration > 0 && keepOffset) {
+        offset = (offset + (ctx.currentTime - startCtxTime)) % duration;
+      }
+      for (const s of [expSrc, batSrc]) {
+        if (s) { try { s.stop(); s.disconnect(); } catch {} }
+      }
+      for (const g of [expGain, batGain]) {
+        if (g) { try { g.disconnect(); } catch {} }
+      }
+      expSrc = batSrc = expGain = batGain = null;
+    } else {
+      if (expEl && keepOffset) offset = expEl.currentTime || 0;
+      for (const el of [expEl, batEl]) {
+        if (el) { try { el.pause(); } catch {} }
+      }
+    }
+    playing = false;
+    $('btn-play').textContent = '▶ 再生';
+  }
+
+  async function startPlayback(atSec = offset) {
+    const token = ++loadingToken;
+    if (useWebAudio) {
+      try {
+        const pair = await loadPairBuffers(zone);
+        if (token !== loadingToken) return;
+        stopSources(false);
+        duration = pair.duration;
+        offset = ((atSec % duration) + duration) % duration;
+        const c = ensureCtx();
+        await c.resume();
+
+        expGain = c.createGain();
+        batGain = c.createGain();
+        expGain.gain.setValueAtTime(mode === 'explore' ? 1 : 0, c.currentTime);
+        batGain.gain.setValueAtTime(mode === 'battle' ? 1 : 0, c.currentTime);
+        expGain.connect(masterGain);
+        batGain.connect(masterGain);
+
+        expSrc = c.createBufferSource();
+        batSrc = c.createBufferSource();
+        expSrc.buffer = pair.exp;
+        batSrc.buffer = pair.bat;
+        expSrc.loop = true;
+        batSrc.loop = true;
+        expSrc.loopStart = 0; expSrc.loopEnd = duration;
+        batSrc.loopStart = 0; batSrc.loopEnd = duration;
+        expSrc.connect(expGain);
+        batSrc.connect(batGain);
+
+        const t0 = c.currentTime + 0.03;
+        expSrc.start(t0, offset);
+        batSrc.start(t0, offset);
+        startCtxTime = t0;
+        playing = true;
+        $('btn-play').textContent = '⏸ 一時停止';
+        $('dur-time').textContent = fmtTime(duration);
+        $('sync-badge').textContent = '0.0ms 完全同期中';
+        setStatus(`${zone.name}（${mode === 'battle' ? 'バトル版' : '探索版'}）を再生中 — いつでも切替できます。`);
+      } catch (err) {
+        setStatus('読み込み失敗: ' + err.message, true);
+        $('sync-badge').textContent = 'エラー';
+      }
+    } else {
+      stopSources(false);
+      expEl = new Audio(zone.explore); expEl.loop = true;
+      batEl = new Audio(zone.battle);  batEl.loop = true;
+      expEl.currentTime = atSec; batEl.currentTime = atSec;
+      const vol = Number($('vol').value);
+      expEl.volume = mode === 'explore' ? vol : 0;
+      batEl.volume = mode === 'battle' ? vol : 0;
+      await Promise.all([expEl.play(), batEl.play()]);
+      duration = expEl.duration || 170;
+      playing = true;
+      $('btn-play').textContent = '⏸ 一時停止';
+      $('dur-time').textContent = fmtTime(duration);
+      $('sync-badge').textContent = '並行再生中';
+      setStatus(`${zone.name}を再生中（file:// モード）。`);
+    }
+  }
+
+  function applyMode(nextMode, instant = false) {
+    mode = nextMode;
+    updateModeUI();
+    const fadeSec = instant ? 0.01 : Number(mode === 'battle' ? $('fade-in').value : $('fade-out').value);
+    if (useWebAudio && ctx && expGain && batGain) {
+      const now = ctx.currentTime;
+      expGain.gain.cancelScheduledValues(now);
+      batGain.gain.cancelScheduledValues(now);
+      expGain.gain.setValueAtTime(expGain.gain.value, now);
+      batGain.gain.setValueAtTime(batGain.gain.value, now);
+      expGain.gain.linearRampToValueAtTime(mode === 'explore' ? 1 : 0, now + fadeSec);
+      batGain.gain.linearRampToValueAtTime(mode === 'battle' ? 1 : 0, now + fadeSec);
+    } else if (expEl && batEl) {
+      if (Math.abs(expEl.currentTime - batEl.currentTime) > 0.04) {
+        if (mode === 'battle') batEl.currentTime = expEl.currentTime;
+        else expEl.currentTime = batEl.currentTime;
+      }
+      const vol = Number($('vol').value);
+      expEl.volume = mode === 'explore' ? vol : 0;
+      batEl.volume = mode === 'battle' ? vol : 0;
+    }
+    if (playing) {
+      setStatus(
+        mode === 'battle'
+          ? `⚔ 戦闘BGMへ移行（${fadeSec.toFixed(2)}s クロスフェード · タイミング完全同期）`
+          : `🌿 探索BGMへ復帰（${fadeSec.toFixed(2)}s クロスフェード · タイミング完全同期）`
+      );
+    }
+  }
+
+  function updateModeUI() {
+    const isBat = mode === 'battle';
+    $('btn-explore').classList.toggle('active', !isBat);
+    $('btn-battle').classList.toggle('active', isBat);
+    $('app').classList.toggle('in-battle', isBat);
+    $('cur-mode-label').textContent = isBat ? '⚔ 戦闘モード（バトル版）' : '🌿 探索モード（通常版）';
+    $('cur-mode-label').style.color = isBat ? 'var(--battle)' : 'var(--green)';
+    document.querySelectorAll('.zone-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.zone === zone.id);
+      b.classList.toggle('in-battle', b.dataset.zone === zone.id && isBat);
+    });
+  }
+
+  function selectZone(z) {
+    const wasPlaying = playing;
+    stopSources(false);
+    zone = z;
+    offset = 0;
+    duration = 0;
+    $('now-title').textContent = `${z.name} · ${z.title}`;
+    $('seek').value = 0;
+    $('cur-time').textContent = '0:00.0';
+    $('dur-time').textContent = '0:00.0';
+    renderJumps();
+    updateModeUI();
+    if (wasPlaying) startPlayback(0);
+    else setStatus(`${z.name}を選択しました。「▶ 再生」で聴き比べを開始できます。`);
+  }
+
+  function renderZones() {
+    const list = $('zone-list');
+    list.replaceChildren();
+    for (const z of ZONES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'zone-btn';
+      btn.dataset.zone = z.id;
+      btn.innerHTML = `<span class="z-floor">${z.floor}</span><span class="z-name">${z.name}</span><span class="z-sub">${z.title}</span><span class="z-meta">${z.bpm}</span>`;
+      btn.onclick = () => selectZone(z);
+      list.appendChild(btn);
+    }
+  }
+
+  function renderJumps() {
+    const wrap = $('jump-btns');
+    wrap.replaceChildren();
+    for (const j of zone.jumps) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = j.label;
+      b.onclick = () => {
+        offset = j.sec;
+        if (playing) startPlayback(j.sec);
+        else {
+          $('cur-time').textContent = fmtTime(j.sec);
+          setStatus(`${j.label} (${fmtTime(j.sec)}) から再生待機中。「▶ 再生」を押してください。`);
+        }
+      };
+      wrap.appendChild(b);
+    }
+  }
+
+  function currentPosition() {
+    if (!playing) return offset;
+    if (useWebAudio && ctx && duration > 0) {
+      const dt = Math.max(0, ctx.currentTime - startCtxTime);
+      return (offset + dt) % duration;
+    }
+    if (expEl) return expEl.currentTime || 0;
+    return offset;
+  }
+
+  // Controls
+  $('btn-play').onclick = () => {
+    if (playing) {
+      stopSources(true);
+      $('sync-badge').textContent = '一時停止';
+      setStatus(`一時停止（${fmtTime(offset)}）`);
+    } else {
+      startPlayback(offset);
+    }
+  };
+  $('btn-explore').onclick = () => { applyMode('explore'); if (!playing) startPlayback(offset); };
+  $('btn-battle').onclick = () => { applyMode('battle'); if (!playing) startPlayback(offset); };
+  $('btn-toggle').onclick = () => { applyMode(mode === 'explore' ? 'battle' : 'explore'); if (!playing) startPlayback(offset); };
+  $('btn-reset').onclick = () => { offset = 0; if (playing) startPlayback(0); else { $('seek').value = 0; $('cur-time').textContent = '0:00.0'; } };
+  $('btn-auto').onclick = () => {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = 0;
+      $('btn-auto').classList.remove('auto-on');
+      $('btn-auto').textContent = '自動切替デモ（6秒毎）：OFF';
+    } else {
+      if (!playing) startPlayback(offset);
+      $('btn-auto').classList.add('auto-on');
+      $('btn-auto').textContent = '自動切替デモ（6秒毎）：ON';
+      autoTimer = setInterval(() => {
+        if (playing) applyMode(mode === 'explore' ? 'battle' : 'explore');
+      }, 6000);
+    }
+  };
+
+  $('seek').oninput = () => {
+    if (duration <= 0) return;
+    const sec = (Number($('seek').value) / 1000) * duration;
+    $('cur-time').textContent = fmtTime(sec);
+  };
+  $('seek').onchange = () => {
+    if (duration <= 0) return;
+    const sec = (Number($('seek').value) / 1000) * duration;
+    offset = sec;
+    if (playing) startPlayback(sec);
+  };
+
+  $('fade-in').oninput = e => { $('out-fade-in').textContent = Number(e.target.value).toFixed(2) + ' 秒'; };
+  $('fade-out').oninput = e => { $('out-fade-out').textContent = Number(e.target.value).toFixed(2) + ' 秒'; };
+  $('vol').oninput = e => {
+    const v = Number(e.target.value);
+    $('out-vol').textContent = Math.round(v * 100) + '%';
+    if (masterGain && ctx) masterGain.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+    if (expEl && batEl) {
+      expEl.volume = mode === 'explore' ? v : 0;
+      batEl.volume = mode === 'battle' ? v : 0;
+    }
+  };
+
+  addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.code === 'Space') { e.preventDefault(); $('btn-play').click(); }
+    else if (e.key === 'b' || e.key === 'B') { $('btn-toggle').click(); }
+    else if (e.key === '1') selectZone(ZONES[0]);
+    else if (e.key === '2') selectZone(ZONES[1]);
+    else if (e.key === '3') selectZone(ZONES[2]);
+    else if (e.key === 'ArrowRight' && duration > 0) { offset = (currentPosition() + 10) % duration; if (playing) startPlayback(offset); }
+    else if (e.key === 'ArrowLeft' && duration > 0) { offset = Math.max(0, currentPosition() - 10); if (playing) startPlayback(offset); }
+  });
+
+  // Real-time visualizer & meters
+  const canvas = $('viz');
+  const g2 = canvas.getContext('2d');
+  const freqData = new Uint8Array(64);
+
+  function draw() {
+    const pos = currentPosition();
+    if (duration > 0) {
+      $('cur-time').textContent = fmtTime(pos);
+      if (document.activeElement !== $('seek')) {
+        $('seek').value = Math.round((pos / duration) * 1000);
+      }
+    }
+
+    const eVal = useWebAudio && expGain ? expGain.gain.value : (mode === 'explore' ? 1 : 0);
+    const bVal = useWebAudio && batGain ? batGain.gain.value : (mode === 'battle' ? 1 : 0);
+    $('pct-exp').textContent = Math.round(eVal * 100) + '%';
+    $('pct-bat').textContent = Math.round(bVal * 100) + '%';
+    $('bar-exp').style.width = (eVal * 100).toFixed(1) + '%';
+    $('bar-bat').style.width = (bVal * 100).toFixed(1) + '%';
+
+    const w = canvas.width, h = canvas.height;
+    g2.clearRect(0, 0, w, h);
+    if (analyser && playing) {
+      analyser.getByteFrequencyData(freqData);
+    } else {
+      freqData.fill(6);
+    }
+    const bars = 48;
+    const gap = 4;
+    const bw = (w - gap * (bars - 1)) / bars;
+    // Blend emerald -> battle amber-red based on live battle mix ratio
+    const mix = Math.max(0, Math.min(1, bVal));
+    const r = Math.round(171 + (240 - 171) * mix);
+    const gr = Math.round(228 + (138 - 228) * mix);
+    const b = Math.round(194 + (93 - 194) * mix);
+    g2.fillStyle = `rgb(${r},${gr},${b})`;
+    for (let i = 0; i < bars; i++) {
+      const v = freqData[i] / 255;
+      const bh = Math.max(3, v * (h - 10));
+      g2.fillRect(i * (bw + gap), h - bh, bw, bh);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  renderZones();
+  renderJumps();
+  updateModeUI();
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
