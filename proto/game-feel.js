@@ -178,6 +178,27 @@ function feelTelegraphGround(camX,camY){
   return {camX,camY,objects,gates,clips:new Map(),bounds};
 }
 
+const LANTERN_EDGE_MIST_PROFILE=[[0,1],[.44,1],[.61,.79],[.72,.32],[1,0]];
+/* 灯りの縁で隠れた敵。中央は黒く埋め、外側は網点の密度を落とす。 */
+function drawFeelLanternEdgeMist(sx,sy){
+  const unit=Math.max(1,Math.round(TS/16)), radius=TS*19/30;
+  const bx=Math.round(sx/unit)*unit, by=Math.round(sy/unit)*unit;
+  const n=Math.ceil(radius/unit);
+  ctx.save();
+  ctx.fillStyle='#030609';
+  for(let j=-n;j<=n;j++) for(let i=-n;i<=n;i++){
+    const x=bx+i*unit, y=by+j*unit;
+    const d=Math.hypot(x+unit/2-sx,y+unit/2-sy)/radius;
+    if(d>=1) continue;
+    let band=1;
+    while(d>LANTERN_EDGE_MIST_PROFILE[band][0]) band++;
+    const [start,a]=LANTERN_EDGE_MIST_PROFILE[band-1], [end,b]=LANTERN_EDGE_MIST_PROFILE[band];
+    const density=a+(b-a)*(d-start)/(end-start);
+    if(density>FEEL_BAYER4[(i&3)+4*(j&3)]) ctx.fillRect(x,y,unit,unit);
+  }
+  ctx.restore();
+}
+
 /* 眷属は主人公の後、照明の前に描く。攻撃・追従の座標は本編のまま。 */
 /* 復活待ちの亡者。床に横たわる骨と衣を残し、目の灯りで再生中と伝える。 */
 function drawFeelUndeadCorpses(camX,camY){

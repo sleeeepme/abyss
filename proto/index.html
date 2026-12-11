@@ -20627,10 +20627,14 @@ function draw(){
       }
       e.spotted = true;
     }
-    /* 灯り。灯りの外の敵は黒い影にし、明るさ3以下では見えなくする（ボスは除く）。
+    /* 灯り。明るさ3以下で姿が隠れる敵は、灯りの縁にいる間だけモヤで位置を示す。
        予兆リングは暗幕と同じく見えない相手のぶんも出す（避けようのない攻撃にはしない）。 */
     const litSt = enemyLit(e);
     if(litSt==='hidden'){
+      if(!engulfed && Math.hypot(e.x-P.x,e.y-P.y)<=Math.min(CAVE.litTiles+1,CAVE.visTiles)
+          && !solid(e.x,e.y) && losClear(P.x,P.y,e.x,e.y)){
+        drawFeelLanternEdgeMist(sx,sy);
+      }
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         drawEnemyTeleRing(sx,sy,p,0.05);
