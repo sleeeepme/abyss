@@ -14,7 +14,7 @@ const FEEL_TUNING=Object.freeze({justWindow:.12,perfectSlowSeconds:.18,perfectSl
   vignetteDarkness:.90,vignetteClear:.15,
   bossSeconds:1.15,bossZoom:.20,criticalShake:4.6,ultimateShake:6});
 const FEEL={floor:null,time:0,kick:0,kickMax:.2,strength:0,step:0,particles:[],dashCd:0,lightX:1,lightY:0,
-  motion:new WeakMap(),motes:[],ripples:[],hits:[],weaponArts:[],slow:0,slowScale:1,just:0,justUsed:false,boss:null};
+  motion:new WeakMap(),motes:[],ripples:[],hits:[],weaponArts:[],slow:0,slowScale:1,just:0,justUsed:false,boss:null,stopGap:0,dashBuf:null};
 const FEEL_REDUCED=matchMedia('(prefers-reduced-motion: reduce)');
 // 死亡強化の加算Lvで色分け。実Lvや主人公とのLv差では判定しない。
 function feelEnemyLevelColor(bonus=deathPressureLevel(S.run?.depth||1)){
@@ -309,8 +309,19 @@ function feelImpact(e,src,crit,dt,elem){
   FEEL.hits.push({x:e.x,y:e.y,ent:e,age:0,element:feelElement(dt,elem),target:e.arch?'enemy':'ally',seed:(FEEL.hits.length*7)&31});
   if(FEEL.hits.length>32)FEEL.hits.splice(0,FEEL.hits.length-32);
   if(crit)feelKick(FEEL_TUNING.criticalShake,.19);
+  if(crit&&src===P&&e.arch&&!e.boss)feelHitStop(HIT_STOP.crit);
+  /* 当たった相手を一瞬つぶす（スクワッシュ）。drawFeelSpriteImage が m.squash を見て横に広げ縦に縮める */
+  m.squash=e.boss?0:(crit?.16:.1);m.squashT=SQUASH_SEC;
 }
 function feelSlow(seconds,scale){FEEL.slow=Math.max(FEEL.slow,seconds);FEEL.slowScale=Math.min(FEEL.slowScale,scale);}
+/* ヒットストップ（2026-12-11）。主人公の会心と、主人公が雑魚を倒した瞬間だけ、世界をほんの一瞬止めて手応えを出す。
+   feelSlow と同じ仕組み（シミュレーションの dt を縮める）なので、敵も味方も同じだけ止まり、探索時間も減らない。
+   連射や範囲技で毎フレーム止まると重く感じるので、一度止めたら HIT_STOP.gap 秒は止めない。 */
+const HIT_STOP=Object.freeze({crit:.055,kill:.045,scale:.06,gap:.2});
+function feelHitStop(seconds){
+  syncFeel(); if(FEEL.boss||FEEL.stopGap>0) return;
+  FEEL.stopGap=HIT_STOP.gap; feelSlow(seconds,HIT_STOP.scale);
+}
 function feelPerfect(txt,col){
   feelSlow(FEEL_TUNING.perfectSlowSeconds,FEEL_TUNING.perfectSlowScale);feelKick(3.1,.15);feelSpray(P.x,P.y,col,26,2.8);
   W.fx.push({t:'feelring',x:P.x,y:P.y,col,life:.38,max:.38,r:1.4});
@@ -633,6 +644,7 @@ killEnemy=function(e,byAlly){
   /* 撃破の報酬の数字（+EXP/+G/+SP）も、撃破演出のあとに出す（演出の上に数字が重ならないように） */
   if(held&&_feelHold){ const fresh=W.pops.splice(pops0).filter(p=>{ if(p.reward){ _feelHold.pops.push(p); return false; } return true; }); W.pops.push(...fresh); }
   for(const d of W.drops)if(!drops.has(d))d.feelDrop={age:0,x:e.x,y:e.y};
+  if(!e.boss&&!byAlly)feelHitStop(HIT_STOP.kill);   // 主人公が雑魚を倒した瞬間の手応え
   /* ブレヒトの片方が相方に合わさったとき（撃破ではない）：世界を止める撃破の間（寄り・金の飛沫）は入れない。
      合体の絵（bb_merge）→ 咆哮、の順をふつうの時間で見せる（2026-11-16） */
   const absorbed=!!(e.boss&&e.brecht&&!e.brecht.merged&&W.enemies.some(x=>x!==e&&x.brecht&&x.brecht.merged&&!x.dead));
@@ -1045,31 +1057,36 @@ function popPlayerDamage(damage,col,dot=false){
   W.pops[W.pops.length-1].player=true;
   feelKick(dot?1:2.8,dot?.1:.2);
 }
+/* 毎フレーム filter で新しい配列を作るとゴミ集めが走るので、その場で詰め直す（中身の判定は同じ） */
+function feelKeep(a,keep){let j=0;for(let i=0;i<a.length;i++){const v=a[i];if(keep(v))a[j++]=v;}a.length=j;return a;}
 function updateFeel(dt){
   syncFeel(); FEEL.time+=dt; FEEL.kick=Math.max(0,FEEL.kick-dt);
-  FEEL.dashCd=Math.max(0,FEEL.dashCd-dt);
+  FEEL.dashCd=Math.max(0,FEEL.dashCd-dt); FEEL.stopGap=Math.max(0,(FEEL.stopGap||0)-dt);
+  /* ダッシュの先行入力：まだ使えないうちのタップを少しだけ覚えておき、使えるようになった瞬間に出す */
+  if(FEEL.dashBuf){FEEL.dashBuf.t-=dt; if(FEEL.dashBuf.t<=0)FEEL.dashBuf=null;
+    else if(FEEL.dashCd<=0&&!P.dash){const b=FEEL.dashBuf;FEEL.dashBuf=null;tapDash(b.cx,b.cy);}}
   for(const e of new Set([P,...livingParty(),...(W.npc?[W.npc]:[]),...W.enemies])){
     const m=FEEL.motion.get(e);
-    if(m){m.recoil=Math.max(0,m.recoil-dt);m.lunge=Math.max(0,(m.lunge||0)-dt);m.artLife=Math.max(0,(m.artLife||0)-dt);m.artAge=(m.artAge||0)+dt;}
+    if(m){m.recoil=Math.max(0,m.recoil-dt);if(m.squashT>0)m.squashT=Math.max(0,m.squashT-dt);m.lunge=Math.max(0,(m.lunge||0)-dt);m.artLife=Math.max(0,(m.artLife||0)-dt);m.artAge=(m.artAge||0)+dt;}
   }
   FEEL.step=feelMotion(P).phase;
   let dx=P.moving?P.mvx:(P.dirx||1), dy=P.moving?P.mvy:(P.diry||0);
   if(P.dash){const n=Math.hypot(P.dash.x1-P.dash.x0,P.dash.y1-P.dash.y0)||1;dx=(P.dash.x1-P.dash.x0)/n;dy=(P.dash.y1-P.dash.y0)/n;}
   const blend=1-Math.exp(-dt*12);
   FEEL.lightX+=(dx-FEEL.lightX)*blend; FEEL.lightY+=(dy-FEEL.lightY)*blend;
-  FEEL.particles=FEEL.particles.filter(p=>{
+  feelKeep(FEEL.particles,p=>{
     p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=dt*1.5;
     p.vx*=Math.exp(-dt*2); return p.life>0;
   });
-  FEEL.motes=FEEL.motes.filter(p=>{
+  feelKeep(FEEL.motes,p=>{
     if(p.ent&&!p.ent.dead&&Number.isFinite(p.ent.x)&&Number.isFinite(p.ent.y)){p.x+=p.ent.x-p.ex;p.y+=p.ent.y-p.ey;p.ex=p.ent.x;p.ey=p.ent.y;}
     p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=dt*3;
     if(p.kind==='spark'){const d=Math.exp(-SPARK_DRAG*dt);p.vx*=d;p.vy*=d;}   // 火花は飛びながら減速する
     return p.life>0;});
   tickGraceTrail(dt);
-  FEEL.ripples=FEEL.ripples.filter(r=>{r.age+=dt;return r.age<.85;});
-  FEEL.hits=FEEL.hits.filter(f=>{f.age+=dt;return f.age<.48;});
-  FEEL.weaponArts=FEEL.weaponArts.filter(f=>{f.age+=dt;return f.age<f.max;});
+  feelKeep(FEEL.ripples,r=>{r.age+=dt;return r.age<.85;});
+  feelKeep(FEEL.hits,f=>{f.age+=dt;return f.age<.48;});
+  feelKeep(FEEL.weaponArts,f=>{f.age+=dt;return f.age<f.max;});
   for(const d of W.drops)if(d.feelDrop)d.feelDrop.age=Math.min(1,d.feelDrop.age+dt);
 }
 function beginFeelWorld(){
@@ -1246,6 +1263,13 @@ function drawFeelEnemyShape(e,x,y,r){
   const shaded=feelSurfaceSprite(image,e,n*r/ratio,1),size=n*r/ratio;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(shaded,x-size/2,y-size/2,size,size);ctx.restore();return true;
 }
+const SQUASH_SEC=.14;
+function feelSquashK(ent){
+  const m=ent&&FEEL.motion.get(ent); if(!m||!(m.squash>0)) return 0;
+  const p=1-(m.squashT||0)/SQUASH_SEC;            // 0→1
+  if(p<0||p>=1) return 0;
+  return m.squash*Math.cos(p*Math.PI*1.5)*(1-p);  // つぶれ→少し伸び返し→戻る
+}
 function drawFeelSpriteImage(im,x,y,size,ent,dx,dy,alpha=1,scale=1,rot=0,blob=false){
   if(!im) return false;
   if(Math.abs(dx||0)>Math.abs(dy||0)+.02) ent._artFace=dx<0?-1:1;
@@ -1268,7 +1292,11 @@ function drawFeelSpriteImage(im,x,y,size,ent,dx,dy,alpha=1,scale=1,rot=0,blob=fa
   const hipTop=oy+Math.round(hipY/sh*n),legTop=oy+Math.round(legY/sh*n);
   const x4=ox+Math.round(n*4/16),x8=ox+Math.round(n*8/16),x12=ox+Math.round(n*12/16),x16=ox+n;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;
-  ctx.translate(Math.round(x),Math.round(y));if(rot)ctx.rotate(rot);ctx.scale(face*scale,scale);
+  ctx.translate(Math.round(x),Math.round(y));if(rot)ctx.rotate(rot);
+  /* 被弾のスクワッシュ：足元を支点に横へ広げ縦に縮め、0.14秒でばねのように戻す（体積はおおよそ保つ） */
+  const sq=feelSquashK(ent);
+  if(sq){ctx.translate(0,Math.round(n/2*scale*sq));ctx.scale(face*scale*(1+sq),scale*(1-sq));}
+  else ctx.scale(face*scale,scale);
   if(blob){
     ctx.drawImage(im,0,0,sw,sh,ox,oy+(pose.bodyY||0)*pixel,n,n);
     ctx.restore();
@@ -1307,8 +1335,10 @@ function drawFeelCharacterSprite(id,x,y,size,ent,dx,dy,alpha=1,scale=1,rot=0){
 
 // Short tap = dash. A drag keeps the existing movement stick; HUD taps stay UI taps.
 // Collision checks include the character radius and stop before pits, in small steps.
+const DASH_BUFFER_SEC=.15;   // 使えるようになる 0.15 秒前までのタップは覚えておく
 function tapDash(cx,cy){
   syncFeel();
+  if(S.screen==='game'&&S.run&&(P.dash||FEEL.dashCd>0)&&FEEL.dashCd<=DASH_BUFFER_SEC){FEEL.dashBuf={cx,cy,t:DASH_BUFFER_SEC};return false;}   // 覚えただけ。まだ出ていないので false
   if(S.screen!=='game'||!S.hero||!S.run||P.dash||FEEL.dashCd>0||frozenNow()||P.fallAnim||W.mine) return false;
   let dx=stickDx,dy=stickDy;
   if(keys.a||keys.arrowleft) dx=-1; if(keys.d||keys.arrowright) dx=1;
