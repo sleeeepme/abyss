@@ -9,6 +9,9 @@ const R = await pg.evaluate(()=>{ try{
   /* 試験場：壁の無い 30×20 の広間を掘って、その真ん中で戦わせる */
   const AX=20, AY=30; for(let y=AY-10;y<AY+10;y++) for(let x=AX-12;x<AX+18;x++) W.fl.g[y][x]=T.FLOOR;
   W.haz=null;
+  // 15Fのヒルは変更前（hpMul なし）の最大HPの3倍（2026-12-11 作者指示）。25F以降の中ボスは据え置き。
+  const hp15old = Math.round((26+e.lv*11)*e.arch.hp*bossStatsAt(15,'mid').hp);
+  R.hp3x = e.maxHp===Math.round(hp15old*3) && UNIQUE_BOSSES[15].hpMul===3 && !UNIQUE_BOSSES[25].hpMul && bossStatsAt(25,'mid').hp===BOSS_MID_HP_LATE;
   R.moves = JSON.stringify(e.moves)===JSON.stringify(['gravel','venom','gulp','spawn']);
   const reset=()=>{ e=boss(); e.cast=null; e.combo=null; e.recover=0; e.moveCd=99; e.pending=[]; e.belly={stone:0,venom:0}; e.hp=e.maxHp; e.rage=false;
     W.rubble=[]; W.pools=[]; W.fx=W.fx.filter(f=>f.t!=='bolt'&&f.t!=='boulder'); W.enemies=W.enemies.filter(x=>x.boss); S.hero.party=[];
