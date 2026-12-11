@@ -179,13 +179,19 @@ function feelTelegraphGround(camX,camY){
 }
 
 const LANTERN_EDGE_MIST_PROFILE=[[0,1],[.44,1],[.61,.79],[.72,.32],[1,0]];
-/* 灯りの縁で隠れた敵。中央は黒く埋め、外側は網点の密度を落とす。 */
-function drawFeelLanternEdgeMist(sx,sy){
+function feelLanternEdgeOpacity(e){
+  const outer=CAVE.visTiles, distance=Math.hypot(e.x-P.x,e.y-P.y);
+  if(!(distance<outer) || solid(e.x,e.y) || !losClear(P.x,P.y,e.x,e.y)) return 0;
+  const start=Math.max(lanternLitR(),outer-.90);
+  return Math.sqrt(1-feelSmoothstep(start,outer,distance));
+}
+/* 灯りの縁で隠れた敵。黒い中心の外に、暗い床でも読める青灰の網点を薄く残す。 */
+function drawFeelLanternEdgeMist(sx,sy,opacity){
   const unit=Math.max(1,Math.round(TS/16)), radius=TS*19/30;
   const bx=Math.round(sx/unit)*unit, by=Math.round(sy/unit)*unit;
   const n=Math.ceil(radius/unit);
   ctx.save();
-  ctx.fillStyle='#030609';
+  ctx.globalAlpha*=opacity;
   for(let j=-n;j<=n;j++) for(let i=-n;i<=n;i++){
     const x=bx+i*unit, y=by+j*unit;
     const d=Math.hypot(x+unit/2-sx,y+unit/2-sy)/radius;
@@ -194,7 +200,14 @@ function drawFeelLanternEdgeMist(sx,sy){
     while(d>LANTERN_EDGE_MIST_PROFILE[band][0]) band++;
     const [start,a]=LANTERN_EDGE_MIST_PROFILE[band-1], [end,b]=LANTERN_EDGE_MIST_PROFILE[band];
     const density=a+(b-a)*(d-start)/(end-start);
-    if(density>FEEL_BAYER4[(i&3)+4*(j&3)]) ctx.fillRect(x,y,unit,unit);
+    const threshold=FEEL_BAYER4[(i&3)+4*(j&3)];
+    if(density>threshold){
+      ctx.fillStyle='#030609';
+      ctx.fillRect(x,y,unit,unit);
+    }else if(d>.60 && d<.86 && threshold<density+.23){
+      ctx.fillStyle='rgba(106,126,151,.52)';
+      ctx.fillRect(x,y,unit,unit);
+    }
   }
   ctx.restore();
 }

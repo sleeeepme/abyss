@@ -20634,14 +20634,12 @@ function draw(){
        予兆リングは暗幕と同じく見えない相手のぶんも出す（避けようのない攻撃にはしない）。 */
     const litSt = enemyLit(e);
     if(litSt==='hidden'){
-      if(!engulfed && Math.hypot(e.x-P.x,e.y-P.y)<=Math.min(CAVE.litTiles+1,CAVE.visTiles)
-          && !solid(e.x,e.y) && losClear(P.x,P.y,e.x,e.y)){
-        drawFeelLanternEdgeMist(sx,sy);
-      }
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         drawEnemyTeleRing(sx,sy,p,0.05);
       }
+      const mistAlpha=engulfed ? 0 : feelLanternEdgeOpacity(e);
+      if(mistAlpha>0) return {e,sx,sy,mistAlpha};
       return;
     }
     // 見た目の大きさは被弾半径 e.r をそのまま使う。
@@ -20666,8 +20664,9 @@ function draw(){
     }
     return {e,sx,sy,R,litSt,engulfed};
   };
-  const drawEnemyOne=({e,sx,sy,R,litSt,engulfed})=>{
+  const drawEnemyOne=({e,sx,sy,R,litSt,engulfed,mistAlpha})=>{
     e._drawn=_drawSerial; e._dwx=(sx+camX)/TS; e._dwy=(sy+camY)/TS;   // 当たりの絵はここに付ける
+    if(mistAlpha){ drawFeelLanternEdgeMist(sx,sy,mistAlpha); return; }
     if(e.dead){ ctx.globalAlpha=Math.max(0,e.fade/0.3); }
     const shadowSize = mossSpriteKey(e) ? R*2.6 : CharacterArt.enemyKey(e) ? (e.uniqueBoss===5 ? R*2.25 : TS*(e.elite?1.12:1)) : R*2;
     /* ヴェラは絵を当たり判定より大きく描く（ドットを主人公と同じ大きさに、2026-10-19）。
@@ -28785,7 +28784,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261202-arts45"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261202-arts45"></script>
+<script src="game-feel.js?v=20261211-lantern-edge"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261202-stone-moves"></script>

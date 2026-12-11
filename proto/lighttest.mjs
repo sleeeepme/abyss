@@ -104,6 +104,38 @@ R.foesOutsideLightAreShadowsThenHidden = await pg.evaluate(()=>{
   return {...r, ok: r.near10==='lit' && r.far10==='shadow' && r.far6==='shadow' && r.near3==='lit' && r.far3==='hidden'};
 });
 
+R.lanternEdgeKeepsFoeVisible = await pg.evaluate(()=>{
+  TH.run(8,{seed:12}); setScreen('game'); S.hero.party=[];
+  const room=W.fl.rooms.find(r=>r.cx>=3 && r.cx<W.fl.W-9 && r.cy>=3 && r.cy<W.fl.H-3);
+  const x=room.cx+.5,y=room.cy+.5;
+  for(let j=-2;j<=2;j++) for(let i=-1;i<=8;i++) W.fl.g[room.cy+j][room.cx+i]=T.FLOOR;
+  W.seen.forEach(row=>row.fill(1)); W.drops=[]; W.shop=null;
+  const foe=W.enemies.find(e=>!e.boss && !e.uniq);
+  Object.assign(foe,{x,y,arch:ARCH[0],fam:FAMILY[0],tele:0,lurk:0,dead:false});
+  W.enemies=[foe]; P.x=x; P.y=y;
+  const render=drawFeelLanternEdgeMist, snap=CAVE.lightSnap;
+  let opacity=null;
+  drawFeelLanternEdgeMist=(sx,sy,alpha)=>{opacity=alpha; render(sx,sy,alpha);};
+  function sample(d){
+    foe.x=x+d; opacity=null; draw();
+    return {opacity,mode:enemyLit(foe),drawn:foe._drawn===_drawSerial};
+  }
+  try{
+    CAVE.lightSnap=true; S.run.noStone=false;
+    S.run.stoneAt=S.run.elapsed-lightAgeFor(1)-1; draw();
+    const lit=CAVE.litTiles, visible=CAVE.visTiles;
+    const inside=sample(lit+.20), edge=sample(lit+.45), beyondOldCut=sample((lit+1+visible)/2);
+    const outside=sample(visible+.15);
+    W.fl.g[room.cy][room.cx+1]=T.WALL;
+    const behindWall=sample(lit+.65);
+    return {inside,edge,beyondOldCut,outside,behindWall,
+      ok: inside.mode==='lit' && inside.opacity===null && inside.drawn &&
+          edge.mode==='hidden' && edge.opacity>0 && edge.drawn &&
+          beyondOldCut.drawn && beyondOldCut.opacity>=.35 && beyondOldCut.opacity<edge.opacity &&
+          outside.opacity===null && !outside.drawn && behindWall.opacity===null && !behindWall.drawn};
+  }finally{drawFeelLanternEdgeMist=render; CAVE.lightSnap=snap;}
+});
+
 R.lightShrinksTheLantern = await pg.evaluate(()=>{
   TH.run(8,{seed:12}); setScreen('game'); S.hero.party=[]; CAVE.lightSnap=true; CAVE.noFlicker=true;
   const at=(L)=>{ S.run.stoneAt=S.run.elapsed-lightAgeFor(L)-1; draw(); return {lit:CAVE.litTiles, vis:CAVE.visTiles}; };
