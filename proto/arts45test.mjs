@@ -19,7 +19,7 @@ const R = await pg.evaluate(()=>{
   let ex=0, surv=1; for(let n=1;n<40000;n++){ const p=artFlashChance('sword',5,false,n); ex+=surv*p*n; surv*=1-p; }
   R.lv5mean = Math.round(ex); R.lv5ok = ex>3000 && ex<9000;
   // 場を作る
-  TH.run(1,{seed:5}); TH.floor(6); P.invuln=0; S.hero.hpNow=stats(S.hero).maxHp;
+  TH.run(1,{seed:5}); TH.floor(6); W.traps=[]; P.invuln=0;   // 罠（traps.js）が試し場に掛からないように S.hero.hpNow=stats(S.hero).maxHp;
   let best=null;
   for(let y=5;y<W.fl.H-5&&!best;y++) for(let x=6;x<W.fl.W-6&&!best;x++){ let ok=true;
     for(let dy=-3;dy<=3&&ok;dy++) for(let dx=-5;dx<=5&&ok;dx++) if(solid(x+dx,y+dy)) ok=false;

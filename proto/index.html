@@ -6709,7 +6709,7 @@ function stairHint(){
   if(t < STAIR_HINT_AFTER) return 0;
   return clamp((t-STAIR_HINT_AFTER)/(STAIR_HINT_FULL-STAIR_HINT_AFTER), 0, 1);
 }
-function livingParty(){ return party().filter(a=>!a.dead); }
+function livingParty(){ return party().filter(a=>!a.dead && !(a.arriveT>0 && a.arriveRunN===S.runs)); }   // 床が抜けて遅れて降る仲間（arriveT）はまだ居ない扱い
 /* 恩寵の付与先候補。主人公が先頭。 */
 function boonTargets(){ return S.hero ? [S.hero, ...livingParty()] : livingParty(); }
 function entName(h){ return h===S.hero ? h.name : (h.name+'（Lv.'+h.lv+'）'); }
@@ -10437,6 +10437,7 @@ function enterFloor(depth, opt){
                  // 階変化検知がここより後に走り、直前に発生させた瞬歩を巻き戻してしまう）。
   W.risen=[];      // 起き上がり待ちの亡者。階を出れば忘れる
   W.rubble=[]; W.pools=[]; W.cageSp=[];   // ヒルの瓦礫と毒の溜り
+  W.traps=[]; if(typeof trapsReset==='function') trapsReset(opt);   // 道中の罠（traps.js）
   W.vials=[]; W.mpools=[]; W.mrings=[]; W.mlights=[];   // マレットの薬瓶・薬の溜り・輪・降る光
   P.mDose=null; P.mHeal=0; P.confT=0; P.odT=0; P.mConf=0; P.mConfT=0;
   party().forEach(a=>{ a.mDose=null; a.mHeal=0; a.confT=0; a.odT=0; a.mConf=0; a.mConfT=0; });
@@ -10496,6 +10497,7 @@ function enterFloor(depth, opt){
   W.forge = arena ? null : spawnForge(fl, depth, W.ores);   // 鍛冶場は別の場所
   W.shop  = arena ? null : spawnMerchant(fl, depth, [W.forge, ...(W.ores||[])]);
   W.trial = arena ? null : spawnTrial(fl, depth, [W.forge, W.shop, W.ev, ...(W.ores||[])]);
+  W.traps = (typeof spawnTraps==='function') ? spawnTraps(fl, depth) : [];   // 罠。別の乱数列から引く（traps.js）
   clearAbyss(fl);                     // 水の層：淵に置かれた物・敵（浮いていないもの）を立てる床へ
   placeHerbs(fl,lseed);
   W.mine = null;
@@ -10548,6 +10550,8 @@ function enterFloor(depth, opt){
     const as=allyStats(a);
     a.hpNow = Math.min(as.maxHp, a.hpNow + as.maxHp*0.25);
   });
+
+  if(opt.fall && typeof trapFallLand==='function') trapFallLand(fl);   // 床が抜けて落ちた：敵から離れた床へ。仲間は少し遅れて降る
 
   /* 白の層の枷。階に入るたびに引き直す。
      引いた枷は画面に出す——効いていることが分からない不利は、
@@ -10670,6 +10674,7 @@ function pitAt(x,y){
      落下処理・戻り先の探索）を**1つも書き足さずに**そのまま使える。
      別扱いにすると、そのうちどれかを直し忘れる。 */
   if(waterVoidAt(x,y)) return true;
+  if(W.traps && W.traps.length>0 && trapPit(x,y)) return true;   // 消える床（traps.js）
   const f=W.fl; if(!f || !f.pit) return false;
   const gx=Math.floor(x), gy=Math.floor(y);
   if(gx<0||gy<0||gx>=f.W||gy>=f.H) return false;
@@ -10705,7 +10710,7 @@ function dashStop(x0, y0, ang, dist, r){
 /* e.ally を明示的に見ているのは**古いセーブのため**。
    仲間は canFall:false で作るようになったが、既に保存されている仲間は
    true を持ったままなので、種別のほうでも締めておく。 */
-function blockedFor(e,x,y){ return solid(x,y) || ((!e.canFall || e.ally) && pitAt(x,y)); }
+function blockedFor(e,x,y){ return solid(x,y) || ((!e.canFall || e.ally) && pitAt(x,y)) || (W.traps && W.traps.length>0 && trapSolid(x,y)); }
 /* ---------- ヴェラ第二形態の体の枠（2026-10-20 ユーザー指定「第二形態で柱とか壁に接触及び被らないように」） ----------
    第二形態は当たり判定（e.r）よりずっと大きく描く（横7.5マス・上2.4マス・下2.4マス）。
    描いた絵の四角（＋少しの余白）が、壁のマスにも、柱の絵（根元から上へ約3マス）にも掛からない所だけを歩ける。
@@ -11185,6 +11190,7 @@ function meleeSwing(st, ang, mult){
   const sw={t:'swing',x:P.x,y:P.y,ent:P,a:ang,life:FEEL_ATTACK_SECONDS,max:FEEL_ATTACK_SECONDS,r:range,arc:halfArc,
              dt:st.dmgType, elem:elemOf(st), weaponBase:S.hero.equip.weapon&&S.hero.equip.weapon.base, self:true};
   W.fx.push(sw);
+  if(typeof trapSwing==='function' && W.traps && W.traps.length) trapSwing(P.x, P.y, range, ang, halfArc);   // 格子にも当たる
   nearEnemies(P.x, P.y, range+1).forEach(e=>{
     if(e.dead) return;
     const n_=eNear(e,P.x,P.y), dx=n_.x-P.x, dy=n_.y-P.y, d=Math.hypot(dx,dy);   // 脚にも当たる（eNear：体と脚のうち近い方）
@@ -11510,7 +11516,7 @@ function tickPits(dt){
   settleDropsOffAbyss();
   /* 穴のある階（根の層）だけでなく、**淵のある水の階**でも回す。
      ここを W.fl.pit で切っていたせいで、水の淵に立っても何も起きなかった。 */
-  const anyVoid = (W.fl && W.fl.pit) || (W.haz && W.haz.kind==='water');
+  const anyVoid = (W.fl && W.fl.pit) || (W.haz && W.haz.kind==='water') || (typeof trapHasVanish==='function' && trapHasVanish());
   if(!S.run || !S.hero) return;
   /* ---------- 始まった落下は、縁が無い階でも必ず終わらせる ----------
      この関数は「縁のある階だけ」で回していた。だが落下演出は**始まったあとに
@@ -18779,7 +18785,7 @@ function nearEvent(){
   return (W.ev && !W.ev.used && Math.hypot(W.ev.x-P.x, W.ev.y-P.y) < 1.6) ? W.ev : null;
 }
 function nearOre(){
-  return (W.ores||[]).find(o=>!o.mined && Math.hypot(o.x-P.x, o.y-P.y) < 1.5) || null;
+  return (W.ores||[]).find(o=>!o.mined && Math.hypot(o.x-P.x, o.y-P.y) < 1.5) || (typeof trapNearRock==='function' && W.traps ? trapNearRock(P.x,P.y,1.5) : null) || null;   // 崩落で出来た岩も同じ手順で砕ける
 }
 /* ---------- 道中の商人 ----------
    街の道具屋は「帰ってから買う店」で、潜っている最中は
@@ -19494,7 +19500,7 @@ function update(dt){
      解けた瞬間に、押しっぱなしの向きへそのまま走り出せる。
      落下演出の最中（P.fallAnim）も同じく歩けない・振れない。 */
   const froz = frozenNow();
-  if(m>0.15 && !W.mine && !froz && !P.fallAnim && !P.dash){
+  if(m>0.15 && !W.mine && !froz && !P.fallAnim && !P.dash && !(P.rootT>0)){
     // ガード中は動きが鈍る。この game では移動＝回避なので、これがガードの代償になる。
     const known = windGrace() ? KNOWN_SPEED : 1;               // 疾風の加護
     const sp=st.ms*known*Math.min(1,m)*(P.guard && st.hasShield ? GUARD_MOVE_MUL : 1)*pChill
@@ -19558,6 +19564,7 @@ function update(dt){
   tickInk(dt);                    // ブレヒトの墨（視界の狭まり）
   tickLeech(dt);                  // ヒルの瓦礫・毒の溜り・大岩
   tickMareth(dt);                 // マレットの薬・手・輪・降る光
+  if(typeof tickTraps==='function' && tickTraps(dt)) return;   // 道中の罠（階が変わった・死んだらここで抜ける）
   if(!S.hero || !S.run) return;
   tickInkBubbles(dt);             // ブレヒトの墨の泡
   if(!S.hero || !S.run) return;   // このフレームで死亡した場合はここで抜ける
@@ -19587,6 +19594,7 @@ function update(dt){
       f.x+=f.vx*dt; f.y+=f.vy*dt;
       if(solid(f.x,f.y)) return false;
       if(rubbleAt(f.x,f.y,0.05)){ leechChip(f.x,f.y); return false; }      // 瓦礫は主人公の飛び道具も遮る
+      if(W.traps && W.traps.length && typeof trapHitAt==='function' && trapHitAt(f.x,f.y,0.15)) return false;   // 落ちた格子も止める
       let stNow=stats(S.hero);
       /* カンバンテインは弾ごとに別の属性が乗る。撃った時点で焼き付けてあるので、
          当たるまでに武器を持ち替えても、その弾の属性は変わらない。 */
@@ -20488,6 +20496,7 @@ function draw(){
   }   // if(stairRevealed())
   if(W.haz && W.haz.circ) drawOreSteam(camX, camY);
   drawReturnPortal(camX, camY);
+  if(typeof drawTraps==='function') drawTraps(camX, camY);   // 罠（床の側）
 
   // 遺体（前のキャラが死んだ場所）
   if(W.grave){
@@ -21272,7 +21281,7 @@ function draw(){
     const sx=P.x*TS-camX, sy=P.y*TS-camY-TS*0.95;
     const w=TS*1.1, pr=clamp(W.mine.t/W.mine.need,0,1);
     ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(sx-w/2, sy, w, 6);
-    ctx.fillStyle=oreDef(W.mine.o.grade).col; ctx.fillRect(sx-w/2, sy, w*pr, 6);
+    ctx.fillStyle=W.mine.o.rock ? '#a39c8a' : oreDef(W.mine.o.grade).col; ctx.fillRect(sx-w/2, sy, w*pr, 6);
     ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1;
     ctx.strokeRect(sx-w/2, sy, w, 6);
     label('採掘中 — 動くと中断', sx, sy-6, '#e0d07a', 1);
@@ -21584,6 +21593,7 @@ function draw(){
   /* 穴から落ちてくる間は、ランタンも主人公と一緒に上から落ちてくる（heroDrop.y を足す） */
   if(!heroBlinkOff && !(heroDrop&&heroDrop.hide) && !P.fallAnim) drawLantern(camX, camY, _drawDt, heroDrop ? heroDrop.y : 0);   // 灯りの相棒
   drawFeelKins(camX,camY);             // 主人公より前面、照明・HUDより下
+  if(typeof drawTrapsTall==='function') drawTrapsTall(camX,camY);   // 罠（格子・降る石・蒸気・砂の暗がり）
   drawPlayerLight(camX,camY);
   // ランタンの網（?lantern=net のときだけ）の暗がりはキャラまで描いた所で重ねる
   if(lanternNet && typeof drawFeelDarkness==='function') drawFeelDarkness();
@@ -22812,6 +22822,7 @@ function lanternScan(){
     for(let y=Math.max(0,y0); y<=Math.min(fl.H-1,y1); y++){ const row=W.haz.g[y]; if(!row) continue;
       for(let x=Math.max(0,x0); x<=Math.min(fl.W-1,x1); x++) if(row[x]){ const d=out(x+0.5,y+0.5,R); if(d>=0 && d<dd){ dd=d; dng={x:x+0.5,y:y+0.5}; } } }
   }
+  if(typeof trapDangerPoints==='function') for(const t of trapDangerPoints()){ const d=out(t.x,t.y,2.5*m); if(d>=0 && d<dd){ dd=d; dng={x:t.x,y:t.y}; } }   // 仕掛けの前の天井
   if(dng){ LAN.alert={kind:'danger', x:dng.x, y:dng.y, t:0}; return; }
   if(LAN.alert && LAN.alert.kind==='danger') LAN.alert=null;
   if(LAN.alert) return;                                  // 知らせの途中は次を出さない
@@ -23655,7 +23666,7 @@ function updateHUD(){
   else if(nearMerchant()) prText = '<i class="pi pi-bag"></i> 商人と取引する';
   else if(nearForge()) prText = '<i class="pi pi-forge"></i> 鍛冶場で鍛える';
   else if(nearTrial()) prText = '<i class="pi pi-monument"></i> 試練を始める';
-  else if(nearOre()) prText = '<i class="pi pi-pick"></i> '+oreDef(nearOre().grade).nm+'を掘る';
+  else if(nearOre()) prText = '<i class="pi pi-pick"></i> '+(nearOre().rock ? '岩' : oreDef(nearOre().grade).nm)+'を掘る';
   hset('prompt.disp', prText!==null?'block':'none', v=>pr.style.display=v);
   if(prText!==null) hset('prompt.t', prText, v=>pr.innerHTML=v);
 
@@ -27908,7 +27919,7 @@ bindTap(el('ally-pass'), passAlly);
    ボタンを増やさずに、黒鉄にきちんと値段を付けるための作りかた。 */
 function startMine(o){
   if(!o || o.mined) return;
-  W.mine={o, t:0, need:MINE_TIME};
+  W.mine={o, t:0, need:(o.rock ? MINE_TIME*TRAPS.ceil.mineMul : MINE_TIME)};
   log('掘り始めた — 動くと中断する');
 }
 function cancelMine(reason){
@@ -27918,11 +27929,12 @@ function cancelMine(reason){
 }
 function tickMine(dt, moving){
   const m=W.mine; if(!m) return;
-  if(!W.ores.includes(m.o) || m.o.mined){ W.mine=null; return; }
+  if(!(m.o.rock ? m.o.st==='rock' : W.ores.includes(m.o)) || m.o.mined){ W.mine=null; return; }
   if(Math.hypot(m.o.x-P.x, m.o.y-P.y) > 1.7){ cancelMine(null); return; }
   if(moving){ cancelMine(null); return; }
   m.t+=dt;
   if(m.t < m.need) return;
+  if(m.o.rock){ W.mine=null; trapRockMined(m.o); return; }   // 岩は砕くだけ（産出なし）
   m.o.mined=true;
   W.mine=null;
   gainOre(m.o.grade, m.o.n, m.o.x, m.o.y);
@@ -28786,6 +28798,7 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
 <script src="cave-look.js?v=20261202-stone-moves"></script>
+<script src="traps.js?v=20261204b"></script>
 <script>
 /* ---------- ダッシュの解禁 ----------
    ダッシュ（と、その出際のジャスト回避）そのものは演出側 `game-feel.js` にある。
