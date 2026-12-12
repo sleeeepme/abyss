@@ -7243,6 +7243,9 @@ const UNIQUE_BOSSES={
   /* 2026-11-16：呑んで、吐く。前は波動・散弾・招来、激昂で叩きつけ（どのボスにもある形だった） */
   15: {nm:'沼の大蛭',      reg:'現象体・二号／滞',   fam:'slime',  dt:'blunt',
        moves:['gravel','venom','gulp','spawn'],     rage:['boulder'],
+       /* 2026-12-11 作者指示「15Fの中ボスが瞬殺だったので3倍くらいタフに」：HP×3（_wall --depth 15 --dan 3 SP450 の倒しきる秒数 24秒 → 約72秒）。
+          激昂は maxHp の50%基準なので自然に伸びる。25F以降の中ボスは据え置き（BOSS_MID_HP_LATE は触らない）。 */
+       hpMul:3.0,
        line:'二百年、吸い続けている。吸うとき、水位が下がる。'},
 
   /* 2026-11-06：鎧の中に蛸と宿借り。三つの形で技が入れ替わる（BRECHT）。
@@ -20640,14 +20643,12 @@ function draw(){
        予兆リングは暗幕と同じく見えない相手のぶんも出す（避けようのない攻撃にはしない）。 */
     const litSt = enemyLit(e);
     if(litSt==='hidden'){
-      if(!engulfed && Math.hypot(e.x-P.x,e.y-P.y)<=Math.min(CAVE.litTiles+1,CAVE.visTiles)
-          && !solid(e.x,e.y) && losClear(P.x,P.y,e.x,e.y)){
-        drawFeelLanternEdgeMist(sx,sy);
-      }
       if(e.tele>0 && !stoneTell){
         const p=1-e.tele/e.arch.tele;
         drawEnemyTeleRing(sx,sy,p,0.05);
       }
+      const mistAlpha=engulfed ? 0 : feelLanternEdgeOpacity(e);
+      if(mistAlpha>0) return {e,sx,sy,mistAlpha};
       return;
     }
     // 見た目の大きさは被弾半径 e.r をそのまま使う。
@@ -20672,8 +20673,9 @@ function draw(){
     }
     return {e,sx,sy,R,litSt,engulfed};
   };
-  const drawEnemyOne=({e,sx,sy,R,litSt,engulfed})=>{
+  const drawEnemyOne=({e,sx,sy,R,litSt,engulfed,mistAlpha})=>{
     e._drawn=_drawSerial; e._dwx=(sx+camX)/TS; e._dwy=(sy+camY)/TS;   // 当たりの絵はここに付ける
+    if(mistAlpha){ drawFeelLanternEdgeMist(sx,sy,mistAlpha); return; }
     if(e.dead){ ctx.globalAlpha=Math.max(0,e.fade/0.3); }
     const shadowSize = mossSpriteKey(e) ? R*2.6 : CharacterArt.enemyKey(e) ? (e.uniqueBoss===5 ? R*2.25 : TS*(e.elite?1.12:1)) : R*2;
     /* ヴェラは絵を当たり判定より大きく描く（ドットを主人公と同じ大きさに、2026-10-19）。
@@ -28794,10 +28796,11 @@ resize(); setScreen('title'); requestAnimationFrame(tick);
 <script src="weapon-art-pixel.js?v=20261202-arts45"></script>
 <script src="pixel-art-lighter-core.js?v=20261107a"></script>
 <script src="enemy-surface-light.js?v=20261107b"></script>
-<script src="game-feel.js?v=20261202-arts45"></script>
+<script src="game-feel.js?v=20261212-pixel-snap"></script>
 <script src="ui-icons.js?v=20261123-relic"></script>
 <script src="root-kit.js?v=20261008a"></script>
-<script src="cave-look.js?v=20261202-stone-moves"></script>
+<script src="stone-v3-kit.js?v=20261211-stone-v3-sharp"></script>
+<script src="cave-look.js?v=20261212-stone-v3-fast"></script>
 <script src="traps.js?v=20261204b"></script>
 <script>
 /* ---------- ダッシュの解禁 ----------
@@ -28865,7 +28868,7 @@ if(typeof beginFeelWorld === 'function'){
 </script>
 <script src="pixel-round.js?v=20261004a"></script>
 <script src="save-load.js?v=20261122-stash1"></script>
-<script src="audio.js?v=20261203-rally-bell"></script>
-<script src="audio-game.js?v=20261203-rally-bell"></script>
+<script src="audio.js?v=20261211-battle-bgm"></script>
+<script src="audio-game.js?v=20261211-battle-bgm"></script>
 </body>
 </html>

@@ -89,8 +89,33 @@
   /* 大ボスの第二形態の曲（2026-10-23）。第二形態は部位（e.parts）を持つ——第一形態には無い。
      その階に入った時点で曲を取ってきて解いておく（変わった瞬間に鳴らしたい）。倒したら層の曲へ戻る。 */
   const FORM2_BGM={10:'vera2'};
-  /* 層の曲（2026-11-25：水の層・根の層を追加） */
+  /* 層の曲（2026-11-25：水の層・根の層を追加）と、戦闘中バトル版（タイミング同期移行） */
   const ZONE_BGM={stone:'stone',sump:'sump',root:'root'};
+  const ZONE_BATTLE_BGM={stone:'stone_battle',sump:'sump_battle',root:'root_battle'};
+  const COMBAT_HOLD_MS=3200;
+  let combatAt=-Infinity;
+  const isZoneFoe=e=>e&&!e.dead&&!e.boss&&!e.egg&&!e.hand&&!e.moss;
+  const zoneCombat=()=>{
+    if(!W||!W.enemies)return false;
+    let anyAlive=false,engaged=false;
+    for(const e of W.enemies){
+      if(!isZoneFoe(e))continue;
+      anyAlive=true;
+      const dist=Math.hypot(e.x-P.x,e.y-P.y);
+      const reach=Math.max((e.arch?.aggro||8)+2,10);
+      if(dist<=reach&&(e.state==='chase'||e.tele>0||e.lunge||e.stoneCast||e.stoneRun||e.hit>0)){engaged=true;break;}
+    }
+    if(!anyAlive){combatAt=-Infinity;return false;}
+    const now=performance.now();
+    if(engaged){combatAt=now;return true;}
+    return now-combatAt<COMBAT_HOLD_MS;
+  };
+  const markCombat=e=>{
+    if(e&&!isZoneFoe(e))return;
+    if(!W||!W.enemies||!W.enemies.some(isZoneFoe))return;
+    combatAt=performance.now();
+    if(A.music)A.music(bgmWant());
+  };
   /* 大ボスの戦いの曲（2026-11-25：施しのマレット 30F）。始め方は中ボスと同じ——正体が割れたか、BOSS_NEAR マス以内に近づいたら。
      倒れるまで続け、倒したら層の曲へ戻る */
   const BOSS_BGM={30:'mallet'};
@@ -129,13 +154,22 @@
     const br=brechtFight();if(br)return br;
     if(midBossFight())return 'midboss';
     const ub=bossFight();if(ub)return ub;
-    // 潜っている間は層の曲（曲のある層だけ。層は一周するので階の数ではなく層で見る）
+    // 潜っている間は層の曲（戦闘中は同一層のバトル版へタイミング同期で移行）
     const z=typeof zoneAt==='function'?zoneAt(S.run.depth):null;
-    return z&&ZONE_BGM[z.id]||null;
+    if(!z||!ZONE_BGM[z.id])return null;
+    return zoneCombat()&&ZONE_BATTLE_BGM[z.id]?ZONE_BATTLE_BGM[z.id]:ZONE_BGM[z.id];
   }catch{return null;}};
   if(A.music){A.music(bgmWant());setInterval(()=>A.music(bgmWant()),400);
     wrap('bossChangeForm',()=>A.music(bgmWant()));
-    wrap('brechtMerge',()=>A.music(bgmWant()));}   // ブレヒトの合体も、合わさった瞬間にボス戦の曲へ   // 第二形態の曲は変わった瞬間に（400ms 待たない）
+    wrap('brechtMerge',()=>A.music(bgmWant()));
+    wrap('enterFloor',()=>{combatAt=-Infinity;A.music(bgmWant());});
+    wrap('startRun',()=>{combatAt=-Infinity;A.music(bgmWant());});
+    wrap('die',()=>{combatAt=-Infinity;A.music(bgmWant());});
+    wrap('feelImpact',([target])=>{if(target&&target!==P)markCombat(target);});
+    wrap('feelFoeAttack',([e])=>markCombat(e));
+    wrap('hitPlayer',(_,blocked)=>{if(blocked===false)markCombat();});
+    wrap('feelPerfect',()=>markCombat());
+    wrap('killEnemy',()=>A.music(bgmWant()));}   // 戦闘開始・撃破・階層移動は400ms待たず即座にBGMを合わせる
   // Capture touchend because existing bindTap handlers stop bubbling and prevent click.
   /* ボタンの役割で音を分ける（2026-10-25）。id と文字から決める。data-sfx があればそれを使う。
        開く（バッグ・ステータス・地図・街の各施設）／閉じる（-close・閉じる・×）／戻る（cancel・no・戻る・キャンセル）

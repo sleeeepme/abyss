@@ -179,13 +179,19 @@ function feelTelegraphGround(camX,camY){
 }
 
 const LANTERN_EDGE_MIST_PROFILE=[[0,1],[.44,1],[.61,.79],[.72,.32],[1,0]];
-/* 灯りの縁で隠れた敵。中央は黒く埋め、外側は網点の密度を落とす。 */
-function drawFeelLanternEdgeMist(sx,sy){
+function feelLanternEdgeOpacity(e){
+  const outer=CAVE.visTiles, distance=Math.hypot(e.x-P.x,e.y-P.y);
+  if(!(distance<outer) || solid(e.x,e.y) || !losClear(P.x,P.y,e.x,e.y)) return 0;
+  const start=Math.max(lanternLitR(),outer-.90);
+  return Math.sqrt(1-feelSmoothstep(start,outer,distance));
+}
+/* 灯りの縁で隠れた敵。黒い中心の外に、暗い床でも読める青灰の網点を薄く残す。 */
+function drawFeelLanternEdgeMist(sx,sy,opacity){
   const unit=Math.max(1,Math.round(TS/16)), radius=TS*19/30;
   const bx=Math.round(sx/unit)*unit, by=Math.round(sy/unit)*unit;
   const n=Math.ceil(radius/unit);
   ctx.save();
-  ctx.fillStyle='#030609';
+  ctx.globalAlpha*=opacity;
   for(let j=-n;j<=n;j++) for(let i=-n;i<=n;i++){
     const x=bx+i*unit, y=by+j*unit;
     const d=Math.hypot(x+unit/2-sx,y+unit/2-sy)/radius;
@@ -194,7 +200,14 @@ function drawFeelLanternEdgeMist(sx,sy){
     while(d>LANTERN_EDGE_MIST_PROFILE[band][0]) band++;
     const [start,a]=LANTERN_EDGE_MIST_PROFILE[band-1], [end,b]=LANTERN_EDGE_MIST_PROFILE[band];
     const density=a+(b-a)*(d-start)/(end-start);
-    if(density>FEEL_BAYER4[(i&3)+4*(j&3)]) ctx.fillRect(x,y,unit,unit);
+    const threshold=FEEL_BAYER4[(i&3)+4*(j&3)];
+    if(density>threshold){
+      ctx.fillStyle='#030609';
+      ctx.fillRect(x,y,unit,unit);
+    }else if(d>.60 && d<.86 && threshold<density+.23){
+      ctx.fillStyle='rgba(106,126,151,.52)';
+      ctx.fillRect(x,y,unit,unit);
+    }
   }
   ctx.restore();
 }
@@ -1249,26 +1262,33 @@ function drawFeelEnemyShape(e,x,y,r){
 function drawFeelSpriteImage(im,x,y,size,ent,dx,dy,alpha=1,scale=1,rot=0,blob=false){
   if(!im) return false;
   if(Math.abs(dx||0)>Math.abs(dy||0)+.02) ent._artFace=dx<0?-1:1;
-  const face=ent._artFace||1,n=Math.max(2,Math.round(size));
+  const face=ent._artFace||1;
+  const sw=im.naturalWidth||im.width, sh=im.naturalHeight||im.height;
+  // ドット絵の論理解像度（64x64のキャラ絵は16x16、他は16/24/32）に合わせ、
+  // 実キャンバス画素で整数倍の1ドット幅へ揃える（DPR 1/1.5/2 や TS=30/60 でもドットが潰れない）
+  const grid=(sw===64&&sh===64)?16:((sw===sh&&(sw===16||sw===24||sw===32))?sw:16);
+  const dpr=(typeof _dpr==='number'&&_dpr>0)?_dpr:1;
+  const dotDev=Math.max(1,Math.round((size*dpr)/grid));
+  const pixel=dotDev/dpr, n=pixel*grid;
+  const tx=Math.round(x*dpr)/dpr, ty=Math.round(y*dpr)/dpr;
+  const ox=-(grid/2)*pixel, oy=-(grid/2)*pixel;
   im=feelSurfaceSprite(im,ent,n,face);
   // Death, falling and reduced-motion stay on the uncut source frame.
   if(ent?.dead||ent?.fallAnim||FEEL_REDUCED.matches){
     ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;
-    ctx.translate(Math.round(x),Math.round(y));if(rot)ctx.rotate(rot);ctx.scale(face*scale,scale);
-    ctx.drawImage(im,-Math.round(n/2),-Math.round(n/2),n,n);
+    ctx.translate(tx,ty);if(rot)ctx.rotate(rot);ctx.scale(face*scale,scale);
+    ctx.drawImage(im,ox,oy,n,n);
     ctx.restore();
     return true;
   }
   const pose=feelCharacterSpritePose(ent,blob);
-  const sw=im.naturalWidth||im.width,sh=im.naturalHeight||im.height,unitY=sh/16,hipY=9*unitY,legY=11*unitY;
-  const coreL=Math.round(sw*4/16),coreM=Math.round(sw*8/16),coreR=Math.round(sw*12/16);
-  // Movement remains on the sprite's logical grid even when the viewport resizes.
-  const pixel=Math.max(1,Math.round(n/16)),ox=-Math.round(n/2),oy=-Math.round(n/2);
-  const hipH=Math.round((legY-hipY)/sh*n),upperH=Math.round((hipY+unitY)/sh*n),legH=Math.round((sh-legY)/sh*n);
-  const hipTop=oy+Math.round(hipY/sh*n),legTop=oy+Math.round(legY/sh*n);
-  const x4=ox+Math.round(n*4/16),x8=ox+Math.round(n*8/16),x12=ox+Math.round(n*12/16),x16=ox+n;
+  const unitY=sh/16, hipY=9*unitY, legY=11*unitY;
+  const coreL=Math.round(sw*4/16), coreM=Math.round(sw*8/16), coreR=Math.round(sw*12/16);
+  const hipH=2*pixel, upperH=10*pixel, legH=5*pixel;
+  const hipTop=oy+9*pixel, legTop=oy+11*pixel;
+  const x4=ox+4*pixel, x8=ox+8*pixel, x12=ox+12*pixel, x16=ox+16*pixel;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;
-  ctx.translate(Math.round(x),Math.round(y));if(rot)ctx.rotate(rot);ctx.scale(face*scale,scale);
+  ctx.translate(tx,ty);if(rot)ctx.rotate(rot);ctx.scale(face*scale,scale);
   if(blob){
     ctx.drawImage(im,0,0,sw,sh,ox,oy+(pose.bodyY||0)*pixel,n,n);
     ctx.restore();
@@ -1293,7 +1313,7 @@ function drawFeelSpriteImage(im,x,y,size,ent,dx,dy,alpha=1,scale=1,rot=0,blob=fa
      こちらにも足すと、腰の最下行が2ドット上に重なって腰が滲む。 */
   const legPiece=(sx0,sx1,dx0,dx1,legPose)=>{
     const pad=legPose>0?1:0, srcTop=legY-pad*unitY, srcH=sh-srcTop;
-    ctx.drawImage(im,sx0,srcTop,sx1-sx0,srcH,dx0,legTop-pad*pixel+legPose*pixel,dx1-dx0,legH+pad*pixel);
+    ctx.drawImage(im,sx0,srcTop,sx1-sx0,srcH,dx0,legTop+(legPose-pad)*pixel,dx1-dx0,legH+pad*pixel);
   };
   legPiece(coreL,coreM,x4,x8,pose.leftLegY);
   legPiece(coreM,coreR,x8,x12,pose.rightLegY);
