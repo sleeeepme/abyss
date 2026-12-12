@@ -9,7 +9,8 @@
   - `proto/index.html`：`root-kit.js` の直後に `stone-v3-kit.js` を読み込み、`cave-look.js` の版クエリを更新。
 - **比較・切替**：既定は有効（`CAVE.stoneV3 = true`）。URL に `?stoneV3=off` を付けるか、コンソールで `CAVE.stoneV3 = false` にすると従来の石の層表示へ即座に戻せる。
 - **非変更範囲**：ダメージ式・成長・報酬・敵AI・当たり判定（`obsHit` および `castRays` が参照する `G.code`）・水の層以降の非石の層は変更していない。
-- **確認結果**：実ファイル配信（Playwright / 390×844 @2x）で 1F（v3 ON / `?stoneV3=off`）、3F 複数部屋移動、7F、10F ヴェラの間（石柱・鉱毒溜り・ボス）、11F 水の層（影響なし）、2周目石の層（`cycle=1`）を目視確認。`pageerror` / `console.error` はいずれも 0 件。`draw()` 計測は 1F v3 シャープ版 中央値 11.9ms（`?stoneV3=off` 中央値 7.6ms）。
+- **確認結果**：実ファイル配信（Playwright / 390×844 @2x）で 1F（v3 ON / `?stoneV3=off`）、3F 複数部屋移動、7F、10F ヴェラの間（石柱・鉱毒溜り・ボス）、11F 水の層（影響なし）、2周目石の層（`cycle=1`）を目視確認。`pageerror` / `console.error` はいずれも 0 件。
+- **2026-12-12 軽量化＆キャラドット整列**：`SAB` の床3DカラーLUT化・壁法線前計算・チャンク単位の差分キャッシュ＋AO前計算・水滴列フィルタにより、実フレーム計測（120rAF）で `busyAvg 7.8ms / busyP95 12.6ms`（従来の石の層 `8.4ms / 19.2ms` より軽量、PERF段落ち無し）へ改善。併せて `proto/game-feel.js` の `drawFeelSpriteImage` を実キャンバス画素の整数ドット幅へ揃えるように修正し、DPR 1 / 1.5 / 2 いずれでもキャラのドット潰れを防止した。
 
 ## 2026-12-11 灯りの縁にいる敵のモヤ
 

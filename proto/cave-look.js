@@ -115,7 +115,79 @@ const SAB = (() => {
   const nx0 = dec(K.nx0), nx1 = dec(K.nx1);
   const ny0 = dec(K.ny0), ny1 = dec(K.ny1);
   const WH = K.WH || 28;
-  const pack = (r, g, b) => (0xff000000 | (Math.max(0, Math.min(255, b|0)) << 16) | (Math.max(0, Math.min(255, g|0)) << 8) | Math.max(0, Math.min(255, r|0))) >>> 0;
+  const pack = (r, g, b) => (0xff000000 | ((b > 255 ? 255 : b < 0 ? 0 : b | 0) << 16) | ((g > 255 ? 255 : g < 0 ? 0 : g | 0) << 8) | (r > 255 ? 255 : r < 0 ? 0 : r | 0)) >>> 0;
+
+  // 壁法線を起動時に1回だけ正規化 Float32Array 化（毎ドット sqrt を削減）
+  const sLen = 256 * WH;
+  const wnx0 = new Float32Array(sLen), wny0 = new Float32Array(sLen), wnz0 = new Float32Array(sLen);
+  const wnx1 = new Float32Array(sLen), wny1 = new Float32Array(sLen), wnz1 = new Float32Array(sLen);
+  for (let i = 0; i < sLen; i++) {
+    let x = (nx0[i] - 128) / 127, y = (ny0[i] - 128) / 127, z2 = 1 - x*x - y*y;
+    wnx0[i] = x; wny0[i] = y; wnz0[i] = Math.sqrt(z2 > 0.08 ? z2 : 0.08);
+    x = (nx1[i] - 128) / 127; y = (ny1[i] - 128) / 127; z2 = 1 - x*x - y*y;
+    wnx1[i] = x; wny1[i] = y; wnz1[i] = Math.sqrt(z2 > 0.08 ? z2 : 0.08);
+  }
+
+  // 床AOテーブル（上下・左右の10近傍を前計算した6bitコード → 正確なAO係数）＋ 3DカラーLUT
+  const nFl = flPal.length;
+  const flR = new Float32Array(nFl), flG = new Float32Array(nFl), flB = new Float32Array(nFl);
+  for (let i = 0; i < nFl; i++) { flR[i] = flPal[i][0]; flG[i] = flPal[i][1]; flB[i] = flPal[i][2]; }
+  const flMulR = new Float32Array(12), flMulG = new Float32Array(12), flMulB = new Float32Array(12);
+  for (let qi = 0; qi < 12; qi++) {
+    const qL = qi / 11, lum = 0.43 + qL * 1.04;
+    flMulR[qi] = lum * (0.84 + qL * 0.46);
+    flMulG[qi] = lum * (0.92 + qL * 0.20);
+    flMulB[qi] = lum * (1.14 - qL * 0.34);
+  }
+  const aoUpF = [1.0, 0.54, 0.70, 0.84, 0.93];
+  const aoHF = [1.0, 0.88, 0.72];
+  const aoFloat = new Float32Array(48);
+  aoFloat.fill(1.0);
+  for (let h = 0; h < 3; h++) {
+    for (let dn = 0; dn < 2; dn++) {
+      for (let up = 0; up < 5; up++) {
+        const key = (h << 4) | (up + dn * 5);
+        aoFloat[key] = aoUpF[up] * (dn ? 0.78 : 1.0) * aoHF[h];
+      }
+    }
+  }
+  const flLut = new Uint32Array(48 * 12 * nFl);
+  for (let key = 0; key < 48; key++) {
+    const ao = aoFloat[key];
+    const kOff = key * 12 * nFl;
+    for (let qi = 0; qi < 12; qi++) {
+      const mr = flMulR[qi] * ao, mg = flMulG[qi] * ao, mb = flMulB[qi] * ao;
+      const qOff = kOff + qi * nFl;
+      for (let p = 0; p < nFl; p++) {
+        flLut[qOff + p] = pack(flR[p] * mr, flG[p] * mg, flB[p] * mb);
+      }
+    }
+  }
+
+  // 壁パレット＋照明段テーブル（北壁 qi=0..10、側南壁 qi=0..8）
+  const nW = wPal.length;
+  const wCrevKeep = new Float32Array(nW);
+  const wBaseR = new Float32Array(nW), wBaseG = new Float32Array(nW), wBaseB = new Float32Array(nW);
+  for (let i = 0; i < nW; i++) {
+    const ck = i === 1 ? 0.62 : (i === 2 ? 0.88 : 1.0);
+    wCrevKeep[i] = ck;
+    wBaseR[i] = wPal[i][0] * ck; wBaseG[i] = wPal[i][1] * ck; wBaseB[i] = wPal[i][2] * ck;
+  }
+  const nwMulR = new Float32Array(11), nwMulG = new Float32Array(11), nwMulB = new Float32Array(11);
+  for (let qi = 0; qi <= 10; qi++) {
+    const qL = qi * 0.125, warm = qL < 1 ? qL : 1, lum = 0.38 + qL * 0.96;
+    nwMulR[qi] = lum * (0.84 + warm * 0.44);
+    nwMulG[qi] = lum * (0.92 + warm * 0.20);
+    nwMulB[qi] = lum * (1.16 - warm * 0.30);
+  }
+  const swTr = new Float32Array(9), swTg = new Float32Array(9), swTb = new Float32Array(9);
+  for (let qi = 0; qi <= 8; qi++) {
+    const qL = qi * 0.125;
+    swTr[qi] = 0.85 + qL * 0.40;
+    swTg[qi] = 0.93 + qL * 0.18;
+    swTb[qi] = 1.15 - qL * 0.26;
+  }
+
   const wTop0 = new Uint8Array(256), wTop1 = new Uint8Array(256);
   for (let x = 0; x < 256; x++) {
     let t0 = WH - 1, t1 = WH - 1;
@@ -130,49 +202,109 @@ const SAB = (() => {
       G.sabND = new Uint8Array(PW * PH);
       G.sabTD = new Uint8Array(PW * PH);
       G.sabSD = new Uint8Array(PW * PH);
+      G.sabAO = new Uint8Array(PW * PH);
       G.sabRock = new Uint8Array(PW * PH);
-      G.sabColN = new Int16Array(PW); G.sabColN.fill(-1);
-      G.sabRowN = new Int16Array(PH); G.sabRowN.fill(-1);
+      G.sabColBuilt = new Int16Array(cw); G.sabColBuilt.fill(-1);
+      G.sabRowBuilt = new Int16Array(ch); G.sabRowBuilt.fill(-1);
       G.sabF = G.f;
     }
-    const nd = G.sabND, td = G.sabTD, sd = G.sabSD, rk = G.sabRock, colN = G.sabColN, rowN = G.sabRowN;
-    const cx0 = Math.max(0, x0), cx1 = Math.min(PW - 1, x1);
-    for (let x = cx0; x <= cx1; x++) {
-      const ci = x >> 5;
-      let built = 0; for (let cj = 0; cj < ch; cj++) if (done[cj * cw + ci]) built++;
-      if (colN[x] === built) continue;
-      colN[x] = built;
-      let dist = 99;
-      for (let y = PH - 1; y >= 0; y--) {
-        const idx = y * PW + x;
-        if (code[idx] === 0 || rk[idx]) { dist = 0; nd[idx] = 0; }
-        else { dist = dist < 99 ? dist + 1 : 99; nd[idx] = dist <= WH ? dist : 0; }
+    const nd = G.sabND, td = G.sabTD, sd = G.sabSD, ao = G.sabAO, rk = G.sabRock;
+    const colB = G.sabColBuilt, rowB = G.sabRowBuilt;
+
+    // チャンク列単位で差分検知（キャッシュヒット時は数回の整数比較で完了）
+    const ci0 = Math.max(0, x0 >> 5), ci1 = Math.min(cw - 1, x1 >> 5);
+    for (let ci = ci0; ci <= ci1; ci++) {
+      let built = 0, cjMin = ch, cjMax = -1;
+      for (let cj = 0; cj < ch; cj++) {
+        if (done[cj * cw + ci]) { built++; if (cj < cjMin) cjMin = cj; if (cj > cjMax) cjMax = cj; }
       }
-      let tdist = 99;
-      for (let y = 0; y < PH; y++) {
-        const idx = y * PW + x;
-        if (code[idx] === 0 || rk[idx]) { tdist = 0; td[idx] = 0; }
-        else { tdist = tdist < 99 ? tdist + 1 : 99; td[idx] = tdist <= WH ? tdist : 0; }
+      if (colB[ci] === built) continue;
+      colB[ci] = built;
+      if (cjMax < 0) continue;
+      const yMin = Math.max(0, (cjMin << 5) - WH);
+      const yMax = Math.min(PH - 1, ((cjMax + 1) << 5) + WH);
+      const xs = ci << 5, xe = Math.min(PW - 1, xs + 31);
+      for (let x = xs; x <= xe; x++) {
+        // 下→上：北壁の床距離 nd と、床の直下壁フラグ dn1
+        let dist = 99, dnWall = 0;
+        for (let y = yMax; y >= yMin; y--) {
+          const idx = y * PW + x;
+          if (code[idx] === 0 || rk[idx]) {
+            dist = 0; nd[idx] = 0;
+            // dnWall は直前の y+1 が実壁だったか
+            ao[idx] = (ao[idx] & 0xF0) | (dnWall ? 5 : 0);
+            dnWall = 0;
+          } else {
+            dist = dist < 99 ? dist + 1 : 99;
+            nd[idx] = dist <= WH ? dist : 0;
+            dnWall = 1;
+          }
+        }
+        // 上→下：北壁の上端距離 td と、床の直上壁距離 upD (1..4)
+        let tdist = 99, upDist = 9;
+        for (let y = yMin; y <= yMax; y++) {
+          const idx = y * PW + x;
+          if (code[idx] === 0 || rk[idx]) {
+            tdist = 0; td[idx] = 0;
+            upDist = upDist < 9 ? upDist + 1 : 9;
+            const upCode = upDist <= 4 ? upDist : 0;
+            if (upCode) ao[idx] = (ao[idx] & 0xF0) | ((ao[idx] & 0x0F) + upCode);
+          } else {
+            tdist = tdist < 99 ? tdist + 1 : 99;
+            td[idx] = tdist <= WH ? tdist : 0;
+            upDist = 0;
+          }
+        }
       }
     }
-    const ry0 = Math.max(0, y0), ry1 = Math.min(PH - 1, y1);
-    for (let y = ry0; y <= ry1; y++) {
-      const cj = y >> 5;
-      let built = 0; for (let ci = 0; ci < cw; ci++) if (done[cj * cw + ci]) built++;
-      if (rowN[y] === built) continue;
-      rowN[y] = built;
-      const base = y * PW;
-      let dL = 99;
-      for (let x = 0; x < PW; x++) {
-        const idx = base + x;
-        if (code[idx] === 0 || rk[idx]) { dL = 0; sd[idx] = 0; }
-        else { dL = dL < 99 ? dL + 1 : 99; sd[idx] = dL; }
+
+    // チャンク行単位で差分検知
+    const cj0 = Math.max(0, y0 >> 5), cj1 = Math.min(ch - 1, y1 >> 5);
+    for (let cj = cj0; cj <= cj1; cj++) {
+      let built = 0, ciMin = cw, ciMax = -1;
+      const rOff = cj * cw;
+      for (let ci = 0; ci < cw; ci++) {
+        if (done[rOff + ci]) { built++; if (ci < ciMin) ciMin = ci; if (ci > ciMax) ciMax = ci; }
       }
-      let dR = 99;
-      for (let x = PW - 1; x >= 0; x--) {
-        const idx = base + x;
-        if (code[idx] === 0 || rk[idx]) { dR = 0; }
-        else { dR = dR < 99 ? dR + 1 : 99; if (dR < sd[idx]) sd[idx] = dR; }
+      if (rowB[cj] === built) continue;
+      rowB[cj] = built;
+      if (ciMax < 0) continue;
+      const xMin = Math.max(0, (ciMin << 5) - 10);
+      const xMax = Math.min(PW - 1, ((ciMax + 1) << 5) + 10);
+      const ys = cj << 5, ye = Math.min(PH - 1, ys + 31);
+      for (let y = ys; y <= ye; y++) {
+        const base = y * PW;
+        // 左→右：壁の左端距離 sd と、床の左壁距離 fL
+        let dL = 99, fL = 9;
+        for (let x = xMin; x <= xMax; x++) {
+          const idx = base + x;
+          if (code[idx] === 0 || rk[idx]) {
+            dL = 0; sd[idx] = 0;
+            fL = fL < 9 ? fL + 1 : 9;
+            const hCode = fL === 1 ? 2 : (fL === 2 ? 1 : 0);
+            ao[idx] = (hCode << 4) | (ao[idx] & 0x0F);
+          } else {
+            dL = dL < 99 ? dL + 1 : 99;
+            sd[idx] = dL;
+            fL = 0;
+          }
+        }
+        // 右→左：壁の右端距離 sd と、床の右壁距離 fR（左右近い方を採用）
+        let dR = 99, fR = 9;
+        for (let x = xMax; x >= xMin; x--) {
+          const idx = base + x;
+          if (code[idx] === 0 || rk[idx]) {
+            dR = 0;
+            fR = fR < 9 ? fR + 1 : 9;
+            const hCode = fR === 1 ? 2 : (fR === 2 ? 1 : 0);
+            const curH = ao[idx] >> 4;
+            if (hCode > curH) ao[idx] = (hCode << 4) | (ao[idx] & 0x0F);
+          } else {
+            dR = dR < 99 ? dR + 1 : 99;
+            if (dR < sd[idx]) sd[idx] = dR;
+            fR = 0;
+          }
+        }
       }
     }
   }
@@ -180,33 +312,37 @@ const SAB = (() => {
   function populateWallTops(G, bx0, by0, bw, bh, blindR) {
     const WT = G._wtops || (G._wtops = new Map());
     WT.clear();
-    const PW = G.PW, PH = G.PH, code = G.code, rk = G.sabRock;
-    if (!G.sabND) return;
+    const PW = G.PW, PH = G.PH, code = G.code, rk = G.sabRock, nd = G.sabND;
+    if (!nd) return;
     const x0 = Math.max(2, bx0 - 4), x1 = Math.min(PW - 3, bx0 + bw + 4);
     const y0 = Math.max(4, by0 - 4), y1 = Math.min(PH - 3, by0 + bh + WH);
+    const blindR2 = blindR * blindR;
+    // 水滴が発生する列（23列に1本）だけ走査して負荷を 1/20 以下に抑える
     for (let wx = x0; wx <= x1; wx++) {
+      if (ihash(wx * 31 + 7, 913) % 23 !== 0 || ihash((wx - 1) * 31 + 7, 913) % 23 === 0) continue;
+      const dx = wx - lampX, dx2 = dx * dx;
+      if (dx2 > blindR2) continue;
       for (let ey = y0; ey <= y1; ey++) {
         const i = ey * PW + wx;
         const isFl = code[i] === 0 || (rk && rk[i]);
-        const upWall = code[i - PW] !== 0 && !(rk && rk[i - PW]);
-        if (isFl && upWall) {
-          if (!seenAt(G.f, G.L, wx, ey)) continue;
-          if (Math.hypot(wx - lampX, ey - lampY) > blindR) continue;
-          let thick = 0;
-          while (thick < WH && ey - 1 - thick >= 0) {
-            const ui = (ey - 1 - thick) * PW + wx;
-            if (code[ui] === 0 || (rk && rk[ui])) break;
-            thick++;
-          }
-          if (thick < 8) continue;
-          const use1 = (wx >> 8) & 1;
-          const topOff = use1 ? wTop1[wx & 255] : wTop0[wx & 255];
-          const visH = Math.min(thick, WH - topOff);
-          const topY = ey - visH;
-          if (!WT.has(wx)) {
-            WT.set(wx, { top: topY, gy: ey, wx, L: Math.max(0.18, pxLight(wx, ey)) });
-          }
+        if (!isFl) continue;
+        const upI = i - PW;
+        if (code[upI] === 0 || (rk && rk[upI])) continue;
+        const dy = ey - lampY;
+        if (dx2 + dy * dy > blindR2) continue;
+        if (!seenAt(G.f, G.L, wx, ey)) continue;
+        let thick = 0;
+        while (thick < WH && ey - 1 - thick >= 0) {
+          const ui = (ey - 1 - thick) * PW + wx;
+          if (code[ui] === 0 || (rk && rk[ui])) break;
+          thick++;
         }
+        if (thick < 8) continue;
+        const use1 = (wx >> 8) & 1;
+        const topOff = use1 ? wTop1[wx & 255] : wTop0[wx & 255];
+        const visH = Math.min(thick, WH - topOff);
+        WT.set(wx, { top: ey - visH, gy: ey, wx, L: Math.max(0.18, pxLight(wx, ey)) });
+        break;
       }
     }
   }
@@ -234,7 +370,12 @@ const SAB = (() => {
     return _propPal;
   }
 
-  return { flPal, wPal, flIdx, w0, w1, nx0, nx1, ny0, ny1, WH, wTop0, wTop1, pack, ensureCache, populateWallTops, propPal };
+  return {
+    flPal, wPal, flIdx, w0, w1, wnx0, wny0, wnz0, wnx1, wny1, wnz1, WH, wTop0, wTop1,
+    nFl, flR, flG, flB, flMulR, flMulG, flMulB, aoFloat, flLut,
+    wCrevKeep, wBaseR, wBaseG, wBaseB, nwMulR, nwMulG, nwMulB, swTr, swTg, swTb,
+    pack, ensureCache, populateWallTops, propPal
+  };
 })();
 function stoneV3On(Z, flat){ return CAVE.stoneV3!==false && !!SAB && !!Z && Z.id==='stone' && !flat; }
 
@@ -1147,8 +1288,20 @@ function terrain(f,Z,camX,camY,blinded){
   const stoneV3 = stoneV3On(Z, !!L.flat);
   const sabCyc = (f && f.cycle) ? Math.pow(0.90, f.cycle) : 1.0;
   ensure(Math.min(bx0,(lampX-Rm)|0), Math.min(by0,(lampY-Rm)|0), Math.max(bx0+bw,(lampX+Rm)|0), Math.max(by0+bh,(lampY+Rm)|0));
-  if(stoneV3) SAB.ensureCache(G, Math.min(bx0-8,(lampX-Rm)|0), Math.min(by0-32,(lampY-Rm)|0), Math.max(bx0+bw+8,(lampX+Rm)|0), Math.max(by0+bh+32,(lampY+Rm)|0));
   if(G.deco) stampRocks();
+  if(stoneV3) SAB.ensureCache(G, Math.min(bx0-8,(lampX-Rm)|0), Math.min(by0-32,(lampY-Rm)|0), Math.max(bx0+bw+8,(lampX+Rm)|0), Math.max(by0+bh+32,(lampY+Rm)|0));
+  const sabND = stoneV3 ? G.sabND : null, sabTD = stoneV3 ? G.sabTD : null, sabSD = stoneV3 ? G.sabSD : null, sabAO = stoneV3 ? G.sabAO : null, sabRk = stoneV3 ? G.sabRock : null;
+  const sabFlIdx = stoneV3 ? SAB.flIdx : null, sabFlLut = stoneV3 ? SAB.flLut : null, sabNFl = stoneV3 ? SAB.nFl : 0;
+  const sabFlR = stoneV3 ? SAB.flR : null, sabFlG = stoneV3 ? SAB.flG : null, sabFlB = stoneV3 ? SAB.flB : null;
+  const sabFlMR = stoneV3 ? SAB.flMulR : null, sabFlMG = stoneV3 ? SAB.flMulG : null, sabFlMB = stoneV3 ? SAB.flMulB : null;
+  const sabAoF = stoneV3 ? SAB.aoFloat : null, sabWH = stoneV3 ? SAB.WH : 28;
+  const sabW0 = stoneV3 ? SAB.w0 : null, sabW1 = stoneV3 ? SAB.w1 : null;
+  const sabWnx0 = stoneV3 ? SAB.wnx0 : null, sabWny0 = stoneV3 ? SAB.wny0 : null, sabWnz0 = stoneV3 ? SAB.wnz0 : null;
+  const sabWnx1 = stoneV3 ? SAB.wnx1 : null, sabWny1 = stoneV3 ? SAB.wny1 : null, sabWnz1 = stoneV3 ? SAB.wnz1 : null;
+  const sabWBR = stoneV3 ? SAB.wBaseR : null, sabWBG = stoneV3 ? SAB.wBaseG : null, sabWBB = stoneV3 ? SAB.wBaseB : null;
+  const sabWCK = stoneV3 ? SAB.wCrevKeep : null;
+  const sabNwR = stoneV3 ? SAB.nwMulR : null, sabNwG = stoneV3 ? SAB.nwMulG : null, sabNwB = stoneV3 ? SAB.nwMulB : null;
+  const sabSwTr = stoneV3 ? SAB.swTr : null, sabSwTg = stoneV3 ? SAB.swTg : null, sabSwTb = stoneV3 ? SAB.swTb : null;
   if(shadowOn) castRays(Math.ceil(Math.min(L.lightT*Q*1.06*lmul, blindR)+6));
   // 光る物（前のフレームで集めた分）
   CAVE.emit=CAVE.nextEmit; CAVE.nextEmit=[];
@@ -1346,36 +1499,33 @@ function terrain(f,Z,camX,camY,blinded){
         if(feat==='vein'&&NZS[(((wy+40)&255)<<8)|((wx+70)&255)]>.56){ const r=Math.abs(NZR[((wy&255)<<8)|(wx&255)]-.5); if(r<.012){ buf[k]=Pp.vein[Math.min(2,Math.floor(Lv*3+b))]; continue; } }
         if(feat==='masonry'){ const bx2=(wx+((wy>>5)&1)*16)&31; if(((wy&31)===0||bx2===0)&&NZB[((wy&255)<<8)|(wx&255)]>.3){ lv=Math.max(0,lv-1); if(lv===0){buf[k]=fl[0];continue;} } }
         if(lv>0&&feat==='wet'&&lv>=3&&ihash(wx,wy+((t*3)|0)*17)%89===0){buf[k]=rim[3];continue;}
-        /* ---- 石の層 v3 テスト版：自然岩盤床（256x256シームレス）＋接地影AO＋多光源照明 ---- */
+        /* ---- 石の層 v3 テスト版：自然岩盤床（256x256シームレス）＋前計算AO＋LUT高速化 ---- */
         if(stoneV3){
-          const rgb = SAB.flPal[SAB.flIdx[((wy&255)<<8)|(wx&255)]];
-          const rk = G.sabRock;
-          let ao = 1.0;
-          if(wy>0 && code[i-PW] && !(rk&&rk[i-PW])) ao *= 0.54;
-          else if(wy>1 && code[i-PW*2] && !(rk&&rk[i-PW*2])) ao *= 0.70;
-          else if(wy>2 && code[i-PW*3] && !(rk&&rk[i-PW*3])) ao *= 0.84;
-          else if(wy>3 && code[i-PW*4] && !(rk&&rk[i-PW*4])) ao *= 0.93;
-          if((wx>0 && code[i-1] && !(rk&&rk[i-1])) || (wx+1<PW && code[i+1] && !(rk&&rk[i+1]))) ao *= 0.72;
-          else if((wx>1 && code[i-2] && !(rk&&rk[i-2])) || (wx+2<PW && code[i+2] && !(rk&&rk[i+2]))) ao *= 0.88;
-          if(wy+1<PH && code[i+PW] && !(rk&&rk[i+PW])) ao *= 0.78;
-
-          const qL = Math.max(0, Math.min(1, Math.floor((Lv*11 + (b-0.5)*0.7)) / 11));
-          const amb = 0.43;
-          const lum = (amb + qL * 1.04) * ao * sabCyc;
-          const tr = 0.84 + qL * 0.46;
-          const tg = 0.92 + qL * 0.20;
-          const tb = 1.14 - qL * 0.34;
-          let r = rgb[0] * lum * tr;
-          let g = rgb[1] * lum * tg;
-          let bl = rgb[2] * lum * tb;
-
-          const m = NZS[((((wy>>1)+50)&255)<<8)|(((wx>>1)+90)&255)];
-          if(m > 0.48 && qL < 0.65){
-            const mf = Math.min(0.45, (m - 0.48) * 1.5) * (1 - qL * 1.35);
-            if(mf > 0.02){ r = r*(1-mf) + 24*mf*sabCyc; g = g*(1-mf) + 44*mf*sabCyc; bl = bl*(1-mf) + 72*mf*sabCyc; }
+          const pIdx = sabFlIdx[((wy&255)<<8)|(wx&255)];
+          const aoKey = sabAO[i];
+          let qi = Math.floor(Lv * 11 + (b - 0.5) * 0.7);
+          if(qi < 0) qi = 0; else if(qi > 11) qi = 11;
+          const m = qi < 8 ? NZS[((((wy>>1)+50)&255)<<8)|(((wx>>1)+90)&255)] : 0;
+          if(sabCyc === 1 && Cv <= 0.02 && m <= 0.48){
+            buf[k] = sabFlLut[(aoKey * 12 + qi) * sabNFl + pIdx];
+            continue;
           }
-          if(Cv > 0.02){ const cf = Math.min(1, Cv); r += 48*cf; g += 96*cf; bl += 138*cf; }
-          buf[k] = SAB.pack(r, g, bl);
+          const ao = sabAoF[aoKey] * sabCyc;
+          let r = sabFlR[pIdx] * sabFlMR[qi] * ao;
+          let g = sabFlG[pIdx] * sabFlMG[qi] * ao;
+          let bl = sabFlB[pIdx] * sabFlMB[qi] * ao;
+          if(m > 0.48){
+            const qL = qi * 0.0909090909;
+            let mf = (m - 0.48) * 1.5;
+            if(mf > 0.45) mf = 0.45;
+            mf *= (1 - qL * 1.35);
+            if(mf > 0.02){
+              const om = 1 - mf, ms = mf * sabCyc;
+              r = r * om + 24 * ms; g = g * om + 44 * ms; bl = bl * om + 72 * ms;
+            }
+          }
+          if(Cv > 0.02){ const cf = Cv < 1 ? Cv : 1; r += 48*cf; g += 96*cf; bl += 138*cf; }
+          buf[k] = (0xff000000 | ((bl > 255 ? 255 : bl < 0 ? 0 : bl | 0) << 16) | ((g > 255 ? 255 : g < 0 ? 0 : g | 0) << 8) | (r > 255 ? 255 : r < 0 ? 0 : r | 0)) >>> 0;
           continue;
         }
         /* まず灯りの無い地面（影模様・靄・粒）を作り、灯りはその上にスクリーンで重ねる。
@@ -1392,30 +1542,28 @@ function terrain(f,Z,camX,camY,blinded){
       }
       /* ---- 壁 ---- */
       if(stoneV3){
-        const dyFloor = G.sabND[i];
+        const dyFloor = sabND[i];
         if(dyFloor > 0){
-          const dyTop = G.sabTD[i];
+          const dyTop = sabTD[i];
           const gy = wy + dyFloor;
-          const wallThick = dyTop > 0 ? (dyFloor + dyTop - 1) : SAB.WH;
+          const wallThick = dyTop > 0 ? (dyFloor + dyTop - 1) : sabWH;
           // 横512px連続ループ（2パターンの大小岩塊帯をシームレス接続）
           const use1 = (wx >> 8) & 1;
-          const strip = use1 ? SAB.w1 : SAB.w0;
-          const nxs = use1 ? SAB.nx1 : SAB.nx0;
-          const nys = use1 ? SAB.ny1 : SAB.ny0;
+          const strip = use1 ? sabW1 : sabW0;
           let row;
-          if(wallThick < SAB.WH && wallThick >= 6){
-            const frac = 1.0 - (dyFloor - 1) / Math.max(1, wallThick - 1);
-            row = Math.max(0, Math.min(SAB.WH - 1, Math.round(frac * (SAB.WH - 1))));
+          if(wallThick < sabWH && wallThick >= 6){
+            const frac = 1.0 - (dyFloor - 1) / (wallThick - 1);
+            row = (frac * (sabWH - 1) + 0.5) | 0;
+            if(row < 0) row = 0; else if(row >= sabWH) row = sabWH - 1;
           } else {
-            row = SAB.WH - dyFloor;
+            row = sabWH - dyFloor;
           }
-          const si = row * 256 + (wx & 255);
+          const si = (row << 8) | (wx & 255);
           const idx = strip[si];
           if(idx > 0){
-            const rgb = SAB.wPal[idx];
-            const wnx = (nxs[si] - 128) / 127;
-            const wny = (nys[si] - 128) / 127;
-            const wnz = Math.sqrt(Math.max(0.08, 1 - wnx*wnx - wny*wny));
+            const wnx = use1 ? sabWnx1[si] : sabWnx0[si];
+            const wny = use1 ? sabWny1[si] : sabWny0[si];
+            const wnz = use1 ? sabWnz1[si] : sabWnz0[si];
 
             const gdx = wx - lampX, gdy = gy - lampY, gd2 = gdx*gdx + gdy*gdy;
             let dirLamp = 0;
@@ -1424,12 +1572,13 @@ function terrain(f,Z,camX,camY,blinded){
               if(useLut && gdx>=-LR && gdx<=LR && gdy>=-LR && gdy<=LR){ const li=(gdy+LR)*LW+gdx+LR; gd=LD[li]; ga=LA[li]; }
               else { gd=Math.sqrt(gd2); ga=((Math.atan2(gdy,gdx)+Math.PI)*iFac|0)%NA; }
               if(gd <= ray[ga] + 10){
-                const qi = (gd * invR * 1023) | 0;
-                const baseLamp = LV0[qi];
-                const lx = lampX - wx, ly = (lampY - gy) * 0.85, lz = Math.max(6, CAVE_LAMP_H - dyFloor * 0.55);
-                const ll = Math.hypot(lx, ly, lz) || 1;
-                const dot = Math.max(0, (wnx * lx + wny * (-lz * 0.55 + ly * 0.35) + wnz * (Math.max(4, ly) * 0.65 + lz * 0.75)) / ll);
-                dirLamp = baseLamp * (0.28 + 1.16 * dot);
+                const baseLamp = LV0[(gd * invR * 1023) | 0];
+                const lx = -gdx, ly = -gdy * 0.85;
+                let lz = CAVE_LAMP_H - dyFloor * 0.55; if(lz < 6) lz = 6;
+                const ll = Math.sqrt(lx*lx + ly*ly + lz*lz) || 1;
+                const lyPos = ly > 4 ? ly : 4;
+                const dot0 = (wnx * lx + wny * (-lz * 0.55 + ly * 0.35) + wnz * (lyPos * 0.65 + lz * 0.75)) / ll;
+                dirLamp = baseLamp * (0.28 + 1.16 * (dot0 > 0 ? dot0 : 0));
               }
             }
             let stoneDir = 0;
@@ -1438,49 +1587,45 @@ function terrain(f,Z,camX,camY,blinded){
                 const ex = wx - LSx[li], ey = gy - LSy[li], e2 = ex*ex + ey*ey, sr = LSr[li];
                 if(e2 < sr*sr){
                   const q = 1 - Math.sqrt(e2)/sr, v = q*q*(3-2*q)*LSi[li];
-                  const ll = Math.hypot(-ex, -ey, 14) || 1;
-                  const sdot = Math.max(0.25, (wnx*(-ex) + wnz*14)/ll);
-                  const sv = v * (0.35 + 0.95 * sdot);
+                  const ll = Math.sqrt(e2 + 196) || 1;
+                  const sdot0 = (wnx*(-ex) + wnz*14) / ll;
+                  const sv = v * (0.35 + 0.95 * (sdot0 > 0.25 ? sdot0 : 0.25));
                   if(sv > stoneDir) stoneDir = sv;
                 }
               }
             }
-            let totalL = Math.max(dirLamp, stoneDir);
+            let totalL = dirLamp > stoneDir ? dirLamp : stoneDir;
             if(blinded && totalL > 0){ const dt_=Math.sqrt(gd2)/Q; if(dt_>BLIND_CLEAR){ const q_=Math.max(0,1-(dt_-BLIND_CLEAR)/(BLIND_DARK-BLIND_CLEAR)); totalL*=q_*q_; } }
 
             // 面ごとの輪郭を潰さないクリーンな段階量子化（ディザのざらつきを抑え、割れ目を深く残す）
-            const qL = Math.max(0, Math.min(1.25, Math.floor(totalL * 8 + (b - 0.5) * 0.16) / 8));
-            const warmAmt = Math.min(1, qL);
-            const crevKeep = idx === 1 ? 0.62 : (idx === 2 ? 0.88 : 1.0);
-            const vGrad = row < 2 ? 1.10 : (row > SAB.WH - 3 ? 0.78 : 1.0);
-            const thinRim = (dyTop === 1) ? 1.24 : (dyTop === 2 ? 1.08 : 1.0);
-            const lum = (0.38 + qL * 0.96) * crevKeep * vGrad * thinRim * sabCyc;
-            const tr = 0.84 + warmAmt * 0.44;
-            const tg = 0.92 + warmAmt * 0.20;
-            const tb = 1.16 - warmAmt * 0.30;
-            let r = rgb[0] * lum * tr;
-            let g = rgb[1] * lum * tg;
-            let bl = rgb[2] * lum * tb;
-            if(Cv > 0.02){ const cf = Math.min(1, Cv) * (0.65 + 0.55 * wnz) * crevKeep; r += 44*cf; g += 98*cf; bl += 145*cf; }
-            buf[k] = SAB.pack(r, g, bl);
+            let qi = Math.floor(totalL * 8 + (b - 0.5) * 0.16);
+            if(qi < 0) qi = 0; else if(qi > 10) qi = 10;
+            const vGrad = row < 2 ? 1.10 : (row > sabWH - 3 ? 0.78 : 1.0);
+            const thinRim = dyTop === 1 ? 1.24 : (dyTop === 2 ? 1.08 : 1.0);
+            const mul = vGrad * thinRim * sabCyc;
+            let r = sabWBR[idx] * sabNwR[qi] * mul;
+            let g = sabWBG[idx] * sabNwG[qi] * mul;
+            let bl = sabWBB[idx] * sabNwB[qi] * mul;
+            if(Cv > 0.02){ const cf = (Cv < 1 ? Cv : 1) * (0.65 + 0.55 * wnz) * sabWCK[idx]; r += 44*cf; g += 98*cf; bl += 145*cf; }
+            buf[k] = (0xff000000 | ((bl > 255 ? 255 : bl < 0 ? 0 : bl | 0) << 16) | ((g > 255 ? 255 : g < 0 ? 0 : g | 0) << 8) | (r > 255 ? 255 : r < 0 ? 0 : r | 0)) >>> 0;
             continue;
           }
           buf[k] = VOID;
           continue;
         }
         // 左右壁・南壁：北壁と同じ6段スレート岩面へ量子化したシャープな不規則岩縁（幅 3〜8ドット）＋照明反映
-        const sd = G.sabSD[i];
+        const sd = sabSD[i];
         const sideDepth = c < 5 ? c : (sd > 0 && sd <= 8 ? sd : 99);
         if(sideDepth <= 8){
-          const isSouth = (c < 5 && ny[i] < -55) || (wy > 0 && wy < PH && G.sabTD[i] > 0 && G.sabTD[i] <= 5);
+          const isSouth = (c < 5 && ny[i] < -55) || (sabTD[i] > 0 && sabTD[i] <= 5);
           const macro = NZS[((((wy>>1)+19)&255)<<8)|(((wx>>1)+47)&255)];
           const med = NZB[((wy&255)<<8)|(wx&255)];
-          const fine = NZ[(((wy*2)&255)<<8)|((wx*2)&255)];
           const maxW = isSouth ? (2.6 + macro * 2.2) : (3.0 + macro * 4.4 + (med - 0.5) * 1.2);
           if(sideDepth <= maxW){
-            const bxBlock = Math.sin(wy * 0.16 + macro * 5.0) * Math.cos(wx * 0.16 + med * 4.4);
-            const crevice = Math.abs(bxBlock) < 0.13 || (sideDepth > 1 && fine < 0.24);
-            const tDepth = (sideDepth - 1) / Math.max(1, maxW);
+            const fine = NZ[(((wy*2)&255)<<8)|((wx*2)&255)];
+            const bxBlock = MS[(((wy * 0.16 + macro * 5.0) * 162.97466) | 0) & 1023] * MS[((((wx * 0.16 + med * 4.4) * 162.97466) | 0) + 256) & 1023];
+            const crevice = (bxBlock > -0.13 && bxBlock < 0.13) || (sideDepth > 1 && fine < 0.24);
+            const tDepth = (sideDepth - 1) / (maxW > 1 ? maxW : 1);
             let sLv = Lv;
             if(sLv <= 0 && d2 < R2){
               let gd, ga;
@@ -1489,7 +1634,8 @@ function terrain(f,Z,camX,camY,blinded){
               if(gd <= ray[ga] + sideDepth + 2) sLv = LV1[(gd * invR * 1023) | 0];
             }
             if(sl > sLv) sLv = sl;
-            const qL = Math.max(0, Math.min(1, Math.floor(sLv * 8 + (b - 0.5) * 0.16) / 8));
+            let qi = Math.floor(sLv * 8 + (b - 0.5) * 0.16);
+            if(qi < 0) qi = 0; else if(qi > 8) qi = 8;
             // 北壁の6段パレット（1:割れ目〜6:縁ハイライト）にスナップしてドット単位のエッジを立てる
             let sIdx;
             if(crevice) sIdx = 1;
@@ -1501,18 +1647,14 @@ function terrain(f,Z,camX,camY,blinded){
               else if(tDepth < 0.72) sIdx = med > 0.48 ? 3 : 2;
               else sIdx = 2;
             }
-            const rgb = SAB.wPal[sIdx];
-            const crevKeep = sIdx === 1 ? 0.62 : (sIdx === 2 ? 0.88 : 1.0);
-            const faceLit = 0.34 + 0.66 * (c < 5 ? fc : Math.max(0.25, 0.75 - tDepth * 0.4));
-            const lum = (0.40 + qL * 0.98 * faceLit) * crevKeep * sabCyc;
-            const tr = 0.85 + qL * 0.40;
-            const tg = 0.93 + qL * 0.18;
-            const tb = 1.15 - qL * 0.26;
-            let r = rgb[0] * lum * tr;
-            let g = rgb[1] * lum * tg;
-            let bl = rgb[2] * lum * tb;
-            if(Cv > 0.02){ const cf = Math.min(1, Cv) * (1 - tDepth * 0.6) * crevKeep; r += 40*cf; g += 88*cf; bl += 130*cf; }
-            buf[k] = SAB.pack(r, g, bl);
+            const f0 = 0.75 - tDepth * 0.4;
+            const faceLit = 0.34 + 0.66 * (c < 5 ? fc : (f0 > 0.25 ? f0 : 0.25));
+            const lum = (0.40 + qi * 0.1225 * faceLit) * sabCyc;
+            let r = sabWBR[sIdx] * lum * sabSwTr[qi];
+            let g = sabWBG[sIdx] * lum * sabSwTg[qi];
+            let bl = sabWBB[sIdx] * lum * sabSwTb[qi];
+            if(Cv > 0.02){ const cf = (Cv < 1 ? Cv : 1) * (1 - tDepth * 0.6) * sabWCK[sIdx]; r += 40*cf; g += 88*cf; bl += 130*cf; }
+            buf[k] = (0xff000000 | ((bl > 255 ? 255 : bl < 0 ? 0 : bl | 0) << 16) | ((g > 255 ? 255 : g < 0 ? 0 : g | 0) << 8) | (r > 255 ? 255 : r < 0 ? 0 : r | 0)) >>> 0;
             continue;
           }
         }
@@ -2285,7 +2427,9 @@ function stampRocks(){
       if(r.two){ st(rockPoly(x+r.w+r.w2+2,y+1,r.w2,r.H2,d.s+7).pix); addObs(x+r.w+r.w2+2,y-1,r.w2); } }
     else if(d.k==='stalagC'){ for(const c of stalagCluster(d)){ stampEll(c.x,c.y,c.hw,Math.max(1,Math.round(c.hw*.55))); addObs(c.x,c.y,c.hw*.9); } }
     else { const w=2+(d.s>>>4)%2; stampEll(x,y-2,w+1,w); }
-    d.st=1; d.ok=1; }
+    d.st=1; d.ok=1;
+    if(G.sabColBuilt){ for(let k=Math.max(0,ci-1);k<=Math.min(G.cw-1,ci+1);k++) G.sabColBuilt[k]=-1; }
+    if(G.sabRowBuilt){ for(let k=Math.max(0,cj-1);k<=Math.min(G.ch-1,cj+1);k++) G.sabRowBuilt[k]=-1; } }
 }
 function rockPx(x,y,nx,ny,edge){ // nx,ny：外向きの法線、edge：縁からの距離（0=縁）
   const Pp=G.P, X=Math.round(x), Y=Math.round(y);
@@ -2485,42 +2629,43 @@ function drawCaveSprite(d,sp,P_){
   // 明るさは、接地の楕円のランタン側の縁で1度だけ取る（絵の上の方は自分の影の中に入るので、そこで取ると真っ暗になる）
   const ga=Math.atan2(lampY-ay,lampX-ax), Lr=Math.min(1.1,Math.max(.28,pxLight(Math.round(ax+Math.cos(ga)*(frx+2)),Math.round(ay+Math.sin(ga)*(fry+2)))*1.15));
   const away=lampX<ax?1:-1;
+  const isV3 = stoneV3On(G.Z, false);
+  const cycDim = (isV3 && G.f && G.f.cycle) ? Math.pow(0.90, G.f.cycle) : 1.0;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const i=y*W+x, mt=D.m[i]; if(!mt) continue;
     const X=x0+x, Y=y0+y, hpx=D.hp[i], gy=Y+hpx;                               // そのドットの真下の地面
-    let lx=(lampX-X)/4, ly=(CAVE_LAMP_H-hpx)/3.46, lz=(lampY-gy)/2; const ll=Math.hypot(lx,ly,lz)||1; lx/=ll; ly/=ll; lz/=ll;
+    let lx=(lampX-X)*0.25, ly=(CAVE_LAMP_H-hpx)*0.289017, lz=(lampY-gy)*0.5;
+    const ll=Math.sqrt(lx*lx+ly*ly+lz*lz)||1; lx/=ll; ly/=ll; lz/=ll;
     const n=NRM[D.ni[i]], dot=Math.max(0,n[0]*lx+n[1]*ly+n[2]*lz);
     const I=Lr*(CAVE_AMB+CAVE_KD*dot+CAVE_TOP*Math.max(0,n[1]))*D.a[i]*(stal?1.1:1);   // 濡れた方解石は岩より白い
-    const hq=stal?(BAYER[((y&3)<<2)|(x&3)]-.5)*.1:0;                            // 揺らしは石筍だけ・絵の中で固定（歩いてもちらつかない）
     let c;
     if(mt===2){ const k=Math.min(2,Math.max(0,caveTone(I,0)-1)); c=P_.moss[k]; }
-    else { let k=caveTone(I,hq);
+    else if(isV3){
+      const ex=D.ed[i*2], ey=D.ed[i*2+1];
+      const grain = 0.84 + NZ[((Y&255)<<8)|(X&255)] * 0.32;
+      const rimDark = (ex||ey) ? ((ey>0||ex*(lampX-X)+ey*(lampY-Y)<0) ? 0.30 : 0.78) : 1.0;
+      const wetTip = (mt===3) ? (dot>0.2 ? 1.48 : 1.18) : 1.0;
+      const seam = (mt===4) ? 0.48 : (mt===5 && dot>0.3 ? 0.78 : 1.0);
+      let rawI = I * grain * wetTip * seam; if(rawI > 1.35) rawI = 1.35;
+      const stepI = ((rawI * 7) | 0) / 7;
+      let warm = (Lr * dot - 0.10) * 1.25; if(warm < 0) warm = 0; else if(warm > 1) warm = 1;
+      const baseLum = (0.30 + stepI * 1.28) * rimDark * cycDim;
+      const r = 58 * baseLum * (0.82 + warm * 0.46);
+      const g = 72 * baseLum * (0.91 + warm * 0.20);
+      const bl = 94 * baseLum * (1.18 - warm * 0.30);
+      c = (0xff000000 | ((bl > 255 ? 255 : bl < 0 ? 0 : bl | 0) << 16) | ((g > 255 ? 255 : g < 0 ? 0 : g | 0) << 8) | (r > 255 ? 255 : r < 0 ? 0 : r | 0)) >>> 0;
+    } else {
+      const hq=stal?(BAYER[((y&3)<<2)|(x&3)]-.5)*.1:0;                            // 揺らしは石筍だけ・絵の中で固定（歩いてもちらつかない）
+      let k=caveTone(I,hq);
       if(mt===3) k=dot>.2?4:k+1;                                                // 濡れた先
       if(mt===5&&dot>.3) k--;                                                   // 成長の輪は光の側だけ
       if(mt===4) k=Math.min(k,2)-1;                                             // 奥の面との境
       const ex=D.ed[i*2], ey=D.ed[i*2+1];
       if(ex||ey){ const aw=ex*(lampX-X)+ey*(lampY-Y)<0; if(ey>0||aw) k=0; else k=Math.max(0,k-1); }
-      if(stoneV3On(G.Z, false)){
-        // 壁の大岩塊と同じく、明暗の段差がくっきりした硬質スレート岩肌＋ランタン暖色反射
-        const grain = 0.84 + NZ[((Y&255)<<8)|(X&255)] * 0.32;
-        const rimDark = (ex||ey) ? ((ey>0||ex*(lampX-X)+ey*(lampY-Y)<0) ? 0.30 : 0.78) : 1.0;
-        const wetTip = (mt===3) ? (dot>0.2 ? 1.48 : 1.18) : 1.0;
-        const seam = (mt===4) ? 0.48 : (mt===5 && dot>0.3 ? 0.78 : 1.0);
-        const rawI = Math.min(1.35, I * grain * wetTip * seam);
-        const stepI = Math.floor(rawI * 7) / 7;
-        const warm = Math.min(1, Math.max(0, (Lr * dot - 0.10) * 1.25));
-        const cycDim = (G.f && G.f.cycle) ? Math.pow(0.90, G.f.cycle) : 1.0;
-        const baseLum = (0.30 + stepI * 1.28) * rimDark * cycDim;
-        const tr = 0.82 + warm * 0.46;
-        const tg = 0.91 + warm * 0.20;
-        const tb = 1.18 - warm * 0.30;
-        c = SAB.pack(58 * baseLum * tr, 72 * baseLum * tg, 94 * baseLum * tb);
-      } else {
-        c=P_.lime[k<0?0:k>4?4:k];
-      } }
+      c=P_.lime[k<0?0:k>4?4:k];
+    }
     occGY=gy; dpf(X,Y,c); }
   occGY=null;
   // 床との境：底の輪郭の下に最暗を1列、ランタンと反対の側だけ2〜3ドットの網の影
-  const isV3 = stoneV3On(G.Z, false);
   let edgeX=-1, edgeY=0;
   for(let x=0;x<W;x++){ let b=-1; for(let y=H-1;y>=0;y--) if(D.m[y*W+x]){ b=y; break; } if(b<0) continue;
     if(isV3){
