@@ -1,0 +1,143 @@
+<!doctype html>
+<!--
+  地形の GPU 描画（stone-gl.js）の効き目を、実機で確かめるためのページ（2026-12-13）。
+  「測る」を押すと、ゲームを枠の中で開いて石の層の階を自動で歩かせ、
+  GPU で塗る場合と、今までの CPU で塗る場合のコマ時間を比べて表にする。
+  枠の中のゲームは ?save=off&perf=off で開き、さらに枠の中の localStorage への書き込みを止めるので、
+  遊んでいるセーブ・記録・画質の段には触らない。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Abyss 描画の確認</title>
+<style>
+  :root{ color-scheme:dark; }
+  body{ margin:0; font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; background:#0b0e15; color:#dde3ee; }
+  main{ max-width:560px; margin:0 auto; padding:20px 16px 40px; }
+  h1{ font-size:20px; margin:4px 0 4px; }
+  p{ margin:6px 0; color:#aab3c4; }
+  .card{ background:#141a26; border:1px solid #263047; border-radius:10px; padding:12px 14px; margin:14px 0; }
+  .k{ color:#8b93a7; font-size:13px; }
+  button{ font:inherit; font-weight:700; width:100%; padding:14px; border-radius:10px; border:0; background:#d6b34a; color:#1a1406; margin-top:6px; }
+  button:disabled{ opacity:.5; }
+  a.btn{ display:block; text-align:center; padding:11px; border-radius:10px; border:1px solid #3a4660; color:#dde3ee; text-decoration:none; margin-top:8px; }
+  table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px; }
+  th,td{ padding:6px 4px; text-align:right; border-bottom:1px solid #222b3d; }
+  th:first-child,td:first-child{ text-align:left; }
+  .good{ color:#8fd694; } .bad{ color:#f08a7a; }
+  #verdict{ font-size:17px; font-weight:700; margin:8px 0 2px; }
+  #stage{ position:fixed; inset:0; z-index:10; background:#000; display:none; }
+  #stage iframe{ width:100%; height:100%; border:0; }
+  #prog{ position:fixed; left:0; right:0; bottom:0; z-index:11; display:none; padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+         background:rgba(0,0,0,.75); font-size:14px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>描画の確認（石の層）</h1>
+  <p>地形を GPU で描く新しい方式と、今までの方式を、この端末で同じ条件で比べます。1分ほどかかります。測っている間は画面に触らずに待ってください。</p>
+  <div class="card" id="dev"></div>
+  <button id="run">測る</button>
+  <div class="card" id="out" hidden>
+    <div id="verdict"></div>
+    <p class="k" id="vsub"></p>
+    <table id="tbl"></table>
+    <p class="k">「1コマの処理」は、ゲームの処理と描画に使った時間（1/60秒＝16.7ms 以内ならコマ落ちしない）。<br>「16.7ms超」は、そのコマ数の割合。少ないほど滑らか。</p>
+  </div>
+  <div class="card">
+    <p class="k">自分で遊んで比べる（左上にコマ時間が出ます）</p>
+    <a class="btn" href="index.html?perf=1">新しい方式（GPU）で遊ぶ</a>
+    <a class="btn" href="index.html?perf=1&amp;gl=0">今までの方式（CPU）で遊ぶ</a>
+  </div>
+</main>
+<div id="stage"></div>
+<div id="prog"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const QUICK=location.search.includes('quick');   // 動作確認用：短く測る
+const FLOORS=[2,6], WARM=QUICK?800:2000, MEASURE=QUICK?2000:8000;
+
+/* 端末の情報 */
+(function(){
+  let gl2='なし', gpu='不明';
+  try{ const g=document.createElement('canvas').getContext('webgl2');
+    if(g){ gl2='あり'; const e=g.getExtension('WEBGL_debug_renderer_info'); gpu=e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER); } }catch(_){}
+  $('dev').innerHTML='<div class="k">この端末</div>WebGL2：<b>'+gl2+'</b><br><span class="k">GPU：'+gpu+'</span><br><span class="k">画面：'+innerWidth+'×'+innerHeight+'・DPR '+devicePixelRatio+'</span>';
+  if(gl2==='なし') $('dev').innerHTML+='<p class="bad">この端末では GPU の方式が使えないため、自動で今までの方式になります。</p>';
+})();
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function loadGame(gl){
+  return new Promise((res,rej)=>{
+    const st=$('stage'); st.innerHTML=''; st.style.display='block';
+    const f=document.createElement('iframe');
+    f.src='index.html?save=off&perf=off&gl='+(gl?'1':'0')+'&t='+Date.now();
+    f.onload=()=>{ const w=f.contentWindow;
+      /* 枠の中のゲームからは何も保存させない（セーブ・プレイ記録・画質の段） */
+      try{ w.Storage.prototype.setItem=function(){}; w.Storage.prototype.removeItem=function(){}; w.Storage.prototype.clear=function(){}; }catch(_){}
+      res(w); };
+    f.onerror=rej;
+    st.appendChild(f);
+  });
+}
+/* 枠の中のゲームの世界でコードを走らせる（S や startRun は let/function なので window からは見えない） */
+const inGame=(w,src)=>w.eval(src);
+
+async function measure(gl, depth, w, label){
+  $('prog').textContent=label+'（準備中）';
+  inGame(w,`(function(){
+    S.name='測定'; if(!S.hero) startAdventure(); window.DROP_IN=false; S.tutStone=true; PERF.auto=false;
+    S.debug={on:true,allDepths:true,god:true}; S.bossClear=50; S.hero=newHero(); RNG=mulberry32(7); startRun(${depth}); S.hero.party=[]; setScreen('game');
+    for(let i=0;i<3;i++){ const a=makeAlly(${depth},S.hero); a.hpNow=allyStats(a).maxHp; S.hero.party.push(a); a.x=W.fl.start.cx+.5; a.y=W.fl.start.cy+1; }
+    P.x=W.fl.start.cx+.5; P.y=W.fl.start.cy+.5;
+    clearInterval(window.__mv); window.__mv=setInterval(()=>{ const e=W.enemies.find(e=>!e.dead);
+      if(e){ const dx=e.x-P.x, dy=e.y-P.y, d=Math.hypot(dx,dy)||1; P.x+=dx/d*0.05; P.y+=dy/d*0.05; } },16);
+    window.__gl0=CAVE.glFrames||0;
+  })()`);
+  await sleep(WARM);
+  inGame(w,`PERF.hist.length=0; PERF.busyHist.length=0; window.__gl0=CAVE.glFrames||0;`);
+  for(let s=MEASURE/1000;s>0;s--){ $('prog').textContent=label+'（あと '+s+' 秒）'; await sleep(1000); }
+  const r=JSON.parse(inGame(w,`JSON.stringify((function(){ const s=perfStats(); const b=PERF.busyHist;
+    return {fps:1000/s.avgMs, busy:s.busyAvgMs, p95:s.busyP95Ms, over:b.filter(v=>v>16.7).length/Math.max(1,b.length),
+            glUsed:(CAVE.glFrames||0)>window.__gl0, stat:window.STONE_GL?Object.assign({},STONE_GL.stat):null}; })())`));
+  inGame(w,`clearInterval(window.__mv);`);
+  return r;
+}
+
+$('run').onclick=async()=>{
+  $('run').disabled=true; $('out').hidden=true; $('prog').style.display='block';
+  const res={gpu:[],cpu:[]};
+  try{
+    /* GPU→CPU→GPU→CPU の順で2回ずつ。端末が温まっていく影響を両方に均等にかける */
+    let n=0; const total=2*2*FLOORS.length;
+    for(const rep of [0,1]) for(const gl of [true,false]){
+      const w=await loadGame(gl); await sleep(1500);
+      for(const d of FLOORS){ n++; res[gl?'gpu':'cpu'].push(await measure(gl,d,w,`${n}/${total}　${gl?'新しい方式':'今までの方式'}・${d}階`)); }
+    }
+  }catch(err){ $('prog').textContent='測れませんでした：'+(err&&err.message||err); $('run').disabled=false; return; }
+  $('stage').style.display='none'; $('stage').innerHTML=''; $('prog').style.display='none';
+  const avg=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length;
+  const G={fps:avg(res.gpu,'fps'),busy:avg(res.gpu,'busy'),p95:avg(res.gpu,'p95'),over:avg(res.gpu,'over')};
+  const C={fps:avg(res.cpu,'fps'),busy:avg(res.cpu,'busy'),p95:avg(res.cpu,'p95'),over:avg(res.cpu,'over')};
+  const used=res.gpu.every(r=>r.glUsed);
+  const cut=1-G.busy/C.busy;
+  $('verdict').innerHTML = !used ? '<span class="bad">この端末では GPU の方式が動きませんでした</span>'
+    : cut>0.08 ? '<span class="good">新しい方式のほうが '+Math.round(cut*100)+'% 軽い</span>'
+    : cut<-0.08 ? '<span class="bad">新しい方式のほうが '+Math.round(-cut*100)+'% 重い</span>'
+    : '差はほとんどありません（±8%以内）';
+  const st=res.gpu.map(r=>r.stat).filter(Boolean);
+  $('vsub').textContent = st.length ? `GPU の内訳（最後のコマ）：送る ${st[st.length-1].upload.toFixed(1)}ms・描いて受け取る ${st[st.length-1].drawRead.toFixed(1)}ms` : '';
+  const row=(name,g,c,fmt,lowGood)=>{ const better=lowGood? g<c : g>c;
+    return `<tr><td>${name}</td><td class="${better?'good':''}">${fmt(g)}</td><td>${fmt(c)}</td></tr>`; };
+  $('tbl').innerHTML='<tr><th></th><th>新しい方式</th><th>今まで</th></tr>'
+    + row('fps', G.fps, C.fps, v=>v.toFixed(0), false)
+    + row('1コマの処理（平均）', G.busy, C.busy, v=>v.toFixed(1)+'ms', true)
+    + row('1コマの処理（重い5%）', G.p95, C.p95, v=>v.toFixed(1)+'ms', true)
+    + row('16.7ms超のコマ', G.over, C.over, v=>(v*100).toFixed(0)+'%', true);
+  $('out').hidden=false; $('run').disabled=false; $('run').textContent='もう一度測る';
+};
+</script>
+</body>
+</html>

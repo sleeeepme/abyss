@@ -1224,6 +1224,22 @@ function rlShade(RB,i,wx,wy,Lv,Cv,b){
 }
 
 let bw=0,bh=0,img=null,buf=null,cool=null,wmask=null,wrow=null,wcolX=null;
+/* 探索済みの縁（seenV）を1ドットずつ計算していたのを、周り4マスの見え方（16通り）×マスの中の位置（16×16）の表にした。
+   周り4マスの見え方はコマの初めに1回だけ引く（QPat）。値は seenV と同じ。石の層の地形の1ドットの計算が約2割減った（2026-12-13）。 */
+const SEEN_BIL=(()=>{ const o=new Float64Array(16*256);
+  for(let p=0;p<16;p++) for(let fy=0;fy<16;fy++) for(let fx=0;fx<16;fx++){ const X=(fx+.5)/16, Y=(fy+.5)/16, a=p&1, b=(p>>1)&1, c=(p>>2)&1, d=(p>>3)&1;
+    o[(p<<8)|(fy<<4)|fx]=(a*(1-X)+b*X)*(1-Y)+(c*(1-X)+d*X)*Y; }
+  return o; })();
+let QPat=null;
+/* 石の層 v3 の塗りを GPU で（stone-gl.js）。作れなければ null のまま、今までの CPU の塗りを使う。CAVE.gl=false で止まる。 */
+let SGL, sglOut=null, sglImg=null;
+try{ if(new URLSearchParams(location.search).get('gl')==='0') CAVE.gl=false; }catch(_){}   // ?gl=0 で CPU の塗りに戻して比べられる
+const GL_SPANS=[];
+function sglGet(){
+  if(SGL===undefined){ try{ SGL=(window.STONE_GL&&STONE_GL.create())||null; }catch(err){ console.warn('stone-gl', err); SGL=null; } }
+  if(SGL&&SGL.lost()) SGL=null;
+  return SGL;
+}
 /* wmask … このフレームで「水面」として塗ったドット（1=水の層の水／2=石の層の水溜り）。
    屈折のずらしと波紋は、ここに印のあるドットの上にだけ描く。 */
 let T0=performance.now();
@@ -1354,6 +1370,11 @@ function terrain(f,Z,camX,camY,blinded){
        ・周り3×3に穴が1つも無い → tileKindAt は必ず 0（呼ばない）
      とする。**境目のマスだけ**今までどおり1ドットずつ混ぜる。
      マスの数は画面のドット数の 1/256 なので、分類そのものは誤差の範囲。 */
+  /* 探索済みの縁：周り4マスの見え方をこのコマぶんだけ先に引いておく（SEEN_BIL） */
+  const qx0=(bx0-8)>>4, qy0=(by0-8)>>4, qxn=((bx0+bw-9)>>4)-qx0+2, qyn=((by0+bh-9)>>4)-qy0+2;
+  if(!QPat||QPat.length<qxn*qyn) QPat=new Uint8Array(qxn*qyn+64);
+  { const sn_=W.seen; for(let j=0;j<qyn;j++){ const y0=qy0+j, r0=sn_[y0], r1=sn_[y0+1];
+      for(let i=0;i<qxn;i++){ const x0=qx0+i; QPat[j*qxn+i]=((r0&&r0[x0])?1:0)|((r0&&r0[x0+1])?2:0)|((r1&&r1[x0])?4:0)|((r1&&r1[x0+1])?8:0); } } }
   const tx0=(bx0>>4)-1, ty0=(by0>>4)-1;
   const txn=((bx0+bw)>>4)-tx0+2, tyn=((by0+bh)>>4)-ty0+2;
   if(!G.cls||G.cls.length<txn*tyn) G.cls=new Uint8Array(txn*tyn+64);
@@ -1373,16 +1394,45 @@ function terrain(f,Z,camX,camY,blinded){
     } }
 
   for(let bx=0;bx<bw;bx++) wcolX[bx]=Math.sin((bx0+bx)*.056+t)*1.5;
+  /* ---- 石の層 v3：まず GPU で全部塗り、CPU は穴・ハザード・降りる穴のまわりのマスだけ塗り直す ---- */
+  let glMode=false;
+  if(stoneV3&&!RB&&!flat&&!swOn&&CAVE.gl!==false&&shadowOn&&sglGet()){
+    if(sglImg!==img){ sglImg=img; sglOut=new Uint8Array(img.data.buffer); }
+    try{
+      glMode=SGL.render({G, S:SAB, staticKey:Pp, bw, bh, bx0, by0, lampX, lampY, R2, invR, iFac, useLut, lutR:LR, lutD:LD, lutA:LA,
+        visIn2, blindR2, visInR, visInv, blinded:!!blinded, blindClear:BLIND_CLEAR, blindDark:BLIND_DARK, sabCyc, lampH:CAVE_LAMP_H,
+        LSx, LSy, LSr, LSi, cool, cls, txn, tyn, tx0, ty0, qpat:QPat, qxn, qyn, qx0, qy0, ray, blackPx, skipBot,
+        VOID, deep:dp, coolPal:cl, MS, NZ, NZS, NZB, NZR, LV0, LV1, out:sglOut});
+    }catch(err){ console.warn('stone-gl: CPU の塗りに戻す', err); SGL=null; glMode=false; }
+    CAVE.glFrames=(CAVE.glFrames||0)+(glMode?1:0);
+  }
+  if(glMode){
+    /* CPU で塗り直すマス：周り3×3にハザード／穴があるマス、降りる穴から2マス以内 */
+    const sTx=f.stair?Math.floor(f.stair.x):-99, sTy=f.stair?Math.floor(f.stair.y):-99;
+    GL_SPANS.length=tyn;
+    for(let j=0;j<tyn;j++){ const sp=GL_SPANS[j]||(GL_SPANS[j]=[]); sp.length=0;
+      for(let i=0;i<txn;i++){ const cv2=cls[j*txn+i], tx=tx0+i, ty=ty0+j;
+        if((cv2&3)===0) continue;
+        if(!((hg&&!(cv2&4))||(pitOn&&!(cv2&8))||(Math.abs(tx-sTx)<=2&&Math.abs(ty-sTy)<=2))) continue;
+        const a=Math.max(0,tx*16-bx0), e=Math.min(bw,tx*16+16-bx0); if(e<=a) continue;
+        if(sp.length&&sp[sp.length-1]===a) sp[sp.length-1]=e; else sp.push(a,e); } }
+  }
+  const FULL_SPAN=[0,bw];
   for(let by=0;by<bh;by++){const wy=by0+by, dy=wy-lampY;
-    if(by<blackPx||by>=skipBot){ buf.fill(VOID,k,k+bw); k+=bw; continue; }
+    let spn=FULL_SPAN;
+    if(glMode){ spn=GL_SPANS[(wy>>4)-ty0]; if(!spn||!spn.length) continue; }
+    k=by*bw;
+    if(by<blackPx||by>=skipBot){ if(!glMode) buf.fill(VOID,k,k+bw); continue; }
     const rowW1=Math.sin(wy*.22+t*1.7)*2, rowW2=Math.sin(wy*.24+t*1.4);
     const clsRow=((wy>>4)-ty0)*txn - tx0;
-    for(let bx=0;bx<bw;bx++,k++){const wx=bx0+bx;
+    for(let si=0;si<spn.length;si+=2){ k=by*bw+spn[si];
+    for(let bx=spn[si],bxE=spn[si+1];bx<bxE;bx++,k++){const wx=bx0+bx;
       if(wx<0||wy<0||wx>=PW||wy>=PH){buf[k]=VOID;continue;}
       const cv2=cls[clsRow+(wx>>4)];
       if((cv2&3)===0){ buf[k]=VOID; continue; }                 // 周りが全部未踏
       if((cv2&3)===1){                                          // 境目のマスだけ混ぜる
-        const sv=seenV(wx,wy); if(sv<SEEN_HI){ if(sv<=SEEN_LO||(sv-SEEN_LO)/(SEEN_HI-SEEN_LO)<BAYER[((wy&3)<<2)|(wx&3)]){buf[k]=VOID;continue;} } }
+        const qp=QPat[(((wy-8)>>4)-qy0)*qxn+(((wx-8)>>4)-qx0)];
+        const sv=qp===15?1:qp===0?0:SEEN_BIL[(qp<<8)|(((wy-8)&15)<<4)|((wx-8)&15)]+(NZB[((wy&255)<<8)|(wx&255)]-.5)*.35; if(sv<SEEN_HI){ if(sv<=SEEN_LO||(sv-SEEN_LO)/(SEEN_HI-SEEN_LO)<BAYER[((wy&3)<<2)|(wx&3)]){buf[k]=VOID;continue;} } }
       const i=wy*PW+wx, sabFoot=stoneV3&&G.sabRock&&G.sabRock[i], c=(RB||sabFoot)?0:code[i], b=BAYER[((wy&3)<<2)|(wx&3)], dx=wx-lampX, d2=dx*dx+dy*dy;   // 根の層はマスで描き分ける（石積みも絵で描く）
       let sl=0;                                                  // 蛍石の灯り
       if(LSn) for(let li=0;li<LSn;li++){ const ex=wx-LSx[li], ey=wy-LSy[li], e2=ex*ex+ey*ey, r=LSr[li];
@@ -1677,7 +1727,7 @@ function terrain(f,Z,camX,camY,blinded){
       if(c===2&&!L.dotted){buf[k]=ed[1];continue;}
       if(feat==='masonry'&&c<5&&(((wy%6)===0)||(((wx+(((wy/6)|0)&1)*5)%10)===0))){buf[k]=ed[2];continue;}
       buf[k]=dp[NZB[((wy&255)<<8)|(wx&255)]>.56?1:0];
-    }}
+    }}}
   if(swN) swashPass(swN,bx0,by0,t,hz);
   if(!G.deco){ G.deco=genDeco(f,Z); G.bats=genBats(f,Z); }
   drawDeco(bx0,by0,t,blindR);
