@@ -9,27 +9,27 @@
 | アッシュハウンド | このタスクの承認済み基準 | [TinyRPG版32px](../pixel-art/ash-hound-tinyrpg-v1/ash-hound-32.png)。別途登録済みの16px版も保持 |
 | クロウリングデッド（這う死者） | このタスクの承認済み基準 | [benchmark v2](../pixel-art/stone-benchmark-v2/crawling-dead-32.png) |
 | アッシュトード | **v10採用** | [登録PNG](../proto/assets/sprites/enemies/ash-toad/right-idle-tinyrpg-v10.png)。ユーザー「今回の稿で採用にして」。未反映 |
-| ダストスパイダー | **v9暫定採用** | [登録PNG](../proto/assets/sprites/enemies/dust-spider/right-idle-tinyrpg-v9.png)。ユーザー「蜘蛛も一旦それで」。未反映 |
+| ダストスパイダー | **v17採用・反映済み** | [登録PNG](../proto/assets/sprites/enemies/dust-spider/right-idle-tinyrpg-v17.png)（v17-F2ユーザーレタッチ版＋2ボーンIKリグ4種シート `sheet-{idle,walk,attack,damage}-v17.png`、`cave-look.js` / `index.html` 反映済み。旧暫定v9も保持） |
+| プレイングデッド | **v1採用・反映済み** | [登録PNG](../proto/assets/sprites/enemies/praying-dead/right-idle-tinyrpg-v1.png)（A案：真紅フード＋鉄輪光背＋階層ボーン／2ボーンIK・FKリグ4種シート `sheet-{idle,walk,attack,damage}-v1.png`、`cave-look.js` / `index.html` 反映済み） |
+| シルトジェリー | **v1採用・反映済み** | [登録PNG](../proto/assets/sprites/enemies/silt-jelly/right-idle-tinyrpg-v1.png)（A案：発光ドーム＋4本2ボーンFK触手リグ4種シート `sheet-{idle,walk,attack,damage}-v1.png`、`cave-look.js` / `index.html` 反映済み） |
+| ブロートグラブ | **v1採用・反映済み** | [登録PNG](../proto/assets/sprites/enemies/bloat-grub/right-idle-tinyrpg-v1.png)（A案：ツヤ張り膨張グラブ＋蠕動スパイン＆3本2ボーンIK腹脚リグ4種シート `sheet-{idle,walk,attack,damage}-v1.png`、`cave-look.js` / `index.html` 反映済み） |
 | 苔玉 | 据え置き | 既存の採用画像・ゲーム反映を維持 |
 | ストーンボア | 旧16px版承認済み | `CHARACTER_ART_LIST.md` のv3を維持。後発のTinyRPG更新候補は承認未確認 |
 
 ## 品質不足・再制作待ち
 
-6F以降のボグ系4体。[同倍率比較](../pixel-art/stone-bog-native-v1/comparison.png)／[制作記録](../pixel-art/stone-bog-native-v1/README.md)。全て新規32px原寸。ゲーム未反映。提示後にユーザーから品質不足の指摘があり、完成扱いにしない。現在は[品質判断の校正](art-quality-study/2026-09-21/README.md)を先に進める。
+6F以降のボグ系残り2体。[同倍率比較](../pixel-art/stone-bog-native-v1/comparison.png)／[制作記録](../pixel-art/stone-bog-native-v1/README.md)。ゲーム未反映。
 
 | キャラクター | 新規候補 |
 |---|---|
 | ボグクロウラー | [v1](../pixel-art/stone-bog-native-v1/bog-crawler-32.png) |
 | リードサーペント | [v1](../pixel-art/stone-bog-native-v1/reed-serpent-32.png) |
-| シルトジェリー | [v1](../pixel-art/stone-bog-native-v1/silt-jelly-32.png) |
-| ブロートグラブ | [v1](../pixel-art/stone-bog-native-v1/bloat-grub-32.png) |
 
 ## 未承認・以降の制作対象
 
 | キャラクター | 現状・次の制作で守る特徴 |
 |---|---|
 | フォールンカンパニー | 旧候補あり。装備の異なる三人組を小さい画面で読ませる |
-| プレイングデッド | `praying-dead-benchmark-v5` の修正候補あり。最終承認は未確認。跪いて手を組む |
 | デッドスプリンター | 旧候補あり。走り出す姿勢、這う死者との共通素材感 |
 | 粉挽き（The Miller） | 旧候補あり。暫定採用蜘蛛v9を基準に脚の一本を石臼へ |
 | 無音（The Hush） | 旧候補あり。ストーンボアの輪郭を保持し、黒い塊の不気味さを出す |

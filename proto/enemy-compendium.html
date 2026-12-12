@@ -139,7 +139,10 @@ footer code{font-size:11px;color:var(--mute)}
 /* ============ DATA（本体 proto/index.html の写し） ============ */
 const IMG = {
   'ash-hound':     {src:'assets/sprites/enemies/ash-hound/right-idle-v5.png',            st:'本体に内蔵'},
-  'dust-spider':   {src:'assets/sprites/enemies/dust-spider/right-idle-v2-draft.png',    st:'本体に内蔵'},
+  'dust-spider':   {src:'assets/sprites/enemies/dust-spider/right-idle-tinyrpg-v17.png', st:'ゲーム反映済み（v17）'},
+  'praying-dead':  {src:'assets/sprites/enemies/praying-dead/right-idle-tinyrpg-v1.png', st:'ゲーム反映済み（v1）'},
+  'silt-jelly':    {src:'assets/sprites/enemies/silt-jelly/right-idle-tinyrpg-v1.png', st:'ゲーム反映済み（v1）'},
+  'bloat-grub':    {src:'assets/sprites/enemies/bloat-grub/right-idle-tinyrpg-v1.png', st:'ゲーム反映済み（v1）'},
   'ash-toad':      {src:'assets/sprites/enemies/ash-toad/right-idle-v3-draft.png',       st:'本体に内蔵'},
   'stone-boar':    {src:'assets/sprites/enemies/stone-boar/right-idle-v3-draft.png',     st:'本体に内蔵'},
   'moss-ball':     {src:'assets/sprites/enemies/moss-ball/front-idle-v1.png',            st:'ゲーム反映済み'},
@@ -188,8 +191,8 @@ const ZAKO = {
         swarm:['ストーンボア','Stone Boar','岩塊のような猪。頭が異様に重い','崩れる直前に、一度だけ形が整う。','stone-boar']},
  slime:{rush:['ボグクロウラー','Bog Crawler','水底を這う四つ足。掌が先に出る','掌だけが水面から出ている。手首から先の記録がない。'],
         range:['リードサーペント','Reed Serpent','細長い水蛇。うねりながら回る','絡んだ相手の分だけ嵩が増える。'],
-        turret:['シルトジェリー','Silt Jelly','浮遊する濁った袋。触手が垂れる','吐いたものは、しばらくその場に残る。'],
-        swarm:['ブロートグラブ','Bloat Grub','膨らむ巨大な芋虫。節が張る','膨らみきるまで無害。膨らみきる。']},
+        turret:['シルトジェリー','Silt Jelly','浮遊する濁った袋。触手が垂れる','吐いたものは、しばらくその場に残る。','silt-jelly'],
+        swarm:['ブロートグラブ','Bloat Grub','膨らむ巨大な芋虫。節が張る','膨らみきるまで無害。膨らみきる。','bloat-grub']},
  arcane:{rush:['ルートワーム','Root Worm','地を割って這う根の蟲。頭が裂ける','切っても減らない。切った分だけ本数が増える。'],
         range:['ヴァインスパイダー','Vine Spider','蔦が脚になった蜘蛛。緑と黒','掴むためではなく、測るために巻きつく。'],
         turret:['シードポッド','Seed Pod','脚の生えた鞘状の植物。開いて撃つ','当たった場所から生える。生えたものはルートワームになる。'],
@@ -212,7 +215,7 @@ const ZAKO = {
         swarm:['インペイラー','Impaler','巨大な杭を掲げた無人の鎧','突き立てるべき相手を、二百年間探している。']},
  undead:{rush:['クロウリングデッド','Crawling Dead','這う死者。腕だけで進む','上りの口の方角へ這っている。方角だけは合っている。'],
         range:['フォールンカンパニー','Fallen Company','三人で組んで回る。装備がばらばら','組み方が、こちらの組み方と同じ。'],
-        turret:['プレイングデッド','Praying Dead','跪いて手を組む。動かない','耳の作法で祈る。祈りの届く先がこちらにある。'],
+        turret:['プレイングデッド','Praying Dead','跪いて手を組む。動かない','耳の作法で祈る。祈りの届く先がこちらにある。','praying-dead'],
         swarm:['デッドスプリンター','Dead Sprinter','走り出す姿勢のまま固まっている','思い出したように走る。']},
 };
 // [層, 型, 名, EN, 流用元, 壊す一箇所, 一行]
